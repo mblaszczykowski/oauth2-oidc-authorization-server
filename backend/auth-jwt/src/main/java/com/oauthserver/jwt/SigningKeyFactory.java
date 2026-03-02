@@ -2,6 +2,7 @@ package com.oauthserver.jwt;
 
 import com.nimbusds.jose.jwk.Curve;
 import com.nimbusds.jose.jwk.ECKey;
+import com.nimbusds.jose.jwk.KeyUse;
 import com.nimbusds.jose.jwk.RSAKey;
 import com.oauthserver.core.model.SigningAlgorithm;
 import com.oauthserver.core.model.SigningKey;
@@ -54,6 +55,9 @@ public final class SigningKeyFactory {
 
         RSAKey publicJwk = new RSAKey.Builder((RSAPublicKey) pair.getPublic())
                 .keyID(kid)
+                // use=sig: część bibliotek RP filtruje klucze po tym polu i bez niego
+                // znajduje ZERO użytecznych kluczy w JWKS.
+                .keyUse(KeyUse.SIGNATURE)
                 .algorithm(com.nimbusds.jose.JWSAlgorithm.RS256)
                 .build()
                 .toPublicJWK();
@@ -75,6 +79,7 @@ public final class SigningKeyFactory {
 
         ECKey publicJwk = new ECKey.Builder(Curve.P_256, (ECPublicKey) pair.getPublic())
                 .keyID(kid)
+                .keyUse(KeyUse.SIGNATURE)
                 .algorithm(com.nimbusds.jose.JWSAlgorithm.ES256)
                 .build()
                 .toPublicJWK();

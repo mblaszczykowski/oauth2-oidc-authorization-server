@@ -44,6 +44,13 @@ public final class AesGcmKeyEncryptionService implements KeyEncryptionService {
     @Override
     public byte[] decrypt(byte[] blob) {
         try {
+            // Arrays.copyOfRange dopuszcza `to > length` i po cichu dopełnia zerami, ale
+            // DRUGIE wywołanie (from > length) rzuca IllegalArgumentException — czyli NIE
+            // GeneralSecurityException, więc leciało poza catch jako surowe 500 zamiast
+            // "nie udało się odszyfrować".
+            if (blob == null || blob.length < IV_LENGTH_BYTES + TAG_LENGTH_BITS / 8) {
+                throw new IllegalStateException("Zaszyfrowany klucz jest za krótki, żeby był poprawny");
+            }
             byte[] iv = Arrays.copyOfRange(blob, 0, IV_LENGTH_BYTES);
             byte[] ciphertext = Arrays.copyOfRange(blob, IV_LENGTH_BYTES, blob.length);
             Cipher cipher = Cipher.getInstance(TRANSFORMATION);
