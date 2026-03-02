@@ -2,7 +2,7 @@ package com.oauthserver.web.ratelimit;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
-import com.oauthserver.web.security.BasicAuthCredentials;
+import com.oauthserver.web.security.ClientCredentials;
 import io.github.bucket4j.Bandwidth;
 import io.github.bucket4j.Bucket;
 import jakarta.servlet.FilterChain;
@@ -15,7 +15,6 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.List;
-import java.util.function.Function;
 
 /**
  * Token-bucket per client_id/IP na /token i /authorize (plan.md §6.8). Świadomie in-memory
@@ -25,12 +24,18 @@ import java.util.function.Function;
 @Component
 public class RateLimitFilter extends OncePerRequestFilter {
 
-    private record Rule(String pathPrefix, int capacity, Duration window, Function<HttpServletRequest, String> keyOf) {
+    private record Rule(String path, int capacity, Duration window) {
     }
 
-    private final List<Rule> rules = List.of(
-            new Rule("/token", 30, Duration.ofMinutes(1), RateLimitFilter::clientOrIp),
-            new Rule("/authorize", 60, Duration.ofMinutes(1), RateLimitFilter::clientIp));
+    private static final List<Rule> RULES = List.of(
+            new Rule("/token", 30, Duration.ofMinutes(1)),
+            new Rule("/token/introspect", 60, Duration.ofMinutes(1)),
+            new Rule("/token/revoke", 60, Duration.ofMinutes(1)),
+            new Rule("/authorize", 60, Duration.ofMinutes(1)),
+            // /login nie było limitowane wcale: lockout jest per-username, więc jedno hasło
+            // rozsiewane po tysiącach loginów przechodziło bez żadnego dławienia, a każda próba
+            // zakładała klucz w Valkey dla dowolnego ciągu znaków.
+            new Rule("/login", 20, Duration.ofMinutes(1)));
 
     /**
      * Caffeine z wygasaniem, NIE goły ConcurrentHashMap — klucz "/token" pochodzi z parametru
@@ -46,32 +51,53 @@ public class RateLimitFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        for (Rule rule : rules) {
-            if (request.getRequestURI().startsWith(rule.pathPrefix())) {
-                Bucket bucket = buckets.get(rule.pathPrefix() + ":" + rule.keyOf().apply(request),
-                        key -> newBucket(rule.capacity(), rule.window()));
-                if (!bucket.tryConsume(1)) {
-                    response.setStatus(429);
-                    response.setHeader("Retry-After", String.valueOf(rule.window().toSeconds()));
-                    return;
-                }
-                break;
-            }
+        // Dopasowanie DOKŁADNE, nie prefiksowe: wcześniej /token/introspect i /token/revoke
+        // wpadały do kubełka /token i dzieliły z nim budżet (a /tokenfoo też pasowało).
+        Rule rule = RULES.stream()
+                .filter(r -> r.path().equals(request.getRequestURI()))
+                .findFirst()
+                .orElse(null);
+        if (rule == null) {
+            chain.doFilter(request, response);
+            return;
+        }
+
+        // Oba wymiary, nie "albo-albo": client_id jest w tym momencie NIEUWIERZYTELNIONY i w
+        // pełni kontrolowany przez wołającego, więc losowy client_id per request dawał świeży
+        // kubełek za każdym razem — limit na /token był w praktyce nieograniczony. Kubełek per
+        // IP jest zawsze pobierany; kubełek per client tylko dodatkowo zawęża.
+        if (!consume(rule, "ip:" + clientIp(request))) {
+            tooManyRequests(response, rule);
+            return;
+        }
+        String clientId = clientIdOf(request);
+        if (clientId != null && !consume(rule, "client:" + clientId)) {
+            tooManyRequests(response, rule);
+            return;
         }
         chain.doFilter(request, response);
+    }
+
+    private boolean consume(Rule rule, String key) {
+        Bucket bucket = buckets.get(rule.path() + ":" + key, ignored -> newBucket(rule.capacity(), rule.window()));
+        return bucket.tryConsume(1);
+    }
+
+    private static void tooManyRequests(HttpServletResponse response, Rule rule) throws IOException {
+        response.setStatus(429);
+        response.setHeader("Retry-After", String.valueOf(rule.window().toSeconds()));
+        response.setContentType("application/json;charset=UTF-8");
+        response.getWriter().write("""
+                {"error":"temporarily_unavailable","error_description":"Przekroczono limit żądań"}""");
     }
 
     private static Bucket newBucket(int capacity, Duration window) {
         return Bucket.builder().addLimit(Bandwidth.builder().capacity(capacity).refillIntervally(capacity, window).build()).build();
     }
 
-    private static String clientOrIp(HttpServletRequest request) {
-        BasicAuthCredentials basicAuth = BasicAuthCredentials.parse(request.getHeader("Authorization"));
-        if (basicAuth != null) {
-            return "client:" + basicAuth.clientId();
-        }
-        String clientIdParam = request.getParameter("client_id");
-        return clientIdParam != null ? "client:" + clientIdParam : "ip:" + clientIp(request);
+    private static String clientIdOf(HttpServletRequest request) {
+        ClientCredentials basic = ClientCredentials.parseBasic(request.getHeader("Authorization"));
+        return basic != null ? basic.clientId() : request.getParameter("client_id");
     }
 
     /**

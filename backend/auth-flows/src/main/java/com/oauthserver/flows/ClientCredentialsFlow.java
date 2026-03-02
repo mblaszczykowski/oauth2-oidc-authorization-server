@@ -10,8 +10,6 @@ import com.oauthserver.core.util.Scopes;
 import com.oauthserver.jwt.SignedJwt;
 
 import java.time.Clock;
-import java.time.Duration;
-import java.util.Map;
 import java.util.Set;
 
 /** RFC 6749 §4.4 — service-to-service, bez użytkownika. Nie wydaje refresh tokena: przy
@@ -68,14 +66,13 @@ public class ClientCredentialsFlow extends AbstractTokenFlow<ClientCredentialsFl
 
     @Override
     protected TokenResponse buildTokens(Client client, ClientCredentialsFlowContext context) {
-        SignedJwt accessToken = accessTokenIssuer.issue(client.clientId(), client.clientId(), context.scope(),
-                Map.of("client_id", client.clientId()));
+        SignedJwt accessToken = accessTokenIssuer.issue(client.clientId(), client.clientId(), context.scope());
 
         eventPublisher.publish(new AuthEvent.TokenIssued(client.clientId(), null,
                 accessToken.jwtId(), "client_credentials", clock.instant()));
 
         return new TokenResponse(accessToken.compact(),
-                Duration.between(accessToken.issuedAt(), accessToken.expiresAt()).toSeconds(),
+                accessToken.expiresInSeconds(),
                 null, context.scope(), null, client.clientId(), null);
     }
 }

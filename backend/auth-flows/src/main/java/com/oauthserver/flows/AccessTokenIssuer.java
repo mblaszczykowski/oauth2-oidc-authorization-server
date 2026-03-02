@@ -2,12 +2,12 @@ package com.oauthserver.flows;
 
 import com.oauthserver.core.util.Scopes;
 import com.oauthserver.jwt.JwtBuilder;
+import com.oauthserver.jwt.JwtType;
 import com.oauthserver.jwt.SignedJwt;
 import com.oauthserver.jwt.SigningKeyResolver;
 
 import java.time.Clock;
 import java.time.Duration;
-import java.util.Map;
 import java.util.Set;
 
 /**
@@ -30,16 +30,19 @@ public final class AccessTokenIssuer {
         this.clock = clock;
     }
 
-    SignedJwt issue(String subject, String audience, Set<String> scope, Map<String, Object> extraClaims) {
-        JwtBuilder builder = JwtBuilder.create()
+    /** {@code client_id} był wcześniej doklejany identycznie przez każdy z trzech flow, zawsze
+     *  z tą samą wartością co {@code audience} — należy do wystawcy, nie do strategii. */
+    SignedJwt issue(String subject, String audience, Set<String> scope) {
+        return JwtBuilder.create()
                 .issuer(issuer)
                 .subject(subject)
                 .audience(audience)
                 .claim("scope", Scopes.serialize(scope))
+                .claim("client_id", audience)
+                .type(JwtType.ACCESS_TOKEN)
                 .expiresIn(accessTokenTtl)
                 .clock(clock)
-                .signWith(signingKeyResolver.resolveActiveSigningKey());
-        extraClaims.forEach(builder::claim);
-        return builder.build();
+                .signWith(signingKeyResolver.resolveActiveSigningKey())
+                .build();
     }
 }

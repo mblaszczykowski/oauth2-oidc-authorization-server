@@ -75,8 +75,8 @@ class IdTokenServiceTest {
         SignedJwt withoutEmail = idTokenService.issue(user, "demo-client", "nonce-abc", clock.instant().minus(1, ChronoUnit.MINUTES), Set.of("openid"));
 
         JwtVerifier verifier = new JwtVerifier(repository, clock);
-        JWTClaimsSet claimsWithEmail = verifier.verify(withEmail.compact(), "https://auth.test", "demo-client");
-        JWTClaimsSet claimsWithoutEmail = verifier.verify(withoutEmail.compact(), "https://auth.test", "demo-client");
+        JWTClaimsSet claimsWithEmail = verifier.verify(withEmail.compact(), "https://auth.test", "demo-client", com.oauthserver.jwt.JwtType.ID_TOKEN);
+        JWTClaimsSet claimsWithoutEmail = verifier.verify(withoutEmail.compact(), "https://auth.test", "demo-client", com.oauthserver.jwt.JwtType.ID_TOKEN);
 
         assertThat(claimsWithEmail.getClaim("email")).isEqualTo("alice@example.com");
         assertThat(claimsWithEmail.getClaim("nonce")).isEqualTo("nonce-abc");

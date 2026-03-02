@@ -1,7 +1,6 @@
 package com.oauthserver.jwt;
 
 import com.nimbusds.jose.JOSEException;
-import com.nimbusds.jose.JOSEObjectType;
 import com.nimbusds.jose.JWSHeader;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
@@ -33,6 +32,7 @@ public final class JwtBuilder {
     private Duration ttl = Duration.ofMinutes(10);
     private final Map<String, Object> claims = new LinkedHashMap<>();
     private SigningKeyMaterial signingKey;
+    private JwtType type = JwtType.ID_TOKEN;
     private Clock clock = Clock.systemUTC();
 
     private JwtBuilder() {
@@ -82,6 +82,12 @@ public final class JwtBuilder {
         return this;
     }
 
+    /** Ustawia nagłówek {@code typ} — patrz {@link JwtType}. */
+    public JwtBuilder type(JwtType type) {
+        this.type = type;
+        return this;
+    }
+
     public JwtBuilder signWith(SigningKeyMaterial signingKey) {
         this.signingKey = signingKey;
         return this;
@@ -89,6 +95,11 @@ public final class JwtBuilder {
 
     public SignedJwt build() {
         Objects.requireNonNull(signingKey, "signWith(...) jest wymagane przed build()");
+        Objects.requireNonNull(issuer, "issuer(...) jest wymagane przed build()");
+        Objects.requireNonNull(subject, "subject(...) jest wymagane przed build()");
+        if (audience.isEmpty()) {
+            throw new IllegalStateException("audience(...) jest wymagane przed build()");
+        }
         Instant issued = issuedAt != null ? issuedAt : clock.instant();
         Instant expiry = issued.plus(ttl);
         String jti = jwtId != null ? jwtId : UUID.randomUUID().toString();
@@ -104,7 +115,7 @@ public final class JwtBuilder {
 
         JWSHeader header = new JWSHeader.Builder(signingKey.jwsAlgorithm())
                 .keyID(signingKey.kid())
-                .type(JOSEObjectType.JWT)
+                .type(type.headerType())
                 .build();
 
         SignedJWT jwt = new SignedJWT(header, claimsBuilder.build());

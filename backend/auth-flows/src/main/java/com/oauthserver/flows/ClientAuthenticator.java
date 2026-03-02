@@ -24,6 +24,20 @@ public final class ClientAuthenticator {
     // client_id w ogóle istnieje, mimo że pole "error" było takie samo).
     private static final String GENERIC_AUTH_FAILURE = "Nieznany klient albo błędne dane uwierzytelniające";
 
+    /**
+     * Wariant dla /token/introspect i /token/revoke: wymaga klienta confidential. Public client
+     * uwierzytelnia się samym client_id (z definicji publicznym), więc dopuszczenie go tutaj
+     * oznaczałoby, że każdy, kto zna client_id SPA, może sondować i unieważniać tokeny.
+     * RFC 7009 §2.1 i RFC 7662 §2.1 zakładają uwierzytelnionego wołającego.
+     */
+    public Client authenticateConfidential(String clientId, String clientSecret) {
+        Client client = authenticate(clientId, clientSecret);
+        if (!client.confidential()) {
+            throw new OAuthException(OAuthErrorCode.INVALID_CLIENT, GENERIC_AUTH_FAILURE);
+        }
+        return client;
+    }
+
     public Client authenticate(String clientId, String clientSecret) {
         if (clientId == null || clientId.isBlank()) {
             throw new OAuthException(OAuthErrorCode.INVALID_CLIENT, GENERIC_AUTH_FAILURE);

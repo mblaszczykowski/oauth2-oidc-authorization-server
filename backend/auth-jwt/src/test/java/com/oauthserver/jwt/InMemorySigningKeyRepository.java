@@ -41,4 +41,9 @@ final class InMemorySigningKeyRepository implements SigningKeyRepository {
         keys.put(kid, new SigningKey(existing.kid(), existing.algorithm(), existing.publicKeyJwk(),
                 existing.privateKeyEncrypted(), status, existing.activeFrom(), activeUntil, existing.createdAt()));
     }
+
+    /** Do testów negatywnych: symuluje klucz, którego serwer już nie zna. */
+    void clear() {
+        keys.clear();
+    }
 }

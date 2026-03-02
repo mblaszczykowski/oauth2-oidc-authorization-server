@@ -10,7 +10,7 @@ import com.oauthserver.flows.TokenRequest;
 import com.oauthserver.flows.TokenResponse;
 import com.oauthserver.jwt.SignedJwt;
 import com.oauthserver.oidc.IdTokenService;
-import com.oauthserver.web.security.BasicAuthCredentials;
+import com.oauthserver.web.security.ClientCredentials;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -45,15 +45,14 @@ public class TokenController {
     @PostMapping(value = "/token", consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE)
     public Map<String, Object> token(@RequestParam Map<String, String> form,
                                       @RequestHeader(value = "Authorization", required = false) String authorizationHeader) {
-        BasicAuthCredentials basicAuth = BasicAuthCredentials.parse(authorizationHeader);
-        String clientId = basicAuth != null ? basicAuth.clientId() : form.get("client_id");
-        String clientSecret = basicAuth != null ? basicAuth.clientSecret() : form.get("client_secret");
+        ClientCredentials credentials = ClientCredentials.resolve(authorizationHeader,
+                form.get("client_id"), form.get("client_secret"));
 
         if (form.get("grant_type") == null) {
             throw new OAuthException(OAuthErrorCode.INVALID_REQUEST, "grant_type jest wymagany");
         }
 
-        TokenRequest request = new TokenRequest(form.get("grant_type"), clientId, clientSecret,
+        TokenRequest request = new TokenRequest(form.get("grant_type"), credentials.clientId(), credentials.clientSecret(),
                 form.get("code"), form.get("redirect_uri"), form.get("code_verifier"),
                 form.get("refresh_token"), form.get("scope"));
 

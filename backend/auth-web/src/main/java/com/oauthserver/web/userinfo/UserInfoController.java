@@ -8,10 +8,12 @@ import com.oauthserver.core.port.TokenRevocationStore;
 import com.oauthserver.core.port.UserRepository;
 import com.oauthserver.core.util.Scopes;
 import com.oauthserver.jwt.JwtVerificationException;
+import com.oauthserver.jwt.JwtType;
 import com.oauthserver.jwt.JwtVerifier;
 import com.oauthserver.oidc.UserInfoService;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -40,7 +42,8 @@ public class UserInfoController {
         this.issuer = issuer;
     }
 
-    @GetMapping("/userinfo")
+    // OIDC Core 1.0 §5.3.1: endpoint MUSI obsługiwać GET oraz POST.
+    @RequestMapping(value = "/userinfo", method = {RequestMethod.GET, RequestMethod.POST})
     public Map<String, Object> userinfo(@RequestHeader(value = "Authorization", required = false) String authorizationHeader) {
         if (authorizationHeader == null || !authorizationHeader.regionMatches(true, 0, "Bearer ", 0, 7)) {
             throw new OAuthException(OAuthErrorCode.INVALID_TOKEN, "Brak nagłówka Authorization: Bearer <token>");
@@ -49,7 +52,9 @@ public class UserInfoController {
 
         JWTClaimsSet claims;
         try {
-            claims = jwtVerifier.verify(token, issuer, null);
+            // JwtType.ACCESS_TOKEN: bez przypięcia typu ID token przechodził tędy jako Bearer
+            // (ten sam iss, aud i klucz podpisujący) — RFC 9068.
+            claims = jwtVerifier.verify(token, issuer, null, JwtType.ACCESS_TOKEN);
         } catch (JwtVerificationException e) {
             throw new OAuthException(OAuthErrorCode.INVALID_TOKEN, e.getMessage());
         }
@@ -61,6 +66,11 @@ public class UserInfoController {
 
         try {
             Set<String> scope = Scopes.parse(claims.getStringClaim("scope"));
+            // OIDC Core §5.3.1: /userinfo jest zasobem OpenID Connect, więc token bez `openid`
+            // nie jest uprawniony — wcześniej token z samym `profile` dostawał tu claimy.
+            if (!scope.contains("openid")) {
+                throw new OAuthException(OAuthErrorCode.INVALID_TOKEN, "Token bez scope openid");
+            }
             UUID userId = UUID.fromString(claims.getSubject());
             User user = userRepository.findById(userId)
                     .orElseThrow(() -> new OAuthException(OAuthErrorCode.INVALID_TOKEN, "Użytkownik nie istnieje"));

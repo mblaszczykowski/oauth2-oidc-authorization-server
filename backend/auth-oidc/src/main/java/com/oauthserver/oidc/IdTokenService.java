@@ -2,6 +2,7 @@ package com.oauthserver.oidc;
 
 import com.oauthserver.core.model.User;
 import com.oauthserver.jwt.JwtBuilder;
+import com.oauthserver.jwt.JwtType;
 import com.oauthserver.jwt.SignedJwt;
 import com.oauthserver.jwt.SigningKeyResolver;
 
@@ -35,6 +36,7 @@ public final class IdTokenService {
                 .subject(user.id().toString())
                 .audience(audience)
                 .claim("auth_time", authTime.getEpochSecond())
+                .type(JwtType.ID_TOKEN)
                 .expiresIn(ttl)
                 .clock(clock)
                 .signWith(signingKeyResolver.resolveActiveSigningKey());

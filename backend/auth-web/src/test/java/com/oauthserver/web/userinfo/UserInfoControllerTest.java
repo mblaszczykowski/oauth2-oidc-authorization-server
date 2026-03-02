@@ -38,7 +38,7 @@ class UserInfoControllerTest {
     void revokedTokenIsRejectedDespiteValidSignature() throws Exception {
         JwtVerifier verifier = mock(JwtVerifier.class);
         JWTClaimsSet claims = new JWTClaimsSet.Builder().subject(UUID.randomUUID().toString()).jwtID("jti-1").build();
-        when(verifier.verify(eq("good-token"), any(), any())).thenReturn(claims);
+        when(verifier.verify(eq("good-token"), any(), any(), any())).thenReturn(claims);
 
         TokenRevocationStore revocationStore = mock(TokenRevocationStore.class);
         when(revocationStore.isRevoked("jti-1")).thenReturn(true);
@@ -57,7 +57,7 @@ class UserInfoControllerTest {
         JwtVerifier verifier = mock(JwtVerifier.class);
         JWTClaimsSet claims = new JWTClaimsSet.Builder()
                 .subject(userId.toString()).jwtID("jti-2").claim("scope", "openid profile email").build();
-        when(verifier.verify(eq("good-token"), any(), any())).thenReturn(claims);
+        when(verifier.verify(eq("good-token"), any(), any(), any())).thenReturn(claims);
 
         UserRepository userRepository = mock(UserRepository.class);
         when(userRepository.findById(userId)).thenReturn(Optional.of(
@@ -76,7 +76,7 @@ class UserInfoControllerTest {
     @Test
     void invalidSignatureBecomesInvalidTokenError() {
         JwtVerifier verifier = mock(JwtVerifier.class);
-        when(verifier.verify(any(), any(), any())).thenThrow(new JwtVerificationException("zły podpis"));
+        when(verifier.verify(any(), any(), any(), any())).thenThrow(new JwtVerificationException("zły podpis"));
 
         UserInfoController controller = new UserInfoController(verifier, mock(TokenRevocationStore.class),
                 new UserInfoService(), mock(UserRepository.class), "https://auth.test");

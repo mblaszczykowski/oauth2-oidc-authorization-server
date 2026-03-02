@@ -15,8 +15,6 @@ import com.oauthserver.core.port.UserRepository;
 import com.oauthserver.jwt.SignedJwt;
 
 import java.time.Clock;
-import java.time.Duration;
-import java.util.Map;
 
 /**
  * RFC 6749 §4.1 + RFC 7636 (PKCE). Wymiana authorization code na tokeny — jedyne miejsce,
@@ -97,14 +95,14 @@ public class AuthorizationCodeFlow extends AbstractTokenFlow<AuthorizationCodeFl
     @Override
     protected TokenResponse buildTokens(User user, AuthorizationCodeFlowContext context) {
         SignedJwt accessToken = accessTokenIssuer.issue(user.id().toString(), context.client().clientId(),
-                context.code().scope(), Map.of("client_id", context.client().clientId()));
+                context.code().scope());
         IssuedRefreshToken refreshToken = refreshTokenIssuer.issueNew(context.client().clientId(), user.id(), context.code().scope());
 
         eventPublisher.publish(new AuthEvent.TokenIssued(context.client().clientId(), user.id().toString(),
                 accessToken.jwtId(), "authorization_code", clock.instant()));
 
         return new TokenResponse(accessToken.compact(),
-                Duration.between(accessToken.issuedAt(), accessToken.expiresAt()).toSeconds(),
+                accessToken.expiresInSeconds(),
                 refreshToken.rawValue(), context.code().scope(), user.id(), context.client().clientId(), context.code().nonce());
     }
 

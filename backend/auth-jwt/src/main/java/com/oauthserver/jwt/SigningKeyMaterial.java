@@ -26,6 +26,15 @@ public record SigningKeyMaterial(String kid, SigningAlgorithm algorithm, JWK jwk
     }
 
     public JWSAlgorithm jwsAlgorithm() {
-        return algorithm == SigningAlgorithm.RS256 ? JWSAlgorithm.RS256 : JWSAlgorithm.ES256;
+        return jwsAlgorithmFor(algorithm);
+    }
+
+    /** switch, nie ternary: dodanie trzeciego algorytmu ma być błędem kompilacji, a nie
+     *  cichym podpisaniem klucza EdDSA jako ES256. */
+    public static JWSAlgorithm jwsAlgorithmFor(SigningAlgorithm algorithm) {
+        return switch (algorithm) {
+            case RS256 -> JWSAlgorithm.RS256;
+            case ES256 -> JWSAlgorithm.ES256;
+        };
     }
 }

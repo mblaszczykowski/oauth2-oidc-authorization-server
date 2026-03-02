@@ -52,7 +52,7 @@ class JwtSignAndVerifyTest {
                 .build();
 
         JwtVerifier verifier = new JwtVerifier(repository, fixedClock);
-        JWTClaimsSet claims = verifier.verify(jwt.compact(), "https://auth.example.com", "demo-client");
+        JWTClaimsSet claims = verifier.verify(jwt.compact(), "https://auth.example.com", "demo-client", null);
 
         assertThat(claims.getSubject()).isEqualTo("user-123");
         assertThat(claims.getClaim("scope")).isEqualTo("openid profile");
@@ -77,7 +77,7 @@ class JwtSignAndVerifyTest {
         Clock later = Clock.offset(fixedClock, Duration.ofMinutes(5));
         JwtVerifier verifier = new JwtVerifier(repository, later);
 
-        assertThatThrownBy(() -> verifier.verify(jwt.compact(), "https://auth.example.com", "demo-client"))
+        assertThatThrownBy(() -> verifier.verify(jwt.compact(), "https://auth.example.com", "demo-client", null))
                 .isInstanceOf(JwtVerificationException.class)
                 .hasMessageContaining("wygasł");
     }
@@ -99,7 +99,7 @@ class JwtSignAndVerifyTest {
 
         JwtVerifier verifier = new JwtVerifier(repository, fixedClock);
 
-        assertThatThrownBy(() -> verifier.verify(jwt.compact(), "https://auth.example.com", "someone-else"))
+        assertThatThrownBy(() -> verifier.verify(jwt.compact(), "https://auth.example.com", "someone-else", null))
                 .isInstanceOf(JwtVerificationException.class)
                 .hasMessageContaining("audience");
     }
@@ -125,7 +125,7 @@ class JwtSignAndVerifyTest {
         rotation.rotate(SigningAlgorithm.RS256);
 
         JwtVerifier verifier = new JwtVerifier(repository, fixedClock);
-        JWTClaimsSet claims = verifier.verify(jwtFromFirstKey.compact(), "https://auth.example.com", "demo-client");
+        JWTClaimsSet claims = verifier.verify(jwtFromFirstKey.compact(), "https://auth.example.com", "demo-client", null);
         assertThat(claims.getSubject()).isEqualTo("user-123");
         assertThat(repository.findByKid(firstKey.kid())).get()
                 .extracting(SigningKey::status)
@@ -137,5 +137,124 @@ class JwtSignAndVerifyTest {
         public void publish(com.oauthserver.core.event.AuthEvent event) {
             // no-op w testach
         }
+    }
+
+    // --- przypadki negatywne: to dla weryfikatora jest właściwa wartość testów ---
+
+    @Test
+    void tamperedSignatureIsRejected() {
+        SignedJwt jwt = issueToken();
+        String[] parts = jwt.compact().split("\\.");
+        // przestaw jeden znak w podpisie
+        char[] signature = parts[2].toCharArray();
+        signature[0] = signature[0] == 'A' ? 'B' : 'A';
+        String tampered = parts[0] + "." + parts[1] + "." + new String(signature);
+
+        assertThatThrownBy(() -> verifier().verify(tampered, "https://auth.example.com", "demo-client", null))
+                .isInstanceOf(JwtVerificationException.class);
+    }
+
+    @Test
+    void tamperedPayloadIsRejected() {
+        SignedJwt jwt = issueToken();
+        String[] parts = jwt.compact().split("\\.");
+        String forgedPayload = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(
+                ("{\"sub\":\"admin\",\"iss\":\"https://auth.example.com\",\"aud\":[\"demo-client\"],\"exp\":9999999999}")
+                        .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+
+        assertThatThrownBy(() -> verifier().verify(parts[0] + "." + forgedPayload + "." + parts[2],
+                "https://auth.example.com", "demo-client", null))
+                .isInstanceOf(JwtVerificationException.class);
+    }
+
+    @Test
+    void unknownKidIsRejected() {
+        SignedJwt jwt = issueToken();
+        repository.clear();
+
+        assertThatThrownBy(() -> verifier().verify(jwt.compact(), "https://auth.example.com", "demo-client", null))
+                .isInstanceOf(JwtVerificationException.class);
+    }
+
+    @Test
+    void wrongIssuerIsRejected() {
+        SignedJwt jwt = issueToken();
+
+        assertThatThrownBy(() -> verifier().verify(jwt.compact(), "https://evil.example.com", "demo-client", null))
+                .isInstanceOf(JwtVerificationException.class);
+    }
+
+    @Test
+    void algNoneIsRejected() {
+        // Klasyczny atak: nagłówek alg=none i pusty podpis.
+        String header = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(
+                "{\"alg\":\"none\"}".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        String payload = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(
+                "{\"sub\":\"admin\"}".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+
+        assertThatThrownBy(() -> verifier().verify(header + "." + payload + ".",
+                "https://auth.example.com", "demo-client", null))
+                .isInstanceOf(JwtVerificationException.class);
+    }
+
+    @Test
+    void idTokenIsNotAcceptedWhereAnAccessTokenIsRequired() {
+        SigningKey key = factory.generate(SigningAlgorithm.RS256);
+        repository.save(key);
+        SignedJwt idToken = JwtBuilder.create()
+                .issuer("https://auth.example.com").subject("user-123").audience("demo-client")
+                .type(JwtType.ID_TOKEN)
+                .expiresIn(Duration.ofMinutes(10)).clock(fixedClock)
+                .signWith(new SigningKeyResolver(repository, encryptionService).resolveActiveSigningKey())
+                .build();
+
+        // Ten sam iss, to samo aud, ten sam klucz — rozróżnia je wyłącznie nagłówek typ.
+        assertThatThrownBy(() -> verifier().verify(idToken.compact(),
+                "https://auth.example.com", "demo-client", JwtType.ACCESS_TOKEN))
+                .isInstanceOf(JwtVerificationException.class)
+                .hasMessageContaining("typ");
+    }
+
+    @Test
+    void accessTokenIsAcceptedWhenTheExpectedTypeMatches() {
+        SigningKey key = factory.generate(SigningAlgorithm.RS256);
+        repository.save(key);
+        SignedJwt accessToken = JwtBuilder.create()
+                .issuer("https://auth.example.com").subject("user-123").audience("demo-client")
+                .type(JwtType.ACCESS_TOKEN)
+                .expiresIn(Duration.ofMinutes(10)).clock(fixedClock)
+                .signWith(new SigningKeyResolver(repository, encryptionService).resolveActiveSigningKey())
+                .build();
+
+        JWTClaimsSet claims = verifier().verify(accessToken.compact(),
+                "https://auth.example.com", "demo-client", JwtType.ACCESS_TOKEN);
+
+        assertThat(claims.getSubject()).isEqualTo("user-123");
+    }
+
+    @Test
+    void builderRefusesToMintATokenWithoutAnIssuer() {
+        SigningKey key = factory.generate(SigningAlgorithm.RS256);
+        repository.save(key);
+        SigningKeyMaterial material = new SigningKeyResolver(repository, encryptionService).resolveActiveSigningKey();
+
+        assertThatThrownBy(() -> JwtBuilder.create()
+                .subject("user-123").audience("demo-client")
+                .clock(fixedClock).signWith(material).build())
+                .isInstanceOf(NullPointerException.class);
+    }
+
+    private JwtVerifier verifier() {
+        return new JwtVerifier(repository, fixedClock);
+    }
+
+    private SignedJwt issueToken() {
+        SigningKey key = factory.generate(SigningAlgorithm.RS256);
+        repository.save(key);
+        return JwtBuilder.create()
+                .issuer("https://auth.example.com").subject("user-123").audience("demo-client")
+                .expiresIn(Duration.ofMinutes(10)).clock(fixedClock)
+                .signWith(new SigningKeyResolver(repository, encryptionService).resolveActiveSigningKey())
+                .build();
     }
 }

@@ -16,9 +16,7 @@ import com.oauthserver.core.util.Scopes;
 import com.oauthserver.jwt.SignedJwt;
 
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
-import java.util.Map;
 import java.util.Set;
 
 /**
@@ -124,14 +122,14 @@ public class RefreshTokenFlow extends AbstractTokenFlow<RefreshTokenFlowContext,
     @Override
     protected TokenResponse buildTokens(User user, RefreshTokenFlowContext context) {
         SignedJwt accessToken = accessTokenIssuer.issue(user.id().toString(), context.client().clientId(),
-                context.scope(), Map.of("client_id", context.client().clientId()));
+                context.scope());
         IssuedRefreshToken rotated = refreshTokenIssuer.rotate(context.currentToken(), context.scope());
 
         eventPublisher.publish(new AuthEvent.TokenIssued(context.client().clientId(), user.id().toString(),
                 accessToken.jwtId(), "refresh_token", clock.instant()));
 
         return new TokenResponse(accessToken.compact(),
-                Duration.between(accessToken.issuedAt(), accessToken.expiresAt()).toSeconds(),
+                accessToken.expiresInSeconds(),
                 rotated.rawValue(), context.scope(), user.id(), context.client().clientId(), null);
     }
 }
