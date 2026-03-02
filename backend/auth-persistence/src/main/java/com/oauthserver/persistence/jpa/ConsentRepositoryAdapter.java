@@ -18,9 +18,22 @@ public class ConsentRepositoryAdapter implements ConsentRepository {
         this.jpaRepository = jpaRepository;
     }
 
+    /**
+     * Upsert po kluczu naturalnym. Tabela ma {@code UNIQUE (user_id, client_id)}, a encja ma
+     * nadawane z zewnątrz {@code @Id} bez generatora — więc {@code save()} z nowym UUID zawsze
+     * szedł ścieżką INSERT i wywracał się na constraincie. Reachable w normalnym użyciu: zgoda
+     * wygasa po 90 dniach albo klient prosi o szerszy scope niż poprzednio zaakceptowany, wtedy
+     * formularz zgody pokazuje się ponownie i jego zatwierdzenie kończyło się 500 (potwierdzone
+     * empirycznie: duplicate key value violates unique constraint).
+     * <p>
+     * Ten sam wzorzec, co w {@link ClientRepositoryAdapter#save} — tam był, tutaj go brakowało.
+     */
     @Override
     public Consent save(Consent consent) {
-        ConsentEntity entity = new ConsentEntity(consent.id(), consent.userId(), consent.clientId(),
+        UUID id = jpaRepository.findByUserIdAndClientId(consent.userId(), consent.clientId())
+                .map(ConsentEntity::getId)
+                .orElse(consent.id());
+        ConsentEntity entity = new ConsentEntity(id, consent.userId(), consent.clientId(),
                 consent.scope().toArray(String[]::new), consent.grantedAt(), consent.expiresAt());
         return toDomain(jpaRepository.save(entity));
     }

@@ -39,8 +39,15 @@ oauth:
   signing-key-encryption-secret: ${SIGNING_KEY_ENCRYPTION_SECRET:cumGlGWc4qVnLew0QxNoTuvJ0oKMfCln4+YhOkv90Ec=}
   key-rotation-overlap-window: P1D
   key-rotation-interval: P30D
-  demo-data-enabled: ${DEMO_DATA_ENABLED:true}
+  authorization-session-ttl: PT10M
+  authorization-code-ttl: PT60S
+  consent-ttl: P90D
+  # Fail-safe: dane demo NIE zasiewają się same. Uruchomienie bez konfiguracji nie tworzy
+  # konta demo/demo1234 ani klienta ze znanym sekretem — profil `demo` włącza to świadomie.
+  demo-data-enabled: ${DEMO_DATA_ENABLED:false}
   console-origin: ${CONSOLE_ORIGIN:http://localhost:5173}
+  # Pusty = /admin/** odrzuca wszystko. Ustaw, żeby konsola admina mogła się uwierzytelnić.
+  admin-api-key: ${ADMIN_API_KEY:}
 
 management:
   endpoints:

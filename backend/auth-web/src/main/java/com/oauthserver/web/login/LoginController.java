@@ -1,13 +1,9 @@
 package com.oauthserver.web.login;
 
 import com.oauthserver.core.model.AuthorizationSession;
-import com.oauthserver.core.model.User;
-import com.oauthserver.core.port.AuthorizationSessionStore;
-import com.oauthserver.core.port.LoginAttemptStore;
-import com.oauthserver.core.port.SecretVerifier;
-import com.oauthserver.core.port.UserRepository;
-import com.oauthserver.web.config.SimplePage;
-import jakarta.servlet.http.HttpServletResponse;
+import com.oauthserver.flows.authorize.AuthorizationRequestService;
+import com.oauthserver.flows.authorize.LoginOutcome;
+import com.oauthserver.web.view.SimplePage;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -18,67 +14,59 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.net.URI;
-import java.time.Duration;
 import java.util.Optional;
 
-/** Uwierzytelnienie usera dla KONKRETNEJ sesji /authorize (nie ogólne SSO — plan.md celowo
- *  nie modeluje trwałej sesji przeglądarki, żeby uniknąć dublowania Spring Security). */
+/** Uwierzytelnienie usera dla KONKRETNEJ sesji /authorize (nie ogólne SSO — plan celowo
+ *  nie modeluje trwałej sesji przeglądarki, żeby uniknąć dublowania Spring Security).
+ *  Decyzja należy do {@link AuthorizationRequestService}; tutaj zostaje tylko HTTP. */
 @RestController
 public class LoginController {
 
-    private final AuthorizationSessionStore sessionStore;
-    private final UserRepository userRepository;
-    private final SecretVerifier secretVerifier;
-    private final LoginAttemptStore loginAttemptStore;
+    private final AuthorizationRequestService authorizationRequestService;
 
-    public LoginController(AuthorizationSessionStore sessionStore, UserRepository userRepository,
-                            SecretVerifier secretVerifier, LoginAttemptStore loginAttemptStore) {
-        this.sessionStore = sessionStore;
-        this.userRepository = userRepository;
-        this.secretVerifier = secretVerifier;
-        this.loginAttemptStore = loginAttemptStore;
+    public LoginController(AuthorizationRequestService authorizationRequestService) {
+        this.authorizationRequestService = authorizationRequestService;
     }
 
     @GetMapping(value = "/login", produces = MediaType.TEXT_HTML_VALUE)
     public ResponseEntity<String> loginForm(@RequestParam("session") String session, CsrfToken csrfToken) {
-        if (sessionStore.findById(session).isEmpty()) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(SimplePage.wrap("Błąd", "<h1>Sesja wygasła</h1><p>Zacznij od nowa od aplikacji klienckiej.</p>"));
+        if (authorizationRequestService.findSession(session).isEmpty()) {
+            return SimplePage.sessionExpired();
         }
-        return ResponseEntity.ok(renderForm(session, csrfToken, null));
+        return ResponseEntity.ok().contentType(MediaType.TEXT_HTML)
+                .body(renderForm(session, csrfToken, null));
     }
 
     @PostMapping(value = "/login", consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE)
-    public ResponseEntity<?> login(@RequestParam("session") String session, @RequestParam String username,
-                                    @RequestParam String password, CsrfToken csrfToken, HttpServletResponse response) {
-        if (loginAttemptStore.isLocked(username)) {
-            response.setStatus(429);
-            return ResponseEntity.status(429).contentType(MediaType.TEXT_HTML)
-                    .body(renderForm(session, csrfToken, "Zbyt wiele nieudanych prób logowania. Spróbuj ponownie za 15 minut."));
-        }
-
-        Optional<AuthorizationSession> authzSession = sessionStore.findById(session);
+    public ResponseEntity<String> login(@RequestParam("session") String session,
+                                         @RequestParam String username,
+                                         @RequestParam String password,
+                                         CsrfToken csrfToken) {
+        // Sesja walidowana PRZED renderowaniem czegokolwiek — wcześniej gałąź lockoutu
+        // renderowała formularz z niezweryfikowanym parametrem `session`, co było jedynym
+        // odbiciowym sinkiem XSS w tym pliku.
+        Optional<AuthorizationSession> authzSession = authorizationRequestService.findSession(session);
         if (authzSession.isEmpty()) {
-            return ResponseEntity.badRequest().contentType(MediaType.TEXT_HTML)
-                    .body(SimplePage.wrap("Błąd", "<h1>Sesja wygasła</h1>"));
+            return SimplePage.sessionExpired();
         }
 
-        Optional<User> user = userRepository.findByUsername(username);
-        if (user.isEmpty() || !secretVerifier.matches(password, user.get().passwordHash())) {
-            loginAttemptStore.recordFailure(username);
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).contentType(MediaType.TEXT_HTML)
+        LoginOutcome outcome = authorizationRequestService.authenticate(authzSession.get(), username, password);
+        return switch (outcome) {
+            case LoginOutcome.Success ignored -> ResponseEntity.status(HttpStatus.FOUND)
+                    .location(URI.create("/consent?session=" + session))
+                    .build();
+            case LoginOutcome.LockedOut ignored -> ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .contentType(MediaType.TEXT_HTML)
+                    .body(renderForm(session, csrfToken,
+                            "Zbyt wiele nieudanych prób logowania. Spróbuj ponownie za 15 minut."));
+            case LoginOutcome.InvalidCredentials ignored -> ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .contentType(MediaType.TEXT_HTML)
                     .body(renderForm(session, csrfToken, "Nieprawidłowy login lub hasło"));
-        }
-        loginAttemptStore.reset(username);
-
-        AuthorizationSession updated = authzSession.get().withAuthenticatedUser(user.get().id());
-        Duration remainingTtl = Duration.between(java.time.Instant.now(), updated.expiresAt());
-        sessionStore.save(updated, remainingTtl.isNegative() ? Duration.ZERO : remainingTtl);
-
-        return ResponseEntity.status(HttpStatus.FOUND).location(URI.create("/consent?session=" + session)).build();
+        };
     }
 
     private String renderForm(String session, CsrfToken csrfToken, String error) {
-        String errorHtml = error != null ? "<p class=\"error\">" + error + "</p>" : "";
+        String errorHtml = error != null ? "<p class=\"error\">" + SimplePage.esc(error) + "</p>" : "";
         String body = """
                 <h1>Zaloguj się</h1>
                 %s
@@ -91,7 +79,8 @@ public class LoginController {
                     <input type="password" name="password" required>
                     <button type="submit">Zaloguj</button>
                 </form>
-                """.formatted(errorHtml, session, csrfToken.getParameterName(), csrfToken.getToken());
+                """.formatted(errorHtml, SimplePage.esc(session),
+                        SimplePage.esc(csrfToken.getParameterName()), SimplePage.esc(csrfToken.getToken()));
         return SimplePage.wrap("Logowanie", body);
     }
 }

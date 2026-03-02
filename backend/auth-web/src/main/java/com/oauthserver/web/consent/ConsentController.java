@@ -1,15 +1,11 @@
 package com.oauthserver.web.consent;
 
-import com.oauthserver.core.crypto.Hashes;
-import com.oauthserver.core.model.AuthorizationCode;
 import com.oauthserver.core.model.AuthorizationSession;
 import com.oauthserver.core.model.Client;
-import com.oauthserver.core.model.Consent;
-import com.oauthserver.core.port.AuthorizationCodeRepository;
-import com.oauthserver.core.port.AuthorizationSessionStore;
-import com.oauthserver.core.port.ClientRepository;
-import com.oauthserver.core.port.ConsentRepository;
-import com.oauthserver.web.config.SimplePage;
+import com.oauthserver.flows.authorize.AuthorizationDecision;
+import com.oauthserver.flows.authorize.AuthorizationRequestService;
+import com.oauthserver.web.view.RedirectResponses;
+import com.oauthserver.web.view.SimplePage;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -18,106 +14,90 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.util.UriComponentsBuilder;
 
 import java.net.URI;
-import java.time.Clock;
-import java.time.Duration;
 import java.util.Optional;
-import java.util.UUID;
 
-/** RFC 6749 §4.1.1 consent step + zapamiętana zgoda (plan.md §3 "consents", 90 dni). */
+/**
+ * RFC 6749 §4.1.1 — ekran zgody. Kontroler wyłącznie parsuje request, deleguje decyzję do
+ * {@link AuthorizationRequestService} (auth-flows) i renderuje wynik; cała logika dziedzinowa
+ * — pamiętanie zgody, wydanie authorization code, cykl życia sesji — żyje w warstwie domenowej,
+ * symetrycznie do tego, jak /token deleguje do TokenGrantStrategy (ADR-0006).
+ */
 @RestController
 public class ConsentController {
 
-    private static final Duration CODE_TTL = Duration.ofSeconds(60);
-    private static final Duration CONSENT_REMEMBER_TTL = Duration.ofDays(90);
+    private final AuthorizationRequestService authorizationRequestService;
 
-    private final AuthorizationSessionStore sessionStore;
-    private final ClientRepository clientRepository;
-    private final ConsentRepository consentRepository;
-    private final AuthorizationCodeRepository codeRepository;
-    private final Clock clock;
-
-    public ConsentController(AuthorizationSessionStore sessionStore, ClientRepository clientRepository,
-                              ConsentRepository consentRepository, AuthorizationCodeRepository codeRepository, Clock clock) {
-        this.sessionStore = sessionStore;
-        this.clientRepository = clientRepository;
-        this.consentRepository = consentRepository;
-        this.codeRepository = codeRepository;
-        this.clock = clock;
+    public ConsentController(AuthorizationRequestService authorizationRequestService) {
+        this.authorizationRequestService = authorizationRequestService;
     }
 
     @GetMapping(value = "/consent", produces = MediaType.TEXT_HTML_VALUE)
     public ResponseEntity<?> consentForm(@RequestParam("session") String session, CsrfToken csrfToken) {
-        Optional<AuthorizationSession> maybeSession = sessionStore.findById(session);
+        Optional<AuthorizationSession> maybeSession = authorizationRequestService.findSession(session);
         if (maybeSession.isEmpty()) {
-            return ResponseEntity.badRequest().body(SimplePage.wrap("Błąd", "<h1>Sesja wygasła</h1>"));
+            return SimplePage.sessionExpired();
         }
         AuthorizationSession authzSession = maybeSession.get();
         if (!authzSession.isAuthenticated()) {
             return ResponseEntity.status(HttpStatus.FOUND).location(URI.create("/login?session=" + session)).build();
         }
-        Client client = clientRepository.findByClientId(authzSession.clientId())
-                .orElseThrow(() -> new IllegalStateException("Klient zniknął pomiędzy /authorize a /consent"));
 
-        Optional<Consent> remembered = consentRepository.findByUserAndClient(authzSession.userId(), client.clientId());
-        if (remembered.isPresent() && remembered.get().covers(authzSession.requestedScope(), clock.instant())) {
-            return issueCodeAndRedirect(authzSession, client);
+        Optional<Client> client = authorizationRequestService.findClient(authzSession);
+        if (client.isEmpty()) {
+            return SimplePage.error(HttpStatus.BAD_REQUEST, "Błąd", "Aplikacja nie jest już zarejestrowana",
+                    "Skontaktuj się z dostawcą aplikacji, która Cię tu przekierowała.");
         }
 
-        return ResponseEntity.ok(renderForm(session, client, authzSession, csrfToken));
+        // Zgoda zapamiętana i wciąż pokrywająca żądany zakres — pomijamy ekran (plan.md §3).
+        if (authorizationRequestService.hasRememberedConsent(authzSession)) {
+            return issueCode(authzSession);
+        }
+        return ResponseEntity.ok(renderForm(session, client.get(), authzSession, csrfToken));
     }
 
     @PostMapping(value = "/consent", consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE)
     public ResponseEntity<?> decide(@RequestParam("session") String session,
                                      @RequestParam(value = "approved", defaultValue = "false") boolean approved) {
-        // Zwykle nieosiągalne (POST wymaga CSRF tokena, więc musiał być wcześniej GET /consent
-        // z ważną sesją) — ale przy wyścigu "sesja wygasła między GET a POST" lepiej pokazać
-        // tę samą przyjazną stronę błędu niż goły 500 (znalezione przy audycie).
-        Optional<AuthorizationSession> maybeSession = sessionStore.findById(session);
+        Optional<AuthorizationSession> maybeSession = authorizationRequestService.findSession(session);
         if (maybeSession.isEmpty()) {
-            return ResponseEntity.badRequest().body(SimplePage.wrap("Błąd", "<h1>Sesja wygasła</h1>"));
+            return SimplePage.sessionExpired();
         }
         AuthorizationSession authzSession = maybeSession.get();
-        Client client = clientRepository.findByClientId(authzSession.clientId())
-                .orElseThrow(() -> new IllegalStateException("Klient zniknął pomiędzy /authorize a /consent"));
 
-        if (!approved) {
-            sessionStore.deleteById(session);
-            String redirect = UriComponentsBuilder.fromUriString(authzSession.redirectUri())
-                    .queryParam("error", "access_denied")
-                    .queryParamIfPresent("state", Optional.ofNullable(authzSession.state()))
-                    .encode().build().toUriString();
-            return ResponseEntity.status(HttpStatus.FOUND).location(URI.create(redirect)).build();
+        // KRYTYCZNE: GET sprawdzał to, POST nie. Token CSRF jest wydawany każdemu, kto zrobi GET,
+        // więc "POST wymaga CSRF, czyli musiał być wcześniej zalogowany" było błędnym rozumowaniem
+        // — dało się dojść tu bez logowania i jedyną obroną było NOT NULL na user_id w bazie.
+        if (!authzSession.isAuthenticated()) {
+            return ResponseEntity.status(HttpStatus.FOUND).location(URI.create("/login?session=" + session)).build();
         }
 
-        consentRepository.save(new Consent(UUID.randomUUID(), authzSession.userId(), client.clientId(),
-                authzSession.requestedScope(), clock.instant(), clock.instant().plus(CONSENT_REMEMBER_TTL)));
+        if (authorizationRequestService.findClient(authzSession).isEmpty()) {
+            return SimplePage.error(HttpStatus.BAD_REQUEST, "Błąd", "Aplikacja nie jest już zarejestrowana", null);
+        }
 
-        return issueCodeAndRedirect(authzSession, client);
+        if (!approved) {
+            authorizationRequestService.denyConsent(authzSession);
+            return RedirectResponses.found(authzSession.redirectUri(),
+                    "error", "access_denied", "state", authzSession.state());
+        }
+
+        authorizationRequestService.rememberConsent(authzSession);
+        return issueCode(authzSession);
     }
 
-    private ResponseEntity<?> issueCodeAndRedirect(AuthorizationSession authzSession, Client client) {
-        String rawCode = Hashes.randomToken();
-        AuthorizationCode code = new AuthorizationCode(UUID.randomUUID(), Hashes.sha256Hex(rawCode), client.clientId(),
-                authzSession.userId(), authzSession.redirectUri(), authzSession.requestedScope(),
-                authzSession.codeChallenge(), authzSession.codeChallengeMethod(), authzSession.nonce(),
-                false, clock.instant().plus(CODE_TTL), clock.instant());
-        codeRepository.save(code);
-        sessionStore.deleteById(authzSession.id());
-
-        String redirect = UriComponentsBuilder.fromUriString(authzSession.redirectUri())
-                .queryParam("code", rawCode)
-                .queryParamIfPresent("state", Optional.ofNullable(authzSession.state()))
-                .build().toUriString();
-        return ResponseEntity.status(HttpStatus.FOUND).location(URI.create(redirect)).build();
+    private ResponseEntity<?> issueCode(AuthorizationSession authzSession) {
+        AuthorizationDecision decision = authorizationRequestService.approve(authzSession);
+        return RedirectResponses.found(authzSession.redirectUri(),
+                "code", decision.rawCode(), "state", decision.state());
     }
 
     private String renderForm(String session, Client client, AuthorizationSession authzSession, CsrfToken csrfToken) {
         StringBuilder scopeList = new StringBuilder();
         for (String scope : authzSession.requestedScope()) {
-            scopeList.append("<li>").append(scopeDescription(scope)).append("</li>");
+            // esc(): scope pochodzi z rejestracji klienta, czyli spoza tego kodu.
+            scopeList.append("<li>").append(SimplePage.esc(scopeDescription(scope))).append("</li>");
         }
         String body = """
                 <h1>%s prosi o dostęp</h1>
@@ -130,7 +110,8 @@ public class ConsentController {
                         <button type="submit" name="approved" value="false" class="deny">Odmów</button>
                     </div>
                 </form>
-                """.formatted(client.name(), scopeList, session, csrfToken.getParameterName(), csrfToken.getToken());
+                """.formatted(SimplePage.esc(client.name()), scopeList, SimplePage.esc(session),
+                        SimplePage.esc(csrfToken.getParameterName()), SimplePage.esc(csrfToken.getToken()));
         return SimplePage.wrap("Zgoda", body);
     }
 

@@ -4,8 +4,11 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 import java.time.Duration;
 
-/** Wszystkie parametry protokołu w jednym miejscu (plan.md: TTL-e z §6). Wiązane z prefiksu
- *  {@code oauth.*} w application.yml — record binding (Spring Boot 3+). */
+/** Wszystkie parametry protokołu w jednym miejscu. Wiązane z prefiksu {@code oauth.*}
+ *  w application.yml — record binding (Spring Boot 3+).
+ *  <p>
+ *  TTL-e sesji/kodu/zgody były wcześniej stałymi w kontrolerach web, więc czas życia
+ *  authorization code — wartość istotna dla bezpieczeństwa — był niewidoczny dla operatora. */
 @ConfigurationProperties(prefix = "oauth")
 public record OAuthProperties(
         String issuer,
@@ -17,6 +20,11 @@ public record OAuthProperties(
         String signingKeyEncryptionSecret,
         Duration keyRotationOverlapWindow,
         Duration keyRotationInterval,
-        boolean demoDataEnabled
+        Duration authorizationSessionTtl,
+        Duration authorizationCodeTtl,
+        Duration consentTtl,
+        boolean demoDataEnabled,
+        String consoleOrigin,
+        String adminApiKey
 ) {
 }

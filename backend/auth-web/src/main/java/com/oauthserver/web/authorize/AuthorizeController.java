@@ -1,87 +1,94 @@
 package com.oauthserver.web.authorize;
 
-import com.oauthserver.core.crypto.Hashes;
 import com.oauthserver.core.exception.OAuthException;
-import com.oauthserver.core.model.AuthorizationSession;
-import com.oauthserver.core.port.AuthorizationSessionStore;
+import com.oauthserver.flows.authorize.AuthorizationRequestService;
 import com.oauthserver.pipeline.AuthorizePipelineFactory;
 import com.oauthserver.pipeline.AuthorizeRequestContext;
 import com.oauthserver.pipeline.AuthorizeRequestHandler;
+import com.oauthserver.web.view.RedirectResponses;
+import com.oauthserver.web.view.SimplePage;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.util.UriComponentsBuilder;
 
 import java.net.URI;
-import java.time.Clock;
-import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * RFC 6749 §4.1.1 — GET /authorize. Cała walidacja idzie przez Chain of Responsibility z
- * auth-pipeline; ten kontroler tylko rozpakowuje request, tłumaczy wynik na HTTP i zakłada
- * {@link AuthorizationSession} w Valkey (plan.md §6.2: błąd niezaufanego redirect_uri/client_id
- * NIGDY nie wraca jako redirect — dokładnie to gwarantuje {@code OAuthException.isRedirectable()}).
+ * RFC 6749 §4.1.1 — GET /authorize. Walidacja idzie przez Chain of Responsibility
+ * (auth-pipeline), stan sesji zakłada {@link AuthorizationRequestService} (auth-flows);
+ * ten kontroler tylko rozpakowuje request i tłumaczy wynik na HTTP.
+ * <p>
+ * plan.md §6.2: błąd niezaufanego redirect_uri/client_id NIGDY nie wraca jako redirect —
+ * gwarantuje to {@code OAuthException.isRedirectable()}.
  */
 @RestController
 public class AuthorizeController {
 
-    private static final Duration SESSION_TTL = Duration.ofMinutes(10);
-
     private final AuthorizeRequestHandler pipeline;
-    private final AuthorizationSessionStore sessionStore;
-    private final Clock clock;
+    private final AuthorizationRequestService authorizationRequestService;
 
-    public AuthorizeController(AuthorizePipelineFactory pipelineFactory, AuthorizationSessionStore sessionStore, Clock clock) {
+    public AuthorizeController(AuthorizePipelineFactory pipelineFactory,
+                                AuthorizationRequestService authorizationRequestService) {
         this.pipeline = pipelineFactory.build();
-        this.sessionStore = sessionStore;
-        this.clock = clock;
+        this.authorizationRequestService = authorizationRequestService;
     }
 
     @GetMapping("/authorize")
-    public ResponseEntity<?> authorize(@RequestParam Map<String, String> params) {
-        AuthorizeRequestContext context = new AuthorizeRequestContext(
-                params.get("client_id"), params.get("redirect_uri"), params.get("response_type"),
-                params.get("scope"), params.get("state"), params.get("code_challenge"),
-                params.get("code_challenge_method"), params.get("nonce"));
+    public ResponseEntity<?> authorize(
+            @RequestParam(value = "client_id", required = false) String clientId,
+            @RequestParam(value = "redirect_uri", required = false) String redirectUri,
+            @RequestParam(value = "response_type", required = false) String responseType,
+            @RequestParam(value = "scope", required = false) String scope,
+            @RequestParam(value = "state", required = false) String state,
+            @RequestParam(value = "code_challenge", required = false) String codeChallenge,
+            @RequestParam(value = "code_challenge_method", required = false) String codeChallengeMethod,
+            @RequestParam(value = "nonce", required = false) String nonce,
+            @RequestHeader(value = "Accept", required = false) String accept) {
+
+        AuthorizeRequestContext context = new AuthorizeRequestContext(clientId, redirectUri, responseType,
+                scope, state, codeChallenge, codeChallengeMethod, nonce);
 
         try {
             pipeline.handle(context);
         } catch (OAuthException e) {
             if (!e.isRedirectable()) {
-                Map<String, String> body = new LinkedHashMap<>();
-                body.put("error", e.errorCode().wireValue());
-                body.put("error_description", e.getMessage());
-                return ResponseEntity.badRequest().body(body);
+                return nonRedirectableError(e, accept);
             }
-            return ResponseEntity.status(HttpStatus.FOUND)
-                    .location(URI.create(buildErrorRedirect(context.redirectUri(), e, context.state())))
-                    .build();
+            return RedirectResponses.found(context.redirectUri(), Map.of(
+                    "error", e.errorCode().wireValue(),
+                    "error_description", e.getMessage(),
+                    "state", context.state() == null ? "" : context.state()));
         }
 
-        String sessionId = Hashes.randomToken();
-        AuthorizationSession session = new AuthorizationSession(sessionId, context.clientId(), context.redirectUri(),
-                context.requestedScope(), context.state(), context.codeChallenge(), context.codeChallengeMethod(),
-                context.nonce(), null, clock.instant(), clock.instant().plus(SESSION_TTL));
-        sessionStore.save(session, SESSION_TTL);
+        String sessionId = authorizationRequestService.startSession(context.clientId(), context.redirectUri(),
+                context.requestedScope(), context.state(), context.codeChallenge(),
+                context.codeChallengeMethod(), context.nonce());
 
         return ResponseEntity.status(HttpStatus.FOUND)
                 .location(URI.create("/login?session=" + sessionId))
                 .build();
     }
 
-    private String buildErrorRedirect(String redirectUri, OAuthException e, String state) {
-        UriComponentsBuilder builder = UriComponentsBuilder.fromUriString(redirectUri)
-                .queryParam("error", e.errorCode().wireValue())
-                .queryParam("error_description", e.getMessage());
-        if (state != null) {
-            builder.queryParam("state", state);
+    /**
+     * Ta gałąź to jedyny błąd OAuth, który widzi CZŁOWIEK w przeglądarce (nieznany client_id,
+     * niedopasowany redirect_uri) — renderujemy stronę, nie surowy JSON. Klient API dostaje
+     * JSON, jeśli o niego poprosi.
+     */
+    private ResponseEntity<?> nonRedirectableError(OAuthException e, String accept) {
+        boolean wantsJson = accept != null && accept.contains(MediaType.APPLICATION_JSON_VALUE);
+        if (wantsJson) {
+            Map<String, String> body = new LinkedHashMap<>();
+            body.put("error", e.errorCode().wireValue());
+            body.put("error_description", e.getMessage());
+            return ResponseEntity.badRequest().body(body);
         }
-        // .encode() jest konieczne — build().toUriString() bez tego zostawia surowe znaki
-        // (spacje, nawiasy) z error_description, co URI.create() odrzuca jako niepoprawne.
-        return builder.encode().build().toUriString();
+        return SimplePage.error(HttpStatus.BAD_REQUEST, "Błąd autoryzacji",
+                "Nie można kontynuować logowania", e.getMessage());
     }
 }
