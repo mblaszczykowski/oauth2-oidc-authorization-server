@@ -13,6 +13,9 @@ public enum GrantType {
         this.wireValue = wireValue;
     }
 
+    /** {@code @JsonValue} bez importu Jacksona byłby niemożliwy, a auth-core ma pozostać
+     *  wolne od frameworków — dlatego serializacja jest konfigurowana w auth-app
+     *  ({@code JacksonConfig}), a nie adnotacją tutaj. */
     public String wireValue() {
         return wireValue;
     }

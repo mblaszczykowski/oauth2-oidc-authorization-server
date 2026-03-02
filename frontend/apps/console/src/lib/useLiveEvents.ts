@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { AUTH_SERVER } from './api'
+import { ADMIN_EVENTS_URL } from './api'
 
 export interface LiveEvent {
   type: string
@@ -14,7 +14,7 @@ export function useLiveEvents(maxEvents = 30) {
   const [connected, setConnected] = useState(false)
 
   useEffect(() => {
-    const source = new EventSource(`${AUTH_SERVER}/admin/events`)
+    const source = new EventSource(ADMIN_EVENTS_URL)
 
     source.onopen = () => setConnected(true)
     source.onerror = () => setConnected(false)
