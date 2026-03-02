@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      # mvn verify uruchamia unit testy (Surefire) ORAZ integracyjne na prawdziwym
+      # Postgresie/Valkey przez Testcontainers (Failsafe) — GitHub-hosted runnery mają
+      # Docker natywnie, bez sztuczek portowych które były potrzebne lokalnie (patrz
+      # infra/docker-compose.yml).
+      - name: Build and test (unit + integration)
+        run: mvn --batch-mode --no-transfer-progress verify
+
+      - name: Upload surefire/failsafe reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: |
+            backend/**/target/surefire-reports
+            backend/**/target/failsafe-reports
+
+  frontend:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        app: [console, demo-client]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install workspace dependencies
+        working-directory: frontend
+        run: npm install
+
+      - name: Lint
+        working-directory: frontend
+        run: npm run lint --workspace=${{ matrix.app }}
+
+      - name: Typecheck + build
+        working-directory: frontend
+        run: npm run build --workspace=${{ matrix.app }}
