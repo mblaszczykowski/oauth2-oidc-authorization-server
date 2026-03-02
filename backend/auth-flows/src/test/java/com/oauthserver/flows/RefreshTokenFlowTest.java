@@ -84,7 +84,7 @@ class RefreshTokenFlowTest {
 
     @Test
     void rotatesTokenOnSuccessfulUse() {
-        IssuedRefreshToken issued = refreshTokenIssuer.issueNew(client.clientId(), user.id(), Set.of("openid", "profile"));
+        IssuedRefreshToken issued = refreshTokenIssuer.issueNew(client.clientId(), user.id(), Set.of("openid", "profile"), clock.instant());
 
         TokenResponse response = flow.issueTokens(refreshRequest(issued.rawValue()));
 
@@ -99,7 +99,7 @@ class RefreshTokenFlowTest {
 
     @Test
     void reusingRotatedTokenRevokesEntireFamilyAndEmitsReuseDetected() {
-        IssuedRefreshToken first = refreshTokenIssuer.issueNew(client.clientId(), user.id(), Set.of("openid"));
+        IssuedRefreshToken first = refreshTokenIssuer.issueNew(client.clientId(), user.id(), Set.of("openid"), clock.instant());
         TokenResponse afterFirstRefresh = flow.issueTokens(refreshRequest(first.rawValue()));
         assertThat(afterFirstRefresh.refreshToken()).isNotBlank();
 
@@ -120,7 +120,7 @@ class RefreshTokenFlowTest {
 
     @Test
     void expiredTokenIsRejected() {
-        IssuedRefreshToken issued = refreshTokenIssuer.issueNew(client.clientId(), user.id(), Set.of("openid"));
+        IssuedRefreshToken issued = refreshTokenIssuer.issueNew(client.clientId(), user.id(), Set.of("openid"), clock.instant());
         Clock later = Clock.offset(clock, Duration.ofDays(15)); // idleTtl = 14 dni
 
         RefreshTokenFlow expiredFlow = flowWithClock(later);
@@ -131,7 +131,7 @@ class RefreshTokenFlowTest {
 
     @Test
     void scopeCannotBeWidenedOnRefresh() {
-        IssuedRefreshToken issued = refreshTokenIssuer.issueNew(client.clientId(), user.id(), Set.of("openid"));
+        IssuedRefreshToken issued = refreshTokenIssuer.issueNew(client.clientId(), user.id(), Set.of("openid"), clock.instant());
         TokenRequest wider = new TokenRequest("refresh_token", client.clientId(), "secret123",
                 null, null, null, issued.rawValue(), "openid profile");
 

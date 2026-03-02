@@ -32,8 +32,11 @@ public class AuthorizationCodeRepositoryAdapter implements AuthorizationCodeRepo
             rs.getString("redirect_uri"),
             Scopes.parse(rs.getString("scope")),
             rs.getString("code_challenge"),
-            CodeChallengeMethod.fromWireValue(rs.getString("code_challenge_method")),
+            // valueOf, nie fromWireValue: zapisujemy .name() ("S256"/"PLAIN"), a fromWireValue
+            // oczekuje wartości z drutu ("S256"/"plain") — wiersz PLAIN nie dałby się odczytać.
+            CodeChallengeMethod.valueOf(rs.getString("code_challenge_method")),
             rs.getString("nonce"),
+            rs.getTimestamp("auth_time").toInstant(),
             rs.getBoolean("used"),
             rs.getTimestamp("expires_at").toInstant(),
             rs.getTimestamp("created_at").toInstant());
@@ -49,12 +52,13 @@ public class AuthorizationCodeRepositoryAdapter implements AuthorizationCodeRepo
         jdbcTemplate.update("""
                 INSERT INTO authorization_codes
                     (id, code_hash, client_id, user_id, redirect_uri, scope, code_challenge,
-                     code_challenge_method, nonce, used, expires_at, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                     code_challenge_method, nonce, auth_time, used, expires_at, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 code.id(), code.codeHash(), code.clientId(), code.userId(), code.redirectUri(),
                 Scopes.serialize(code.scope()), code.codeChallenge(), code.codeChallengeMethod().name(),
-                code.nonce(), code.used(), Timestamp.from(code.expiresAt()), Timestamp.from(code.createdAt()));
+                code.nonce(), Timestamp.from(code.authTime()), code.used(),
+                Timestamp.from(code.expiresAt()), Timestamp.from(code.createdAt()));
         return code;
     }
 
@@ -77,7 +81,7 @@ public class AuthorizationCodeRepositoryAdapter implements AuthorizationCodeRepo
                 SET used = true
                 WHERE code_hash = ? AND used = false AND expires_at > now()
                 RETURNING id, code_hash, client_id, user_id, redirect_uri, scope, code_challenge,
-                          code_challenge_method, nonce, used, expires_at, created_at
+                          code_challenge_method, nonce, auth_time, used, expires_at, created_at
                 """, ROW_MAPPER, codeHash);
         return rows.stream().findFirst();
     }

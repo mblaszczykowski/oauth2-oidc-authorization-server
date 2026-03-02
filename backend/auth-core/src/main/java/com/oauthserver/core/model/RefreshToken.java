@@ -23,6 +23,11 @@ public record RefreshToken(
          *  denormalizacja), żeby egzekwować absolutny limit 30 dni bez dodatkowego zapytania. */
         Instant familyIssuedAt,
         Instant expiresAt,
+        /** Moment PIERWOTNEGO uwierzytelnienia — kopiowany przy każdej rotacji, żeby ID Token
+         *  wydany przy odświeżeniu niósł prawdziwy auth_time (OIDC Core §12.2), a nie chwilę
+         *  wydania. Bez tego RP egzekwujący max_age dało się trzymać "świeżo zalogowanym"
+         *  w nieskończoność. */
+        Instant authTime,
         boolean revoked,
         RevocationReason revokedReason
 ) {

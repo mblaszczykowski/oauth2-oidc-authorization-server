@@ -73,7 +73,11 @@ public class TokenController {
         if (result.scope().contains("openid") && result.userId() != null) {
             User user = userRepository.findById(result.userId())
                     .orElseThrow(() -> new OAuthException(OAuthErrorCode.SERVER_ERROR, "Użytkownik nie istnieje"));
-            SignedJwt idToken = idTokenService.issue(user, result.clientId(), result.nonce(), clock.instant(), result.scope());
+                        // result.authTime(), nie clock.instant(): auth_time to moment UWIERZYTELNIENIA
+            // (OIDC Core §2). Przekazywanie "teraz" sprawiało, że claim niósł zero informacji,
+            // a przy grancie refresh_token skakał do przodu przy każdym odświeżeniu.
+            SignedJwt idToken = idTokenService.issue(user, result.clientId(), result.nonce(),
+                    result.authTime(), result.scope());
             body.put("id_token", idToken.compact());
         }
         return body;

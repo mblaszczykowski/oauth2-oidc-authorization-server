@@ -19,6 +19,8 @@ public record AuthorizationCode(
         String codeChallenge,
         CodeChallengeMethod codeChallengeMethod,
         String nonce,
+        /** Przepisany z sesji autoryzacji — patrz OIDC Core §2 (auth_time). */
+        Instant authTime,
         boolean used,
         Instant expiresAt,
         Instant createdAt

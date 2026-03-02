@@ -86,7 +86,7 @@ class AuthorizationCodeFlowTest {
     private AuthorizationCode issueCode(String redirectUri, String codeValue) {
         AuthorizationCode code = new AuthorizationCode(UUID.randomUUID(), Hashes.sha256Hex(codeValue),
                 client.clientId(), user.id(), redirectUri, Set.of("openid", "profile"),
-                Pkce.challengeFromVerifier(CODE_VERIFIER), CodeChallengeMethod.S256, "nonce-123",
+                Pkce.challengeFromVerifier(CODE_VERIFIER), CodeChallengeMethod.S256, "nonce-123", clock.instant(),
                 false, clock.instant().plusSeconds(60), clock.instant());
         return codeRepository.save(code);
     }

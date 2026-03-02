@@ -78,7 +78,7 @@ class AuthorizationAndRefreshTokenPersistenceIT {
         String codeHash = Hashes.sha256Hex(rawCode);
         codeRepository.save(new AuthorizationCode(UUID.randomUUID(), codeHash, client.clientId(), user.id(),
                 "https://app.example.com/callback", Set.of("openid"), "challenge", CodeChallengeMethod.S256,
-                null, false, Instant.now().plusSeconds(60), Instant.now()));
+                null, Instant.now(), false, Instant.now().plusSeconds(60), Instant.now()));
 
         int concurrency = 20;
         ExecutorService executor = Executors.newFixedThreadPool(concurrency);
@@ -105,7 +105,7 @@ class AuthorizationAndRefreshTokenPersistenceIT {
 
         codeRepository.save(new AuthorizationCode(UUID.randomUUID(), codeHash, client.clientId(), user.id(),
                 "https://app.example.com/callback", Set.of("openid"), "challenge", CodeChallengeMethod.S256,
-                null, false, Instant.now().minusSeconds(5), Instant.now().minusSeconds(65)));
+                null, Instant.now(), false, Instant.now().minusSeconds(5), Instant.now().minusSeconds(65)));
 
         assertThat(codeRepository.consumeByCodeHash(codeHash)).isEmpty();
     }
@@ -125,11 +125,11 @@ class AuthorizationAndRefreshTokenPersistenceIT {
 
         RefreshToken root = refreshTokenRepository.save(new RefreshToken(UUID.randomUUID(),
                 Hashes.hmacSha256Hex("pepper", "root-token"), familyId, null, client.clientId(), user.id(),
-                Set.of("openid"), now, now, now.plusSeconds(3600), false, null));
+                Set.of("openid"), now, now, now, now.plusSeconds(3600), false, null));
 
         RefreshToken child = refreshTokenRepository.save(new RefreshToken(UUID.randomUUID(),
                 Hashes.hmacSha256Hex("pepper", "child-token"), familyId, root.id(), client.clientId(), user.id(),
-                Set.of("openid"), now, now, now.plusSeconds(3600), false, null));
+                Set.of("openid"), now, now, now, now.plusSeconds(3600), false, null));
 
         refreshTokenRepository.markRevoked(root.id(), RevocationReason.ROTATED);
 

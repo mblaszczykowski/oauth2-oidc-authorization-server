@@ -96,14 +96,16 @@ public class AuthorizationCodeFlow extends AbstractTokenFlow<AuthorizationCodeFl
     protected TokenResponse buildTokens(User user, AuthorizationCodeFlowContext context) {
         SignedJwt accessToken = accessTokenIssuer.issue(user.id().toString(), context.client().clientId(),
                 context.code().scope());
-        IssuedRefreshToken refreshToken = refreshTokenIssuer.issueNew(context.client().clientId(), user.id(), context.code().scope());
+        IssuedRefreshToken refreshToken = refreshTokenIssuer.issueNew(context.client().clientId(), user.id(),
+                context.code().scope(), context.code().authTime());
 
         eventPublisher.publish(new AuthEvent.TokenIssued(context.client().clientId(), user.id().toString(),
                 accessToken.jwtId(), "authorization_code", clock.instant()));
 
         return new TokenResponse(accessToken.compact(),
                 accessToken.expiresInSeconds(),
-                refreshToken.rawValue(), context.code().scope(), user.id(), context.client().clientId(), context.code().nonce());
+                refreshToken.rawValue(), context.code().scope(), user.id(), context.client().clientId(),
+                context.code().nonce(), context.code().authTime());
     }
 
     private static boolean isBlank(String value) {

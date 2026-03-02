@@ -79,7 +79,8 @@ public final class AuthorizationRequestService {
                                 String codeChallenge, CodeChallengeMethod codeChallengeMethod, String nonce) {
         Instant now = clock.instant();
         AuthorizationSession session = new AuthorizationSession(Hashes.randomToken(), clientId, redirectUri,
-                requestedScope, state, codeChallenge, codeChallengeMethod, nonce, null, now, now.plus(sessionTtl));
+                requestedScope, state, codeChallenge, codeChallengeMethod, nonce, null, null,
+                now, now.plus(sessionTtl));
         sessionStore.save(session, sessionTtl);
         return session.id();
     }
@@ -111,7 +112,7 @@ public final class AuthorizationRequestService {
         }
 
         loginAttemptStore.reset(username);
-        AuthorizationSession authenticated = session.withAuthenticatedUser(user.get().id());
+        AuthorizationSession authenticated = session.withAuthenticatedUser(user.get().id(), clock.instant());
         sessionStore.save(authenticated, remainingTtl(authenticated));
         eventPublisher.publish(new AuthEvent.LoginSucceeded(username, user.get().id(), clock.instant()));
         return new LoginOutcome.Success(authenticated);

@@ -34,7 +34,7 @@ final class InMemoryRefreshTokenRepository implements RefreshTokenRepository {
         RefreshToken existing = tokens.get(tokenId);
         tokens.put(tokenId, new RefreshToken(existing.id(), existing.tokenHash(), existing.familyId(),
                 existing.parentTokenId(), existing.clientId(), existing.userId(), existing.scope(),
-                existing.issuedAt(), existing.familyIssuedAt(), existing.expiresAt(), true, reason));
+                existing.issuedAt(), existing.familyIssuedAt(), existing.authTime(), existing.expiresAt(), true, reason));
     }
 
     @Override

@@ -241,7 +241,7 @@ class TransactionalDurabilityIT {
     private void seedCode(String codeHash, Client client, User user) {
         codeRepository.save(new AuthorizationCode(UUID.randomUUID(), codeHash, client.clientId(), user.id(),
                 "https://app.example.com/callback", Set.of("openid"), "challenge",
-                CodeChallengeMethod.S256, null, false,
+                CodeChallengeMethod.S256, null, Instant.now(), false,
                 Instant.now().plusSeconds(60), Instant.now()));
     }
 
@@ -249,7 +249,7 @@ class TransactionalDurabilityIT {
         Instant now = Instant.now();
         return refreshTokenRepository.save(new RefreshToken(UUID.randomUUID(),
                 Hashes.hmacSha256Hex("pepper", raw), familyId, null, client.clientId(), user.id(),
-                Set.of("openid"), now, now, now.plusSeconds(3600), revoked,
+                Set.of("openid"), now, now, now, now.plusSeconds(3600), revoked,
                 revoked ? RevocationReason.ROTATED : null));
     }
 }

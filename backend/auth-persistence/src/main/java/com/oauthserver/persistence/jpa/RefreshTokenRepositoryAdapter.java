@@ -23,7 +23,7 @@ public class RefreshTokenRepositoryAdapter implements RefreshTokenRepository {
     public RefreshToken save(RefreshToken token) {
         RefreshTokenEntity entity = new RefreshTokenEntity(token.id(), token.tokenHash(), token.familyId(),
                 token.parentTokenId(), token.clientId(), token.userId(), token.scope().toArray(String[]::new),
-                token.issuedAt(), token.familyIssuedAt(), token.expiresAt(), token.revoked(),
+                token.issuedAt(), token.familyIssuedAt(), token.authTime(), token.expiresAt(), token.revoked(),
                 token.revokedReason() != null ? token.revokedReason().name() : null);
         return toDomain(jpaRepository.save(entity));
     }
@@ -62,6 +62,6 @@ public class RefreshTokenRepositoryAdapter implements RefreshTokenRepository {
         RevocationReason reason = entity.getRevokedReason() != null ? RevocationReason.valueOf(entity.getRevokedReason()) : null;
         return new RefreshToken(entity.getId(), entity.getTokenHash(), entity.getFamilyId(), entity.getParentTokenId(),
                 entity.getClientId(), entity.getUserId(), scope, entity.getIssuedAt(), entity.getFamilyIssuedAt(),
-                entity.getExpiresAt(), entity.isRevoked(), reason);
+                entity.getAuthTime(), entity.getExpiresAt(), entity.isRevoked(), reason);
     }
 }

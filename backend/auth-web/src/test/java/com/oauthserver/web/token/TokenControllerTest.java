@@ -26,6 +26,8 @@ import static org.mockito.Mockito.when;
 
 class TokenControllerTest {
 
+    private static final Instant AUTH_TIME = Instant.parse("2026-08-23T11:00:00Z");
+
     private final Clock clock = Clock.fixed(Instant.parse("2026-08-23T12:00:00Z"), ZoneOffset.UTC);
 
     @Test
@@ -33,7 +35,7 @@ class TokenControllerTest {
         UUID userId = UUID.randomUUID();
         TokenGrantStrategy strategy = mock(TokenGrantStrategy.class);
         when(strategy.issueTokens(any())).thenReturn(new TokenResponse("access-jwt", 600, "refresh-raw",
-                Set.of("openid", "profile"), userId, "demo-client", "nonce-1"));
+                Set.of("openid", "profile"), userId, "demo-client", "nonce-1", AUTH_TIME));
 
         TokenGrantStrategyFactory factory = mock(TokenGrantStrategyFactory.class);
         when(factory.resolve("authorization_code")).thenReturn(strategy);
@@ -68,7 +70,7 @@ class TokenControllerTest {
     void doesNotAttachIdTokenWithoutOpenIdScope() {
         TokenGrantStrategy strategy = mock(TokenGrantStrategy.class);
         when(strategy.issueTokens(any())).thenReturn(new TokenResponse("access-jwt", 600, null,
-                Set.of("reports:read"), null, "service-client", null));
+                Set.of("reports:read"), null, "service-client", null, null));
         TokenGrantStrategyFactory factory = mock(TokenGrantStrategyFactory.class);
         when(factory.resolve("client_credentials")).thenReturn(strategy);
 
@@ -87,7 +89,7 @@ class TokenControllerTest {
             TokenRequest request = invocation.getArgument(0);
             assertThat(request.clientId()).isEqualTo("demo-client");
             assertThat(request.clientSecret()).isEqualTo("s3cr3t");
-            return new TokenResponse("jwt", 600, null, Set.of(), null, "demo-client", null);
+            return new TokenResponse("jwt", 600, null, Set.of(), null, "demo-client", null, null);
         });
         TokenGrantStrategyFactory factory = mock(TokenGrantStrategyFactory.class);
         when(factory.resolve(any())).thenReturn(strategy);

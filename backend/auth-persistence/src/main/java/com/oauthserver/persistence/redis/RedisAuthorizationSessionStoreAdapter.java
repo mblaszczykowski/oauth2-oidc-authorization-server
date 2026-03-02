@@ -4,6 +4,8 @@ import com.oauthserver.core.model.AuthorizationSession;
 import com.oauthserver.core.model.CodeChallengeMethod;
 import com.oauthserver.core.port.AuthorizationSessionStore;
 import com.oauthserver.core.util.Scopes;
+import org.springframework.data.redis.core.RedisOperations;
+import org.springframework.data.redis.core.SessionCallback;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
@@ -22,7 +24,7 @@ import java.util.UUID;
 @Component
 public class RedisAuthorizationSessionStoreAdapter implements AuthorizationSessionStore {
 
-    private static final String KEY_PREFIX = "authz_session:";
+    private static final String KEY_PREFIX = RedisKeys.prefix("authz_session");
 
     private final StringRedisTemplate redisTemplate;
 
@@ -42,11 +44,28 @@ public class RedisAuthorizationSessionStoreAdapter implements AuthorizationSessi
         fields.put("codeChallengeMethod", session.codeChallengeMethod().name());
         putIfNotNull(fields, "nonce", session.nonce());
         putIfNotNull(fields, "userId", session.userId() != null ? session.userId().toString() : null);
+        putIfNotNull(fields, "authenticatedAt",
+                session.authenticatedAt() != null ? session.authenticatedAt().toString() : null);
         fields.put("createdAt", session.createdAt().toString());
         fields.put("expiresAt", session.expiresAt().toString());
 
-        redisTemplate.opsForHash().putAll(key, fields);
-        redisTemplate.expire(key, ttl);
+        // DELETE + HSET + EXPIRE w jednej transakcji Redis. putAll samo w sobie MERGUJE, więc
+        // pole przechodzące z wartości na null zachowywało starą wartość mimo semantyki
+        // "zapisz ten stan"; a putAll + expire jako dwa round-tripy zostawiały klucz BEZ TTL,
+        // gdyby połączenie padło pomiędzy nimi — czyli nieśmiertelną sesję.
+        redisTemplate.executePipelined(new SessionCallback<Object>() {
+            @Override
+            @SuppressWarnings("unchecked")
+            public <K, V> Object execute(RedisOperations<K, V> operations) {
+                RedisOperations<String, String> ops = (RedisOperations<String, String>) operations;
+                ops.multi();
+                ops.delete(key);
+                ops.opsForHash().putAll(key, fields);
+                ops.expire(key, ttl);
+                ops.exec();
+                return null;
+            }
+        });
     }
 
     @Override
@@ -58,6 +77,7 @@ public class RedisAuthorizationSessionStoreAdapter implements AuthorizationSessi
         }
         Map<String, String> fields = (Map<String, String>) (Map<?, ?>) raw;
         String userId = fields.get("userId");
+        String authenticatedAt = fields.get("authenticatedAt");
         return Optional.of(new AuthorizationSession(
                 id,
                 fields.get("clientId"),
@@ -68,6 +88,7 @@ public class RedisAuthorizationSessionStoreAdapter implements AuthorizationSessi
                 CodeChallengeMethod.valueOf(fields.get("codeChallengeMethod")),
                 fields.get("nonce"),
                 userId != null ? UUID.fromString(userId) : null,
+                authenticatedAt != null ? Instant.parse(authenticatedAt) : null,
                 Instant.parse(fields.get("createdAt")),
                 Instant.parse(fields.get("expiresAt"))));
     }

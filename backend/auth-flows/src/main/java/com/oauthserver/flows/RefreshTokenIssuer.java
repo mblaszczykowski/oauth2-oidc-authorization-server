@@ -33,24 +33,20 @@ public final class RefreshTokenIssuer {
         this.clock = clock;
     }
 
-    Duration absoluteTtl() {
-        return absoluteTtl;
-    }
-
     /** Pierwszy token w nowej rodzinie (np. z authorization_code flow). */
-    IssuedRefreshToken issueNew(String clientId, UUID userId, Set<String> scope) {
+    IssuedRefreshToken issueNew(String clientId, UUID userId, Set<String> scope, Instant authTime) {
         Instant now = clock.instant();
         String raw = Hashes.randomToken();
         String hash = Hashes.hmacSha256Hex(tokenPepper, raw);
         UUID familyId = UUID.randomUUID();
 
         RefreshToken token = new RefreshToken(UUID.randomUUID(), hash, familyId, null, clientId, userId,
-                scope, now, now, now.plus(idleTtl), false, null);
+                scope, now, now, authTime, now.plus(idleTtl), false, null);
         repository.save(token);
         return new IssuedRefreshToken(raw, token);
     }
 
-    /** Rotacja: stary token -> ROTATED, nowy dziedziczy family_id i familyIssuedAt. */
+    /** Rotacja: stary token -> ROTATED, nowy dziedziczy family_id, familyIssuedAt i authTime. */
     IssuedRefreshToken rotate(RefreshToken current, Set<String> scope) {
         Instant now = clock.instant();
         repository.markRevoked(current.id(), RevocationReason.ROTATED);
@@ -60,8 +56,10 @@ public final class RefreshTokenIssuer {
 
         String raw = Hashes.randomToken();
         String hash = Hashes.hmacSha256Hex(tokenPepper, raw);
+        // authTime kopiowany, nie odświeżany: rotacja nie jest ponownym uwierzytelnieniem.
         RefreshToken next = new RefreshToken(UUID.randomUUID(), hash, current.familyId(), current.id(),
-                current.clientId(), current.userId(), scope, now, current.familyIssuedAt(), expiresAt, false, null);
+                current.clientId(), current.userId(), scope, now, current.familyIssuedAt(),
+                current.authTime(), expiresAt, false, null);
         repository.save(next);
         return new IssuedRefreshToken(raw, next);
     }

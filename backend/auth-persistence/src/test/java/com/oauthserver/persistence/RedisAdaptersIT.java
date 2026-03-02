@@ -58,7 +58,7 @@ class RedisAdaptersIT {
         String sessionId = UUID.randomUUID().toString();
         AuthorizationSession session = new AuthorizationSession(sessionId, "demo-client",
                 "https://app.example.com/callback", Set.of("openid", "profile"), "state-xyz",
-                "challenge-abc", CodeChallengeMethod.S256, "nonce-1", null,
+                "challenge-abc", CodeChallengeMethod.S256, "nonce-1", null, null,
                 Instant.now(), Instant.now().plusSeconds(600));
 
         sessionStore.save(session, Duration.ofMillis(500));
@@ -80,12 +80,20 @@ class RedisAdaptersIT {
         UUID userId = UUID.randomUUID();
         AuthorizationSession session = new AuthorizationSession(sessionId, "demo-client",
                 "https://app.example.com/callback", Set.of("openid"), null,
-                "challenge", CodeChallengeMethod.S256, null, null, Instant.now(), Instant.now().plusSeconds(600));
+                "challenge", CodeChallengeMethod.S256, null, null, null,
+                Instant.now(), Instant.now().plusSeconds(600));
 
         sessionStore.save(session, Duration.ofMinutes(10));
-        sessionStore.save(session.withAuthenticatedUser(userId), Duration.ofMinutes(10));
+        Instant authenticatedAt = Instant.now();
+        sessionStore.save(session.withAuthenticatedUser(userId, authenticatedAt), Duration.ofMinutes(10));
 
-        assertThat(sessionStore.findById(sessionId)).get().extracting(AuthorizationSession::userId).isEqualTo(userId);
+        assertThat(sessionStore.findById(sessionId)).get().satisfies(reloaded -> {
+            assertThat(reloaded.userId()).isEqualTo(userId);
+            // auth_time musi przetrwać round-trip: to źródło claimu auth_time w ID Tokenie.
+            assertThat(reloaded.authenticatedAt()).isNotNull();
+            // Zapis MA semantykę zastąpienia — pola z pierwotnej sesji nie mogą przepaść.
+            assertThat(reloaded.codeChallenge()).isEqualTo("challenge");
+        });
 
         sessionStore.deleteById(sessionId);
         assertThat(sessionStore.findById(sessionId)).isEmpty();

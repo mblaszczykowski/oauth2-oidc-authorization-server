@@ -40,6 +40,7 @@ public final class AuthorizationCodeIssuer {
                 session.codeChallenge(),
                 session.codeChallengeMethod(),
                 session.nonce(),
+                session.authenticatedAt(),
                 false,
                 clock.instant().plus(codeTtl),
                 clock.instant());

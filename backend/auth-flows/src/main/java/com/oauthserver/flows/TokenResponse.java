@@ -1,5 +1,6 @@
 package com.oauthserver.flows;
 
+import java.time.Instant;
 import java.util.Set;
 import java.util.UUID;
 
@@ -15,6 +16,8 @@ public record TokenResponse(
         Set<String> scope,
         UUID userId,
         String clientId,
-        String nonce
+        String nonce,
+        /** {@code null} dla client_credentials (brak end-usera). */
+        Instant authTime
 ) {
 }

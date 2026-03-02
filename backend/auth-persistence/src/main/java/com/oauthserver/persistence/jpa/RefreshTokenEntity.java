@@ -42,6 +42,9 @@ public class RefreshTokenEntity {
     @Column(name = "family_issued_at", nullable = false)
     private Instant familyIssuedAt;
 
+    @Column(name = "auth_time", nullable = false)
+    private Instant authTime;
+
     @Column(name = "expires_at", nullable = false)
     private Instant expiresAt;
 
@@ -57,7 +60,7 @@ public class RefreshTokenEntity {
 
     public RefreshTokenEntity(UUID id, String tokenHash, UUID familyId, UUID parentTokenId, String clientId,
                                UUID userId, String[] scope, Instant issuedAt, Instant familyIssuedAt,
-                               Instant expiresAt, boolean revoked, String revokedReason) {
+                               Instant authTime, Instant expiresAt, boolean revoked, String revokedReason) {
         this.id = id;
         this.tokenHash = tokenHash;
         this.familyId = familyId;
@@ -67,6 +70,7 @@ public class RefreshTokenEntity {
         this.scope = scope;
         this.issuedAt = issuedAt;
         this.familyIssuedAt = familyIssuedAt;
+        this.authTime = authTime;
         this.expiresAt = expiresAt;
         this.revoked = revoked;
         this.revokedReason = revokedReason;
@@ -126,5 +130,9 @@ public class RefreshTokenEntity {
 
     public void setRevokedReason(String revokedReason) {
         this.revokedReason = revokedReason;
+    }
+
+    public Instant getAuthTime() {
+        return authTime;
     }
 }

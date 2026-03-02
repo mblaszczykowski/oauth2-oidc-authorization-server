@@ -31,7 +31,7 @@ final class InMemoryAuthorizationCodeRepository implements AuthorizationCodeRepo
         }
         AuthorizationCode used = new AuthorizationCode(existing.id(), existing.codeHash(), existing.clientId(),
                 existing.userId(), existing.redirectUri(), existing.scope(), existing.codeChallenge(),
-                existing.codeChallengeMethod(), existing.nonce(), true, existing.expiresAt(), existing.createdAt());
+                existing.codeChallengeMethod(), existing.nonce(), existing.authTime(), true, existing.expiresAt(), existing.createdAt());
         codes.put(codeHash, used);
         return Optional.of(existing);
     }

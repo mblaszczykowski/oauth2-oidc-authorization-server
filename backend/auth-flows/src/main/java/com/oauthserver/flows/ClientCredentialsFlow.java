@@ -73,6 +73,6 @@ public class ClientCredentialsFlow extends AbstractTokenFlow<ClientCredentialsFl
 
         return new TokenResponse(accessToken.compact(),
                 accessToken.expiresInSeconds(),
-                null, context.scope(), null, client.clientId(), null);
+                null, context.scope(), null, client.clientId(), null, null);
     }
 }

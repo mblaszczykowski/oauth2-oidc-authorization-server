@@ -77,18 +77,18 @@ public class RefreshTokenFlow extends AbstractTokenFlow<RefreshTokenFlowContext,
 
         Instant now = clock.instant();
         if (stored.revoked()) {
-            handleReuse(client, stored, now);
+            // Reuse detection TYLKO dla tokena, który miał następcę. Token unieważniony przez
+            // wylogowanie albo admina to normalne zachowanie klienta (zaległa karta ponawia
+            // żądanie), a nie kradzież — wcześniej każdy taki przypadek emitował fałszywy alarm
+            // ReuseDetected i nadpisywał uczciwy revoked_reason.
+            if (stored.revokedReason() == null || stored.revokedReason() == RevocationReason.ROTATED) {
+                handleReuse(client, stored, now);
+            }
+            throw new OAuthException(OAuthErrorCode.INVALID_GRANT, "Nieznany refresh_token");
         }
         if (stored.isExpired(now)) {
             throw new OAuthException(OAuthErrorCode.INVALID_GRANT, "refresh_token wygasł");
         }
-        if (now.isAfter(stored.familyIssuedAt().plus(refreshTokenIssuer.absoluteTtl()))) {
-            // revokeIndependently, nie markRevoked: rzucany niżej wyjątek cofnąłby zapis
-            // dołączony do transakcji wołającego (patrz ADR-0005).
-            refreshTokenRepository.revokeIndependently(stored.id(), RevocationReason.EXPIRED);
-            throw new OAuthException(OAuthErrorCode.INVALID_GRANT, "Sesja wygasła — zaloguj się ponownie");
-        }
-
         Set<String> requestedScope = (request.scope() == null || request.scope().isBlank())
                 ? stored.scope()
                 : Scopes.parse(request.scope());
@@ -123,13 +123,18 @@ public class RefreshTokenFlow extends AbstractTokenFlow<RefreshTokenFlowContext,
     protected TokenResponse buildTokens(User user, RefreshTokenFlowContext context) {
         SignedJwt accessToken = accessTokenIssuer.issue(user.id().toString(), context.client().clientId(),
                 context.scope());
-        IssuedRefreshToken rotated = refreshTokenIssuer.rotate(context.currentToken(), context.scope());
+        // Rotacja na ZAPISANYM zakresie, nie na zawężonym z żądania: RFC 6749 §6 zabrania
+        // wyłącznie rozszerzania. Zawężanie samego refresh tokena oznaczało, że jednorazowe
+        // żądanie o mniejszy scope trwale okrajało grant na resztę 30-dniowego życia rodziny.
+        IssuedRefreshToken rotated = refreshTokenIssuer.rotate(context.currentToken(),
+                context.currentToken().scope());
 
         eventPublisher.publish(new AuthEvent.TokenIssued(context.client().clientId(), user.id().toString(),
                 accessToken.jwtId(), "refresh_token", clock.instant()));
 
         return new TokenResponse(accessToken.compact(),
                 accessToken.expiresInSeconds(),
-                rotated.rawValue(), context.scope(), user.id(), context.client().clientId(), null);
+                rotated.rawValue(), context.scope(), user.id(), context.client().clientId(),
+                null, context.currentToken().authTime());
     }
 }

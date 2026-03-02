@@ -19,6 +19,9 @@ public record AuthorizationSession(
         CodeChallengeMethod codeChallengeMethod,
         String nonce,
         UUID userId,
+        /** Moment faktycznego uwierzytelnienia użytkownika — źródło claimu {@code auth_time}
+         *  w ID Tokenie. {@code null} dopóki sesja nie jest uwierzytelniona. */
+        Instant authenticatedAt,
         Instant createdAt,
         Instant expiresAt
 ) {
@@ -35,8 +38,9 @@ public record AuthorizationSession(
         return userId != null;
     }
 
-    public AuthorizationSession withAuthenticatedUser(UUID authenticatedUserId) {
+    public AuthorizationSession withAuthenticatedUser(UUID authenticatedUserId, Instant authenticatedAt) {
         return new AuthorizationSession(id, clientId, redirectUri, requestedScope, state,
-                codeChallenge, codeChallengeMethod, nonce, authenticatedUserId, createdAt, expiresAt);
+                codeChallenge, codeChallengeMethod, nonce, authenticatedUserId, authenticatedAt,
+                createdAt, expiresAt);
     }
 }

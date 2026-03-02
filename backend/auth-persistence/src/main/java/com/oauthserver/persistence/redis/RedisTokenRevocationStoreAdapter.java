@@ -9,7 +9,7 @@ import java.time.Duration;
 @Component
 public class RedisTokenRevocationStoreAdapter implements TokenRevocationStore {
 
-    private static final String KEY_PREFIX = "revoked_jti:";
+    private static final String KEY_PREFIX = RedisKeys.prefix("revoked_jti");
 
     private final StringRedisTemplate redisTemplate;
 
