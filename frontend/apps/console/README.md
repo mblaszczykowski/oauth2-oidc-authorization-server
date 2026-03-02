@@ -1,32 +1,33 @@
-# React + TypeScript + Vite
+# MyAuth Console — panel administracyjny
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Narzędzie operatora dla serwera autoryzacji. **Nie jest** klientem OAuth — nigdy nie
+przechodzi przez `/authorize`; uwierzytelnia się kluczem API do `/admin/**`.
 
-Currently, two official plugins are available:
+## Widoki
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- **Dashboard** (`/dashboard`) — zarejestrowani klienci, trwały log audytu i strumień
+  zdarzeń bezpieczeństwa na żywo (SSE). Kliknij „Symuluj kradzież tokena” w Acme Notes
+  (`:5174`) i obserwuj `REUSE_DETECTED`.
+- **JWT Inspector** (`/inspector`) — dekoduje dowolny JWT i opisuje jego claimy.
+  Dekoduje, **nie weryfikuje** podpisu, i mówi o tym wprost na ekranie.
 
-## React Compiler
+## Uruchomienie
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+cd frontend && npm install
+VITE_ADMIN_API_KEY=<klucz> npm run dev:console    # http://localhost:5173
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Klucz musi odpowiadać `ADMIN_API_KEY` po stronie serwera. Bez niego `/admin/**` odpowiada
+401 — brak klucza po stronie serwera oznacza „zamknięte”, nie „otwarte”.
+
+## Konfiguracja
+
+| Zmienna | Domyślnie |
+|---|---|
+| `VITE_AUTH_SERVER` | `http://localhost:8080` |
+| `VITE_ADMIN_API_KEY` | *(puste)* |
+
+## Wywoływane endpointy
+
+`GET /admin/clients` · `GET /admin/audit` · `GET /admin/events` (SSE)

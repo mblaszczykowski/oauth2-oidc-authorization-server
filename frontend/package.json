@@ -4,5 +4,12 @@
   "type": "module",
   "workspaces": [
     "apps/*"
-  ]
+  ],
+  "scripts": {
+    "dev:console": "npm run dev --workspace=console",
+    "dev:demo": "npm run dev --workspace=demo-client",
+    "build": "npm run build --workspaces",
+    "lint": "npm run lint --workspaces",
+    "test": "npm run test --workspaces --if-present"
+  }
 }

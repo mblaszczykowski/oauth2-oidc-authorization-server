@@ -1,32 +1,42 @@
-# React + TypeScript + Vite
+# Acme Notes — demo client
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Fikcyjna aplikacja trzeciej strony, która integruje się z serwerem autoryzacji jako
+**public client**: żadnego `client_secret` w kodzie, PKCE (S256) jako jedyna obrona przed
+przechwyceniem authorization code.
 
-Currently, two official plugins are available:
+Pokazuje pełny przebieg: `/authorize` → login → zgoda → wymiana kodu → `/userinfo` →
+rotacja refresh tokena → **symulacja kradzieży tokena** (ponowne użycie zrotowanego refresh
+tokena, żeby zobaczyć reuse detection po stronie serwera).
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Uruchomienie
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+cd frontend && npm install
+npm run dev:demo          # http://localhost:5174
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Port musi być `5174` — dokładnie ten `redirect_uri` jest zarejestrowany dla `demo-client`,
+a serwer robi dopasowanie string-to-string, bez normalizacji.
+
+## Konfiguracja
+
+| Zmienna | Domyślnie |
+|---|---|
+| `VITE_AUTH_SERVER` | `http://localhost:8080` |
+| `VITE_CLIENT_ID` | `demo-client` |
+| `VITE_REDIRECT_URI` | `http://localhost:5174/callback` |
+
+## Wywoływane endpointy
+
+`GET /authorize` · `POST /token` (authorization_code i refresh_token) · `GET /userinfo` ·
+`POST /token/revoke`
+
+## Czego ten klient świadomie NIE robi
+
+Nie weryfikuje podpisu ID Tokena. Jest to zgodne z OIDC Core §3.1.3.7: token przychodzi
+bezpośrednio z token endpointu po TLS, więc kanał jest zaufany. Claimy (`iss`, `aud`, `exp`,
+`nonce`) są natomiast sprawdzane — patrz `validateIdToken` w `src/lib/oauth.ts`.
+
+Tokeny trzymane są w `sessionStorage`: zakres karty, czyszczone przy zamknięciu, brak
+persystencji między kartami. Nadal odczytywalne przez XSS — produkcyjną odpowiedzią jest BFF
+z ciasteczkiem `httpOnly` albo tokeny w pamięci z cichym odświeżaniem. Poza zakresem demo.

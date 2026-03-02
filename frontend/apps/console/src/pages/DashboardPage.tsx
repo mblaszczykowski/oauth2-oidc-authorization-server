@@ -1,7 +1,18 @@
 import { useEffect, useState } from 'react'
 import { fetchAuditLog, fetchClients, type AuditEventEntry, type ClientView } from '../lib/api'
-import { useLiveEvents } from '../lib/useLiveEvents'
+import { useLiveEvents, type LiveEvent } from '../lib/useLiveEvents'
 import { EventBadge } from '../components/EventBadge'
+
+/** Każdy typ zdarzenia niesie inny zestaw pól — patrz EventSerializer po stronie backendu. */
+function describeEvent(e: LiveEvent): string {
+  const parts: string[] = []
+  if (typeof e.username === 'string') parts.push(e.username)
+  if (typeof e.clientId === 'string') parts.push(e.clientId)
+  if (typeof e.grantType === 'string') parts.push(`grant=${e.grantType}`)
+  if (typeof e.newKid === 'string') parts.push(`kid=${e.newKid}`)
+  if (typeof e.familyId === 'string') parts.push(`family=${e.familyId.slice(0, 8)}…`)
+  return parts.join(' · ')
+}
 
 export function DashboardPage() {
   const { events, connected } = useLiveEvents()
@@ -46,11 +57,13 @@ export function DashboardPage() {
           <ul className="max-h-96 space-y-2 overflow-y-auto">
             {events.length === 0 && <li className="text-sm text-slate-400">Czekam na pierwsze zdarzenie…</li>}
             {events.map((e, i) => (
-              <li key={i} className="flex items-start justify-between gap-3 border-b border-slate-100 pb-2 text-sm dark:border-slate-800">
+              <li key={`${e.type}-${e.at}-${i}`} className="flex items-start justify-between gap-3 border-b border-slate-100 pb-2 text-sm dark:border-slate-800">
                 <div>
                   <EventBadge type={e.type} />
                   <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                    {(e.clientId as string) ?? ''} {e.familyId ? `· family=${String(e.familyId).slice(0, 8)}…` : ''}
+                    {/* LOGIN_* niosą username, KEY_ROTATED newKid — nie clientId, więc te trzy
+                        typy zdarzeń renderowały wcześniej pusty wiersz. */}
+                    {describeEvent(e)}
                   </p>
                 </div>
                 <span className="shrink-0 text-xs text-slate-400">{new Date(e.at).toLocaleTimeString('pl-PL')}</span>
@@ -99,9 +112,11 @@ export function DashboardPage() {
             <tbody>
               {audit.map((entry, i) => (
                 <tr key={i} className="border-t border-slate-100 dark:border-slate-800">
-                  <td className="py-2 pr-4">{entry.eventType}</td>
+                  <td className="py-2 pr-4"><EventBadge type={entry.eventType} /></td>
                   <td className="py-2 pr-4 font-mono text-xs">{entry.clientId ?? '—'}</td>
-                  <td className="py-2 pr-4 font-mono text-xs text-slate-400">{JSON.stringify(entry.metadata)}</td>
+                  <td className="py-2 pr-4 font-mono text-xs text-slate-400">
+                    {Object.keys(entry.metadata ?? {}).length === 0 ? '—' : JSON.stringify(entry.metadata)}
+                  </td>
                   <td className="py-2 text-xs text-slate-400">{new Date(entry.occurredAt).toLocaleString('pl-PL')}</td>
                 </tr>
               ))}

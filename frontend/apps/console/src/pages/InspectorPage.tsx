@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useTickingClock } from '../lib/useTickingClock'
 import { CLAIM_DESCRIPTIONS, decodeJwt } from '../lib/jwt'
 
 export function InspectorPage() {
@@ -74,11 +75,14 @@ function ClaimsCard({ title, color, claims }: { title: string; color: 'rose' | '
 }
 
 function TimestampSummary({ payload }: { payload: Record<string, unknown> }) {
+  // Hook PRZED wczesnym returnem — rules-of-hooks: kolejność wywołań musi być identyczna
+  // w każdym renderze, a `exp === null` zależy od wklejonego tokena.
+  const now = useTickingClock(1000) / 1000
+
   const exp = typeof payload.exp === 'number' ? payload.exp : null
   const iat = typeof payload.iat === 'number' ? payload.iat : null
   if (exp === null) return null
 
-  const now = Date.now() / 1000
   const expired = exp < now
   const lifetimeSec = iat !== null ? exp - iat : null
 

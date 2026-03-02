@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { exchangeCodeForTokens, OAuthApiError } from '../lib/oauth'
+import { exchangeCodeForTokens, OAuthApiError, validateIdToken } from '../lib/oauth'
 import { saveTokens } from '../lib/storage'
+
+function clearHandshakeState() {
+  sessionStorage.removeItem('pkce_verifier')
+  sessionStorage.removeItem('oauth_state')
+  sessionStorage.removeItem('oidc_nonce')
+}
 
 export function CallbackPage() {
   const [error, setError] = useState<string | null>(null)
@@ -9,11 +15,18 @@ export function CallbackPage() {
   // pokazała błąd zanim pierwsza (udana) wymiana zdąży przekierować (znalezione przy audycie).
   const exchangeStarted = useRef(false)
 
+  // Cały ten efekt synchronizuje z systemami ZEWNĘTRZNYMI (URL callbacku + token endpoint),
+  // czyli przypadek, który reguła set-state-in-effect jawnie wyłącza w swoim opisie.
+  /* oxlint-disable react/set-state-in-effect */
   useEffect(() => {
     if (exchangeStarted.current) return
     exchangeStarted.current = true
 
     const params = new URLSearchParams(window.location.search)
+    // Kod znika z paska adresu i z historii NATYCHMIAST, zanim cokolwiek innego się wydarzy —
+    // wcześniej zostawał tam na wszystkich czterech ścieżkach błędu, w nieskończoność.
+    window.history.replaceState(null, '', window.location.pathname)
+
     const code = params.get('code')
     const state = params.get('state')
     const errorParam = params.get('error')
@@ -30,22 +43,31 @@ export function CallbackPage() {
       setError('Brak "code" albo zgubiony code_verifier (sesja wygasła?).')
       return
     }
-    if (state !== expectedState) {
+    // !expectedState: gdyby obie strony były null, porównanie przechodziło — a to jest
+    // sprawdzenie CSRF, więc brak oczekiwanego state musi być odmową, nie zgodą.
+    if (!expectedState || state !== expectedState) {
       setError('Niezgodny "state" — możliwa próba CSRF, przerywam logowanie.')
       return
     }
 
     exchangeCodeForTokens(code, verifier)
       .then((tokens) => {
+        if (tokens.id_token) {
+          validateIdToken(tokens.id_token, sessionStorage.getItem('oidc_nonce'))
+        }
         saveTokens(tokens)
-        sessionStorage.removeItem('pkce_verifier')
-        sessionStorage.removeItem('oauth_state')
-        window.location.href = '/'
+        clearHandshakeState()
+        // replace(), nie href=: href PUSHUJE wpis w historii, więc /callback?code=... zostawał
+        // jako poprzedni wpis. Cofnięcie ponawiało wymianę jednorazowego kodu (invalid_grant)
+        // albo wieszało stronę na "Kończę logowanie…" po przywróceniu z bfcache.
+        window.location.replace('/')
       })
       .catch((e: unknown) => {
+        clearHandshakeState()
         setError(e instanceof OAuthApiError ? `${e.code} — ${e.message}` : String(e))
       })
   }, [])
+  /* oxlint-enable react/set-state-in-effect */
 
   if (error) {
     return (

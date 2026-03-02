@@ -43,8 +43,3 @@ export async function fetchAuditLog(limit = 50): Promise<AuditEventEntry[]> {
   return res.json()
 }
 
-export async function fetchJwks(): Promise<{ keys: Array<Record<string, unknown>> }> {
-  const res = await fetch(`${AUTH_SERVER}/.well-known/jwks.json`)
-  if (!res.ok) throw new Error(`GET /.well-known/jwks.json -> ${res.status}`)
-  return res.json()
-}

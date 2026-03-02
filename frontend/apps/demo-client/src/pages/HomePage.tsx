@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import {
+  AUTH_SERVER,
   buildAuthorizeUrl,
   fetchUserInfo,
   OAuthApiError,
   refreshTokens,
-  revokeToken,
+  revokeSession,
   type TokenSet,
   type UserInfo,
 } from '../lib/oauth'
@@ -28,6 +29,7 @@ function useTickingClock(intervalMs: number): number {
 export function HomePage() {
   const [tokens, setTokens] = useState<TokenSet | null>(() => loadTokens())
   const [userInfo, setUserInfo] = useState<UserInfo | null>(null)
+  const [userInfoError, setUserInfoError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [log, setLog] = useState<LogEntry[]>([])
 
@@ -35,25 +37,54 @@ export function HomePage() {
     setLog((prev) => [{ at: new Date().toLocaleTimeString('pl-PL'), kind, text }, ...prev].slice(0, 12))
 
   useEffect(() => {
-    if (tokens) {
-      fetchUserInfo(tokens.access_token)
-        .then(setUserInfo)
-        .catch(() => setUserInfo(null))
+    if (!tokens) return
+    let cancelled = false
+    // Ten efekt synchronizuje z systemem ZEWNĘTRZNYM (endpoint /userinfo), czyli dokładnie
+    // przypadek, który reguła wyłącza w swoim opisie: czyścimy poprzedni błąd, bo zmiana
+    // tokena unieważnia wynik poprzedniego żądania.
+    // oxlint-disable-next-line react/set-state-in-effect
+    setUserInfoError(null)
+    fetchUserInfo(tokens.access_token)
+      .then((info) => {
+        if (!cancelled) setUserInfo(info)
+      })
+      .catch((e: unknown) => {
+        // Bez osobnego stanu błędu porażka była NIEODRÓŻNIALNA od trwającego żądania, więc
+        // "Ładowanie /userinfo…" zostawało na ekranie na zawsze — łatwe do trafienia, bo
+        // access token żyje 10 minut, a symulacja kradzieży go unieważnia.
+        if (!cancelled) {
+          setUserInfo(null)
+          setUserInfoError(e instanceof OAuthApiError ? `${e.code}: ${e.message}` : String(e))
+        }
+      })
+    return () => {
+      cancelled = true
     }
   }, [tokens])
 
   async function handleLogin() {
-    appendLog('info', 'Przekierowanie do /authorize (z code_challenge wygenerowanym w przeglądarce)…')
-    window.location.href = await buildAuthorizeUrl()
+    try {
+      appendLog('info', 'Przekierowanie do /authorize (z code_challenge wygenerowanym w przeglądarce)…')
+      window.location.href = await buildAuthorizeUrl()
+    } catch (e) {
+      // crypto.subtle jest undefined poza secure context — na localhoście działa, ale przy
+      // demonstracji po HTTP z adresu w LAN przycisk byłby cichym no-opem.
+      appendLog('error', `Nie udało się zbudować żądania PKCE: ${String(e)}`)
+    }
   }
 
   async function handleRefresh() {
     if (!tokens?.refresh_token) return
     setBusy(true)
     try {
-      stashPreviousRefreshToken(tokens.refresh_token)
       appendLog('info', 'POST /token (grant_type=refresh_token) — rotacja…')
-      const next = await refreshTokens(tokens.refresh_token)
+      const previous = tokens.refresh_token
+      const next = await refreshTokens(previous)
+      // Odkładamy stary token DOPIERO po udanej rotacji. Wcześniej działo się to przed
+      // wywołaniem, więc nieudane odświeżenie zostawiało w schowku token WCIĄŻ WAŻNY —
+      // a wtedy "symulacja kradzieży" kończyła się sukcesem i aplikacja oskarżała działający
+      // backend o błąd implementacji.
+      stashPreviousRefreshToken(previous)
       saveTokens(next)
       setTokens(next)
       appendLog('success', 'Nowy access_token + nowy refresh_token. Stary refresh_token jest teraz ROTATED.')
@@ -79,7 +110,12 @@ export function HomePage() {
       appendLog('error', 'To nie powinno się udać! Zgłoś błąd w implementacji.')
     } catch (e) {
       if (e instanceof OAuthApiError) {
-        appendLog('danger', `🚨 REUSE DETECTED przez serwer: ${e.code} — cała rodzina tokenów została unieważniona.`)
+        // Serwer CELOWO zwraca tę samą odpowiedź dla "wykryto reuse" i "nieznany token"
+        // (RefreshTokenFlow: nie zdradzamy atakującemu, że wykryliśmy reuse) — więc klient
+        // nie może twierdzić, że to na pewno reuse detection. Potwierdzenie jest w konsoli
+        // admina, gdzie zdarzenie REUSE_DETECTED pojawia się TYLKO na tej ścieżce.
+        appendLog('danger', `Serwer odrzucił zrotowany token: ${e.code} — odpowiedź jest nieodróżnialna od "nieznany token".`)
+        appendLog('info', 'Potwierdzenie REUSE_DETECTED zobaczysz w konsoli admina (:5173).')
         appendLog('info', 'Twój bieżący (legalny) refresh_token też już nie działa — spróbuj "Odśwież token".')
       } else {
         appendLog('error', String(e))
@@ -90,14 +126,17 @@ export function HomePage() {
   }
 
   async function handleLogout() {
-    if (tokens?.refresh_token) {
-      appendLog('info', 'POST /token/revoke — unieważniam całą rodzinę refresh tokenów…')
-      await revokeToken(tokens.refresh_token).catch(() => undefined)
+    if (tokens) {
+      appendLog('info', 'POST /token/revoke — unieważniam refresh token ORAZ access token…')
+      // Oba tokeny: sam refresh nie wystarczy, bo access token JWT działałby dalej przez
+      // pełne 10 minut TTL, mimo komunikatu "wylogowano po stronie serwera".
+      await revokeSession(tokens)
     }
     clearTokens()
     setTokens(null)
     setUserInfo(null)
-    appendLog('success', 'Wylogowano lokalnie i po stronie serwera.')
+    setUserInfoError(null)
+    appendLog('success', 'Wylogowano lokalnie i po stronie serwera (oba tokeny odwołane).')
   }
 
   if (!tokens) {
@@ -108,6 +147,7 @@ export function HomePage() {
     <LoggedInView
       tokens={tokens}
       userInfo={userInfo}
+      userInfoError={userInfoError}
       busy={busy}
       log={log}
       onRefresh={handleRefresh}
@@ -140,7 +180,7 @@ function LoggedOutView({ onLogin }: { onLogin: () => void }) {
         </button>
       </div>
       <a
-        href="http://localhost:8080/.well-known/openid-configuration"
+        href={`${AUTH_SERVER}/.well-known/openid-configuration`}
         target="_blank"
         rel="noreferrer"
         className="text-xs text-slate-400 underline underline-offset-2 hover:text-slate-600 dark:hover:text-slate-300"
@@ -154,6 +194,7 @@ function LoggedOutView({ onLogin }: { onLogin: () => void }) {
 function LoggedInView({
   tokens,
   userInfo,
+  userInfoError,
   busy,
   log,
   onRefresh,
@@ -162,6 +203,7 @@ function LoggedInView({
 }: {
   tokens: TokenSet
   userInfo: UserInfo | null
+  userInfoError: string | null
   busy: boolean
   log: LogEntry[]
   onRefresh: () => void
@@ -201,6 +243,8 @@ function LoggedInView({
               <p className="text-sm text-slate-500 dark:text-slate-400">{userInfo.email}</p>
             </div>
           </div>
+        ) : userInfoError ? (
+          <p className="text-sm text-red-600 dark:text-red-400">/userinfo: {userInfoError}</p>
         ) : (
           <p className="text-sm text-slate-400">Ładowanie /userinfo…</p>
         )}
