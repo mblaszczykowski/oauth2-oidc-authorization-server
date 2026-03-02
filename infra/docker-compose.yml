@@ -1,0 +1,32 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: oauth_server
+      POSTGRES_USER: oauth_server
+      POSTGRES_PASSWORD: oauth_server
+    ports:
+      # Celowo nietypowy port hosta — 5432/5433 kolidowały z natywnymi instancjami Postgresa
+      # na tej maszynie deweloperskiej (localhost rozwiązywał się na ::1, trafiając w zupełnie
+      # inny proces niż kontener). 55432 minimalizuje ryzyko takiej kolizji.
+      - "55432:5432"
+    volumes:
+      - oauth-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U oauth_server"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  valkey:
+    image: valkey/valkey:8-alpine
+    ports:
+      - "56379:6379"
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  oauth-postgres-data:

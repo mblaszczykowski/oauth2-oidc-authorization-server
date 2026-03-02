@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>4.1.1</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>com.oauthserver</groupId>
+    <artifactId>oauth-oidc-authorization-server</artifactId>
+    <version>0.1.0</version>
+    <packaging>pom</packaging>
+
+    <name>OAuth2/OIDC Authorization Server</name>
+    <description>Autorski serwer autoryzacji OAuth 2.1 / OpenID Connect, zbudowany od zera bez spring-authorization-server.</description>
+
+    <properties>
+        <java.version>21</java.version>
+        <maven.compiler.release>21</maven.compiler.release>
+        <nimbus-jose-jwt.version>10.9.1</nimbus-jose-jwt.version>
+        <bucket4j.version>8.19.0</bucket4j.version>
+        <springdoc.version>3.1.0</springdoc.version>
+    </properties>
+
+    <modules>
+        <module>backend/auth-core</module>
+        <module>backend/auth-jwt</module>
+        <module>backend/auth-pipeline</module>
+        <module>backend/auth-flows</module>
+        <module>backend/auth-oidc</module>
+        <module>backend/auth-persistence</module>
+        <module>backend/auth-web</module>
+        <module>backend/auth-admin-api</module>
+        <module>backend/auth-app</module>
+    </modules>
+
+    <dependencies>
+        <!-- Wspólne dla wszystkich modułów: JUnit 5, Mockito, AssertJ. Nie wymaga
+             podnoszenia kontekstu Springa, żeby z tego skorzystać w czystych testach jednostkowych. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-compiler-plugin</artifactId>
+                    <configuration>
+                        <release>${maven.compiler.release}</release>
+                        <parameters>true</parameters>
+                    </configuration>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-surefire-plugin</artifactId>
+                    <configuration>
+                        <!-- Mockito's inline mock maker self-attaches as a Java agent; JDK 21+ warns
+                             about dynamic agent loading becoming disallowed by default in the future. -->
+                        <argLine>-XX:+EnableDynamicAgentLoading</argLine>
+                        <!-- *IT.java to testy integracyjne (Testcontainers) obsługiwane przez Failsafe
+                             podczas `mvn verify`, nie przez Surefire podczas `mvn test`. -->
+                        <excludes>
+                            <exclude>**/*IT.java</exclude>
+                        </excludes>
+                    </configuration>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-failsafe-plugin</artifactId>
+                    <configuration>
+                        <argLine>-XX:+EnableDynamicAgentLoading</argLine>
+                    </configuration>
+                    <executions>
+                        <execution>
+                            <goals>
+                                <goal>integration-test</goal>
+                                <goal>verify</goal>
+                            </goals>
+                        </execution>
+                    </executions>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-failsafe-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
+</project>
