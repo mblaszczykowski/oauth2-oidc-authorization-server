@@ -7,6 +7,7 @@ import com.oauthserver.core.model.SigningKeyStatus;
 import com.oauthserver.core.model.User;
 import com.oauthserver.core.port.SigningKeyRepository;
 import com.oauthserver.jwt.AesGcmKeyEncryptionService;
+import com.oauthserver.jwt.InMemorySigningKeyRepository;
 import com.oauthserver.jwt.JwtVerifier;
 import com.oauthserver.jwt.KeyEncryptionService;
 import com.oauthserver.jwt.SignedJwt;
@@ -35,33 +36,7 @@ class IdTokenServiceTest {
     void includesEmailClaimsOnlyWhenEmailScopeGranted() {
         Clock clock = Clock.fixed(Instant.parse("2026-08-23T12:00:00Z"), ZoneOffset.UTC);
         Map<String, SigningKey> keys = new LinkedHashMap<>();
-        SigningKeyRepository repository = new SigningKeyRepository() {
-            @Override
-            public SigningKey save(SigningKey key) {
-                keys.put(key.kid(), key);
-                return key;
-            }
-
-            @Override
-            public Optional<SigningKey> findByKid(String kid) {
-                return Optional.ofNullable(keys.get(kid));
-            }
-
-            @Override
-            public Optional<SigningKey> findActiveSigningKey() {
-                return keys.values().stream().filter(SigningKey::isValidForSigning).findFirst();
-            }
-
-            @Override
-            public List<SigningKey> findAllValidForVerification() {
-                return keys.values().stream().filter(SigningKey::isValidForVerification).toList();
-            }
-
-            @Override
-            public void updateStatus(String kid, SigningKeyStatus status, Instant activeUntil) {
-                // nieużywane w tym teście
-            }
-        };
+        InMemorySigningKeyRepository repository = new InMemorySigningKeyRepository();
         byte[] kek = new byte[32];
         new SecureRandom().nextBytes(kek);
         KeyEncryptionService encryption = new AesGcmKeyEncryptionService(kek);

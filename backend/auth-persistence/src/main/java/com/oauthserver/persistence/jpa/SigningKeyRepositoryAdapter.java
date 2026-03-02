@@ -5,6 +5,7 @@ import com.oauthserver.core.model.SigningKey;
 import com.oauthserver.core.model.SigningKeyStatus;
 import com.oauthserver.core.port.SigningKeyRepository;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
@@ -33,7 +34,8 @@ public class SigningKeyRepositoryAdapter implements SigningKeyRepository {
 
     @Override
     public Optional<SigningKey> findActiveSigningKey() {
-        return jpaRepository.findFirstByStatus(SigningKeyStatus.ACTIVE.name()).map(SigningKeyRepositoryAdapter::toDomain);
+        return jpaRepository.findFirstByStatusOrderByActiveFromDesc(SigningKeyStatus.ACTIVE.name())
+                .map(SigningKeyRepositoryAdapter::toDomain);
     }
 
     @Override
@@ -49,6 +51,21 @@ public class SigningKeyRepositoryAdapter implements SigningKeyRepository {
         entity.setStatus(status.name());
         entity.setActiveUntil(activeUntil);
         jpaRepository.save(entity);
+    }
+
+    @Override
+    @Transactional
+    public SigningKey rotateTo(SigningKey newActiveKey, Instant retiringUntil) {
+        // Degradacja PRZED wstawieniem: częściowy indeks unikalny "dokładnie jeden ACTIVE"
+        // nie może zostać naruszony nawet przejściowo w obrębie transakcji.
+        jpaRepository.findFirstByStatusOrderByActiveFromDesc(SigningKeyStatus.ACTIVE.name())
+                .ifPresent(previous -> {
+                    previous.setStatus(SigningKeyStatus.RETIRING.name());
+                    previous.setActiveUntil(retiringUntil);
+                    jpaRepository.save(previous);
+                });
+        jpaRepository.flush();
+        return save(newActiveKey);
     }
 
     private static SigningKey toDomain(SigningKeyEntity entity) {

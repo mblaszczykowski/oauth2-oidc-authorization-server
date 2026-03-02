@@ -6,7 +6,9 @@ import java.util.List;
 import java.util.Optional;
 
 interface SigningKeyJpaRepository extends JpaRepository<SigningKeyEntity, String> {
-    Optional<SigningKeyEntity> findFirstByStatus(String status);
+    /** ORDER BY: przy przejściowo dwóch kluczach ACTIVE wybór musi być deterministyczny,
+     *  a nie zależny od kolejności zwracanej przez Postgresa. */
+    Optional<SigningKeyEntity> findFirstByStatusOrderByActiveFromDesc(String status);
 
     List<SigningKeyEntity> findByStatusIn(List<String> statuses);
 }

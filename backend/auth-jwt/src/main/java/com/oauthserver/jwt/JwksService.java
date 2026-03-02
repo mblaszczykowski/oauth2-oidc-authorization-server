@@ -14,22 +14,37 @@ public final class JwksService {
 
     private final SigningKeyRepository repository;
 
+    /** JWKS jest odpytywane przez każdy resource server przy każdej weryfikacji, a zmienia się
+     *  raz na miesiąc. Trzymanie zbudowanego dokumentu w pamięci zdejmuje odczyt z bazy i
+     *  parsowanie JWK z gorącej ścieżki; unieważniane zdarzeniem rotacji. */
+    private volatile Map<String, Object> cached;
+
     public JwksService(SigningKeyRepository repository) {
         this.repository = repository;
     }
 
     public Map<String, Object> currentJwkSet() {
-        List<JWK> jwks = repository.findAllValidForVerification().stream()
-                .map(key -> parsePublicJwk(key.publicKeyJwk()))
-                .toList();
-        return new JWKSet(jwks).toJSONObject();
+        Map<String, Object> snapshot = cached;
+        if (snapshot == null) {
+            List<JWK> jwks = repository.findAllValidForVerification().stream()
+                    .map(key -> parsePublicJwk(key.publicKeyJwk()))
+                    .toList();
+            snapshot = new JWKSet(jwks).toJSONObject();
+            cached = snapshot;
+        }
+        return snapshot;
+    }
+
+    public void invalidate() {
+        cached = null;
     }
 
     private JWK parsePublicJwk(String json) {
         try {
             return JWK.parse(json);
         } catch (ParseException e) {
-            throw new IllegalStateException("Uszkodzony JWK w bazie: " + json, e);
+            // Bez treści JWK w komunikacie — trafia do logów i do ciała 500.
+            throw new IllegalStateException("Uszkodzony JWK w bazie kluczy podpisujących", e);
         }
     }
 }

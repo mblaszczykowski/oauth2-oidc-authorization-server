@@ -9,6 +9,7 @@ import com.oauthserver.core.model.GrantType;
 import com.oauthserver.core.model.RefreshToken;
 import com.oauthserver.core.model.TokenEndpointAuthMethod;
 import com.oauthserver.core.model.User;
+import com.oauthserver.jwt.InMemorySigningKeyRepository;
 import com.oauthserver.jwt.AesGcmKeyEncryptionService;
 import com.oauthserver.jwt.KeyEncryptionService;
 import com.oauthserver.jwt.SigningKeyFactory;

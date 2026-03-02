@@ -40,11 +40,9 @@ public final class KeyRotationService {
         Instant now = clock.instant();
         Optional<SigningKey> previousActive = repository.findActiveSigningKey();
 
-        SigningKey newKey = factory.generate(algorithm);
-        repository.save(newKey);
-
-        previousActive.ifPresent(old ->
-                repository.updateStatus(old.kid(), SigningKeyStatus.RETIRING, now.plus(overlapWindow)));
+        // Jedno atomowe wywołanie zamiast save() + updateStatus() jako dwóch transakcji —
+        // patrz javadoc rotateTo() i ADR-0005.
+        SigningKey newKey = repository.rotateTo(factory.generate(algorithm), now.plus(overlapWindow));
 
         eventPublisher.publish(new AuthEvent.KeyRotated(
                 newKey.kid(), previousActive.map(SigningKey::kid).orElse(null), now));

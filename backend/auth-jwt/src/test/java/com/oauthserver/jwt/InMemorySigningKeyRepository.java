@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-final class InMemorySigningKeyRepository implements SigningKeyRepository {
+final public class InMemorySigningKeyRepository implements SigningKeyRepository {
 
     private final Map<String, SigningKey> keys = new LinkedHashMap<>();
 
@@ -43,7 +43,14 @@ final class InMemorySigningKeyRepository implements SigningKeyRepository {
     }
 
     /** Do testów negatywnych: symuluje klucz, którego serwer już nie zna. */
-    void clear() {
+    public void clear() {
         keys.clear();
+    }
+
+    @Override
+    public SigningKey rotateTo(SigningKey newActiveKey, java.time.Instant retiringUntil) {
+        findActiveSigningKey().ifPresent(previous ->
+                updateStatus(previous.kid(), SigningKeyStatus.RETIRING, retiringUntil));
+        return save(newActiveKey);
     }
 }

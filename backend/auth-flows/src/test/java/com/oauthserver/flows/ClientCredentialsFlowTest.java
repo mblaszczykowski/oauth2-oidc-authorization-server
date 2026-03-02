@@ -6,6 +6,7 @@ import com.oauthserver.core.exception.OAuthException;
 import com.oauthserver.core.model.Client;
 import com.oauthserver.core.model.GrantType;
 import com.oauthserver.core.model.TokenEndpointAuthMethod;
+import com.oauthserver.jwt.InMemorySigningKeyRepository;
 import com.oauthserver.jwt.AesGcmKeyEncryptionService;
 import com.oauthserver.jwt.KeyEncryptionService;
 import com.oauthserver.jwt.SigningKeyFactory;

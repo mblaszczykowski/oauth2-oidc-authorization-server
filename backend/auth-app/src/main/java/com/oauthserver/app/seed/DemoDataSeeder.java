@@ -12,8 +12,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.util.Set;
 import java.util.UUID;
@@ -24,6 +26,10 @@ import java.util.UUID;
  * istnienie przed zapisem, bezpieczne przy restarcie kontenera.
  */
 @Component
+// Podwójna bramka: profil ORAZ własność. Sam flag domyślnie true oznaczał fail-open —
+// nieskonfigurowany deployment zakładał konto demo/demo1234 i klienta ze znanym sekretem,
+// i logował oba na INFO.
+@Profile("demo")
 public class DemoDataSeeder implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(DemoDataSeeder.class);
@@ -32,13 +38,15 @@ public class DemoDataSeeder implements ApplicationRunner {
     private final UserRepository userRepository;
     private final SecretVerifier secretVerifier;
     private final OAuthProperties properties;
+    private final Clock clock;
 
     public DemoDataSeeder(ClientRepository clientRepository, UserRepository userRepository,
-                           SecretVerifier secretVerifier, OAuthProperties properties) {
+                           SecretVerifier secretVerifier, OAuthProperties properties, Clock clock) {
         this.clientRepository = clientRepository;
         this.userRepository = userRepository;
         this.secretVerifier = secretVerifier;
         this.properties = properties;
+        this.clock = clock;
     }
 
     @Override
@@ -47,7 +55,7 @@ public class DemoDataSeeder implements ApplicationRunner {
             return;
         }
 
-        Instant now = Instant.now();
+        Instant now = clock.instant();
 
         if (clientRepository.findByClientId("demo-client").isEmpty()) {
             clientRepository.save(new Client("demo-client", null, "Demo SPA (public client + PKCE)", false,
@@ -62,13 +70,15 @@ public class DemoDataSeeder implements ApplicationRunner {
                     "Demo service client (client_credentials)", true, Set.of(),
                     Set.of(GrantType.CLIENT_CREDENTIALS), Set.of("reports:read"),
                     TokenEndpointAuthMethod.CLIENT_SECRET_BASIC, now, now));
-            log.info("Zasiano service-client (client_secret=service-secret — TYLKO do demo)");
+            log.info("Zasiano service-client — sekret wypisany tylko na DEBUG, patrz profil demo");
+            log.debug("service-client client_secret={}", "service-secret");
         }
 
         if (userRepository.findByUsername("demo").isEmpty()) {
             userRepository.save(new User(UUID.randomUUID(), "demo", "demo@example.com",
                     secretVerifier.encode("demo1234"), true, now));
-            log.info("Zasiano użytkownika demo/demo1234 — TYLKO do demo, zmień/wyłącz w produkcji");
+            log.info("Zasiano użytkownika demo — hasło wypisane tylko na DEBUG");
+            log.debug("demo user password={}", "demo1234");
         }
     }
 }

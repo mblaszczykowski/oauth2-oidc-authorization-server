@@ -27,5 +27,12 @@
             <artifactId>auth-jwt</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <dependency>
+            <groupId>com.oauthserver</groupId>
+            <artifactId>auth-jwt</artifactId>
+            <version>${project.version}</version>
+            <type>test-jar</type>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 </project>
