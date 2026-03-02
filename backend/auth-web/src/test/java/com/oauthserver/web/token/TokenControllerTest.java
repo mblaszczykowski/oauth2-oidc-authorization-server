@@ -9,6 +9,7 @@ import com.oauthserver.flows.TokenResponse;
 import com.oauthserver.jwt.SignedJwt;
 import com.oauthserver.oidc.IdTokenService;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -22,6 +23,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class TokenControllerTest {
@@ -85,12 +87,8 @@ class TokenControllerTest {
     @Test
     void basicAuthHeaderOverridesFormClientCredentials() {
         TokenGrantStrategy strategy = mock(TokenGrantStrategy.class);
-        when(strategy.issueTokens(any())).thenAnswer(invocation -> {
-            TokenRequest request = invocation.getArgument(0);
-            assertThat(request.clientId()).isEqualTo("demo-client");
-            assertThat(request.clientSecret()).isEqualTo("s3cr3t");
-            return new TokenResponse("jwt", 600, null, Set.of(), null, "demo-client", null, null);
-        });
+        when(strategy.issueTokens(any()))
+                .thenReturn(new TokenResponse("jwt", 600, null, Set.of(), null, "demo-client", null, null));
         TokenGrantStrategyFactory factory = mock(TokenGrantStrategyFactory.class);
         when(factory.resolve(any())).thenReturn(strategy);
 
@@ -98,5 +96,31 @@ class TokenControllerTest {
         String basic = "Basic " + java.util.Base64.getEncoder().encodeToString("demo-client:s3cr3t".getBytes());
 
         controller.token(Map.of("grant_type", "client_credentials"), basic);
+
+        // Asercje PO wywołaniu, przez captor. Wcześniej siedziały wewnątrz lambdy stuba, więc
+        // gdyby issueTokens nigdy nie zostało wywołane, lambda by się nie uruchomiła i test
+        // przechodziłby na zielono, nie sprawdzając niczego.
+        ArgumentCaptor<TokenRequest> captor = ArgumentCaptor.forClass(TokenRequest.class);
+        verify(strategy).issueTokens(captor.capture());
+        assertThat(captor.getValue().clientId()).isEqualTo("demo-client");
+        assertThat(captor.getValue().clientSecret()).isEqualTo("s3cr3t");
+    }
+
+    @Test
+    void formCredentialsAreUsedWhenThereIsNoBasicHeader() {
+        TokenGrantStrategy strategy = mock(TokenGrantStrategy.class);
+        when(strategy.issueTokens(any()))
+                .thenReturn(new TokenResponse("jwt", 600, null, Set.of(), null, "demo-client", null, null));
+        TokenGrantStrategyFactory factory = mock(TokenGrantStrategyFactory.class);
+        when(factory.resolve(any())).thenReturn(strategy);
+
+        TokenController controller = new TokenController(factory, mock(IdTokenService.class), mock(UserRepository.class), clock);
+        controller.token(Map.of("grant_type", "client_credentials",
+                "client_id", "form-client", "client_secret", "form-secret"), null);
+
+        ArgumentCaptor<TokenRequest> captor = ArgumentCaptor.forClass(TokenRequest.class);
+        verify(strategy).issueTokens(captor.capture());
+        assertThat(captor.getValue().clientId()).isEqualTo("form-client");
+        assertThat(captor.getValue().clientSecret()).isEqualTo("form-secret");
     }
 }

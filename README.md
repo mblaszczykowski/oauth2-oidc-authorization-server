@@ -152,9 +152,6 @@ rollback, który je wyzwolił (ADR-0005).
   Wymaga publicznie osiągalnego issuera.
 - **Live deployment** — projekt jest skonteneryzowany i startuje jedną komendą, więc wdrożenie
   na Fly.io/Railway jest odblokowane, ale nie zrobione w tej iteracji.
-- **Rate limiting jest in-memory** (Caffeine + bucket4j), nie Redis-backed — przy wielu
-  instancjach limit mnoży się przez liczbę replik. Rotacja kluczy i sprzątanie danych są już
-  single-writer (advisory lock Postgresa), więc to ostatni element bez ochrony przed replikacją.
 - **`/admin/**` używa współdzielonego klucza API**, nie modelu ról. Proporcjonalne do instancji
   demonstracyjnej; produkcyjnie potrzebna rola admina z prawdziwymi uprawnieniami.
 - **Sequence diagram** z pierwotnego planu zastąpiony live event timeline w dashboardzie —
@@ -164,7 +161,6 @@ rollback, który je wyzwolił (ADR-0005).
 
 - HSM/KMS zamiast klucza szyfrującego z ENV var do ochrony prywatnych kluczy podpisujących w bazie.
 - DPoP (RFC 9449) zamiast blacklisty `jti` w Valkey do rewokacji access tokenów — mniej round-tripów.
-- Distributed rate limiting (Bucket4j + Valkey) zamiast in-memory, na wypadek wielu instancji.
-- Rola admina (nie brak uwierzytelnienia) na `/admin/**`.
+- Rola admina z prawdziwym modelem uprawnień zamiast współdzielonego klucza API na `/admin/**`.
 - PAR (RFC 9126) i Device Authorization Grant (RFC 8628) jako rozszerzenia protokołu.
 - Formalny pentest przed jakimkolwiek produkcyjnym wdrożeniem.

@@ -64,10 +64,17 @@
         </dependency>
         <dependency>
             <!-- In-memory na start (ochrona przed brute-force) — kubełki per client_id/IP w ConcurrentHashMap. Wystarczające dla
-                 pojedynczej instancji; przejście na bucket4j-lettuce (Valkey) to jawnie opisany
+                 pojedynczej instancji, lettuce-backed dla wielu — wybór w RateLimitConfig; opisany
                  następny krok w README, nie coś udającego gotowość na produkcję już teraz. -->
             <groupId>com.bucket4j</groupId>
             <artifactId>bucket4j_jdk17-core</artifactId>
+            <version>${bucket4j.version}</version>
+        </dependency>
+        <!-- Rozproszony rate limiting oparty o Valkey: przy wielu instancjach limit in-memory
+             mnoży się przez liczbę replik. -->
+        <dependency>
+            <groupId>com.bucket4j</groupId>
+            <artifactId>bucket4j_jdk17-lettuce</artifactId>
             <version>${bucket4j.version}</version>
         </dependency>
         <dependency>
