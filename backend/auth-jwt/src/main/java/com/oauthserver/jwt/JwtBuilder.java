@@ -18,7 +18,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Builder pattern (plan.md §4): {@code JwtBuilder.create().issuer(...).claim(...).signWith(...).build()}.
+ * Builder pattern (ADR-0006): {@code JwtBuilder.create().issuer(...).claim(...).signWith(...).build()}.
  * Używany zarówno do access tokenów jak i ID tokenów (auth-oidc) — różnica jest wyłącznie
  * w tym, jakie claimy dokłada wołający.
  */

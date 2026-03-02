@@ -9,7 +9,7 @@ import java.time.Duration;
 import java.util.List;
 
 /**
- * 5 nieudanych prób / 15 min -> lockout (plan.md §6.8). Świadomie kluczowane po username, nie
+ * 5 nieudanych prób / 15 min -> lockout (ochrona przed brute-force). Świadomie kluczowane po username, nie
  * po IP: prostsze i chroni przed brute-force na hasło, kosztem tego, że ktoś znający cudzy
  * username może celowo zablokować to konto (DoS na pojedynczego usera) wysyłając złe hasła.
  * Akceptowalny trade-off na tę skalę — w produkcji: kombinacja username+IP albo CAPTCHA po

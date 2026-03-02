@@ -6,7 +6,7 @@ import java.util.UUID;
 
 /**
  * Opaque refresh token (świadomie NIE JWT — patrz ADR-0002). {@code familyId} spina cały
- * łańcuch rotacji: to jest klucz do reuse detection (plan.md §6.4) — jeśli ktoś użyje tokena,
+ * łańcuch rotacji: to jest klucz do reuse detection (ADR-0002) — jeśli ktoś użyje tokena,
  * który ma już następcę (czyli {@code revoked=true} z powodu {@link RevocationReason#ROTATED}),
  * unieważniana jest cała rodzina, nie tylko ten token.
  */

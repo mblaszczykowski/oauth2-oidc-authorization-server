@@ -39,7 +39,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * Testy integracyjne na PRAWDZIWYM Postgresie (Testcontainers) — weryfikują dokładnie to, czego
  * test jednostkowy z mockiem/atrapą nie może: rzeczywistą atomowość SQL-a pod współbieżnością
- * (plan.md §9, "Race condition: dwa równoległe wątki wymieniają ten sam kod").
+ * (przypadki brzegowe bezpieczeństwa).
  */
 @Testcontainers
 @SpringBootTest(classes = TestApplication.class)

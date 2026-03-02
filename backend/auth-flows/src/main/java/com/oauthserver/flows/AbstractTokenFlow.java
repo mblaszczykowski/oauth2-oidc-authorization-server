@@ -3,7 +3,7 @@ package com.oauthserver.flows;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Template Method (plan.md §4): stały szkielet {@code validate -> authenticate -> authorize ->
+ * Template Method (ADR-0006): stały szkielet {@code validate -> authenticate -> authorize ->
  * buildTokens}, różnice per grant_type w konkretnych krokach. Generyki {@code <C, P>} (kontekst
  * flow, principal) zamiast wspólnego "worka" pól — każdy flow ma inny kształt danych
  * (authorization_code i refresh_token kończą się User-em, client_credentials samym Clientem).

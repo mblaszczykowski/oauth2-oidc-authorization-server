@@ -29,7 +29,7 @@ import java.util.Optional;
 /**
  * RFC 7009 — zawsze 200, nawet dla nieznanego tokena (nie zdradzamy jego istnienia). Refresh
  * token: unieważnia całą rodzinę (spójne z §6.4). Access token (JWT): jti trafia na blacklistę
- * w Valkey z TTL = pozostały czas życia (plan.md §6.5).
+ * w Valkey z TTL = pozostały czas życia (ADR-0002).
  */
 @RestController
 public class RevocationController {

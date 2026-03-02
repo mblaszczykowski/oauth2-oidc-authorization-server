@@ -7,7 +7,7 @@ import com.oauthserver.core.model.CodeChallengeMethod;
 /**
  * PKCE jest tu OBOWIĄZKOWE dla WSZYSTKICH klientów (nie tylko public) i WYŁĄCZNIE z
  * code_challenge_method=S256 — "plain" jest świadomie odrzucane. Uzasadnienie: ADR-0004 /
- * plan.md §6.1 (obrona w głębi także dla confidential clients, zgodność z duchem OAuth 2.1).
+ * ADR-0004 (obrona w głębi także dla confidential clients, zgodność z duchem OAuth 2.1).
  */
 public final class PkceValidationHandler extends AbstractAuthorizeRequestHandler {
 

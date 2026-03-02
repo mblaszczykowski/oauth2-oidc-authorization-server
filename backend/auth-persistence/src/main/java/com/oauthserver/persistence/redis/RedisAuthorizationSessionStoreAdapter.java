@@ -19,7 +19,7 @@ import java.util.UUID;
 /**
  * Stan {@code /authorize -> /login -> /consent} jako Redis Hash (nie JSON blob) — pola są
  * płaskie, więc HSET/HGETALL jest naturalniejsze niż dociąganie Jacksona tylko dla tego
- * jednego, prostego rekordu (plan.md §3, klucz {@code authz_session:{id}}).
+ * jednego, prostego rekordu.
  */
 @Component
 public class RedisAuthorizationSessionStoreAdapter implements AuthorizationSessionStore {

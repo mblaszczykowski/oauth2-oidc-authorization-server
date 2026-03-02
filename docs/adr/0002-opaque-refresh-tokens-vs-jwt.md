@@ -13,7 +13,7 @@ Postgresie jako hash (HMAC-SHA256) — nigdy jako JWT.
 
 Powody:
 1. **Reuse detection wymaga stanu.** Żeby wykryć, że zrotowany token został użyty ponownie
-   (plan.md §6.4), serwer i tak musi trzymać w bazie cały łańcuch (`family_id`, `parent_token_id`,
+   (ADR-0002), serwer i tak musi trzymać w bazie cały łańcuch (`family_id`, `parent_token_id`,
    `revoked`). Samopodpisujący się JWT nie daje niczego w zamian za tę złożoność — trzeba by i tak
    sprawdzać stan w bazie przy każdym użyciu.
 2. **Refresh tokeny żyją długo** (dni/tygodnie) — zbyt długo, żeby polegać na samej kryptografii

@@ -6,7 +6,7 @@ import java.util.UUID;
 
 /**
  * Stan pomiędzy {@code GET /authorize} -> {@code /login} -> {@code /consent}. Żyje wyłącznie
- * w Valkey (TTL, patrz plan.md §3) — celowo nie ma odpowiednika w Postgresie, bo to dane
+ * w Valkey (TTL, patrz stan krótkożyciowy w Valkey) — celowo nie ma odpowiednika w Postgresie, bo to dane
  * krótkożyciowe i nigdy nie muszą przetrwać restartu procesu tak jak refresh tokeny.
  */
 public record AuthorizationSession(

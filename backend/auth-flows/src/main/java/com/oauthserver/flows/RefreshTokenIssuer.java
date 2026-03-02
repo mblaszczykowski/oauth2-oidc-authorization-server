@@ -12,7 +12,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Tworzenie i rotacja refresh tokenów (plan.md §6.4). {@code idleTtl} to okno "nieużywania"
+ * Tworzenie i rotacja refresh tokenów (ADR-0002). {@code idleTtl} to okno "nieużywania"
  * odświeżane przy każdej rotacji; {@code absoluteTtl} to twardy sufit dla całej rodziny liczony
  * od pierwszego wydania — rotacja NIGDY nie przedłuża tokena poza ten sufit.
  */

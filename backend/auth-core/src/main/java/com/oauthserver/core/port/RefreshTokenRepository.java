@@ -11,7 +11,7 @@ public interface RefreshTokenRepository {
     RefreshToken save(RefreshToken token);
 
     /** Blokuje wiersz ({@code SELECT ... FOR UPDATE}) na czas otwartej transakcji wołającego —
-     *  niezbędne, żeby rotacja + reuse detection (plan.md §6.4) była bezpieczna przy współbieżnych
+     *  niezbędne, żeby rotacja + reuse detection (ADR-0002) była bezpieczna przy współbieżnych
      *  requestach z tym samym tokenem. Używać TYLKO gdy zaraz potem wołający sam modyfikuje ten
      *  konkretny wiersz w TEJ SAMEJ transakcji — {@link #revokeFamily} działa w NIEZALEŻNEJ
      *  transakcji (REQUIRES_NEW) i próba zaktualizowania w niej wiersza zablokowanego tu

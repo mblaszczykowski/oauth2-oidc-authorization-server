@@ -4,7 +4,7 @@ package com.oauthserver.core.exception;
  * Wyjątek domenowy nośny dla błędu OAuth. {@code redirectable=false} oznacza, że błąd
  * NIE MOŻE zostać zakomunikowany przez redirect do redirect_uri klienta (np. nieznany
  * client_id albo redirect_uri niedopasowany do rejestracji) — to jest obrona przed open
- * redirect z plan.md §6.2. Kontroler w auth-web musi to rozróżnienie uszanować: gdy
+ * redirect z ADR-0004. Kontroler w auth-web musi to rozróżnienie uszanować: gdy
  * redirectable=false, renderuje błąd bezpośrednio, nigdy jako 302.
  */
 public class OAuthException extends RuntimeException {

@@ -16,7 +16,7 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * CORS per zarejestrowany redirect_uri origin klienta (plan.md §6.9) — nie {@code "*"}.
+ * CORS per zarejestrowany redirect_uri origin klienta (CORS per zarejestrowany origin) — nie {@code "*"}.
  * Public client (SPA) wymienia code na token i woła /userinfo bezpośrednio z przeglądarki,
  * więc te endpointy muszą być dostępne cross-origin, ale tylko dla originów, które klient sam
  * zarejestrował jako redirect_uri (jeśli ktoś może tam przekierować, i tak może przechwycić

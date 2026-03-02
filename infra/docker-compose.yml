@@ -13,7 +13,8 @@ services:
     volumes:
       - oauth-postgres-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U oauth_server"]
+      # -d: bez nazwy bazy pg_isready raportuje gotowość, zanim baza docelowa istnieje.
+      test: ["CMD-SHELL", "pg_isready -U oauth_server -d oauth_server"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -27,6 +28,33 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+
+  # Healthchecki wyżej istniały już wcześniej, ale nic z nich nie korzystało — bo aplikacja
+  # nie była częścią compose'a. Teraz `docker compose up` podnosi cały system jedną komendą,
+  # co jest warunkiem wstępnym dla deploymentu na Fly.io/Railway (README "Czego brakuje").
+  app:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: demo
+      DB_URL: jdbc:postgresql://postgres:5432/oauth_server
+      DB_USERNAME: oauth_server
+      DB_PASSWORD: oauth_server
+      REDIS_HOST: valkey
+      REDIS_PORT: 6379
+      OAUTH_ISSUER: http://localhost:8080
+      CONSOLE_ORIGIN: http://localhost:5173
+      DEMO_DATA_ENABLED: "true"
+      # Profil demo pozwala na domyślne sekrety z repo; poza nim SecretsGuard blokuje start.
+      ADMIN_API_KEY: local-demo-admin-key
+    ports:
+      - "8080:8080"
 
 volumes:
   oauth-postgres-data:

@@ -60,7 +60,7 @@ public class AuthorizationCodeFlow extends AbstractTokenFlow<AuthorizationCodeFl
             throw new OAuthException(OAuthErrorCode.UNAUTHORIZED_CLIENT, "Klient nie ma authorization_code grant");
         }
 
-        // Atomowe UPDATE...RETURNING (plan.md §6.3) — przy wyścigu tylko jedno wywołanie dostanie tu wynik.
+        // Atomowe UPDATE...RETURNING (ADR-0005) — przy wyścigu tylko jedno wywołanie dostanie tu wynik.
         AuthorizationCode code = codeRepository.consumeByCodeHash(Hashes.sha256Hex(request.code()))
                 .orElseThrow(() -> new OAuthException(OAuthErrorCode.INVALID_GRANT,
                         "Kod nieznany, wygasły albo już użyty"));

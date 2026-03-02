@@ -17,7 +17,7 @@ import java.time.Duration;
 import java.util.List;
 
 /**
- * Token-bucket per client_id/IP na /token i /authorize (plan.md §6.8). Świadomie in-memory
+ * Token-bucket per client_id/IP na /token i /authorize (ochrona przed brute-force). Świadomie in-memory
  * (Caffeine) — poprawne dla jednej instancji; przejście na Redis/Valkey-backed bucket4j
  * (dystrybucja między instancjami) to opisany, ale nie zaimplementowany, next step.
  */

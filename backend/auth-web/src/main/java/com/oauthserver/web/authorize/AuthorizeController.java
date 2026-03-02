@@ -24,7 +24,7 @@ import java.util.Map;
  * (auth-pipeline), stan sesji zakłada {@link AuthorizationRequestService} (auth-flows);
  * ten kontroler tylko rozpakowuje request i tłumaczy wynik na HTTP.
  * <p>
- * plan.md §6.2: błąd niezaufanego redirect_uri/client_id NIGDY nie wraca jako redirect —
+ * ADR-0004: błąd niezaufanego redirect_uri/client_id NIGDY nie wraca jako redirect —
  * gwarantuje to {@code OAuthException.isRedirectable()}.
  */
 @RestController

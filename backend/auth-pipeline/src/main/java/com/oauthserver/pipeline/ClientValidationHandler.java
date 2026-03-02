@@ -7,7 +7,7 @@ import com.oauthserver.core.port.ClientRepository;
 
 /**
  * Pierwszy handler w łańcuchu. Błąd tutaj (nieznany client_id) NIE MOŻE zostać zwrócony przez
- * redirect — nie mamy jeszcze zaufanego redirect_uri (plan.md §6.2) — dlatego
+ * redirect — nie mamy jeszcze zaufanego redirect_uri (obrona przed open redirect, ADR-0004) — dlatego
  * {@code redirectable=false}.
  */
 public final class ClientValidationHandler extends AbstractAuthorizeRequestHandler {

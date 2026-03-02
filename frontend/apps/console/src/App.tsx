@@ -1,10 +1,12 @@
 import { NavLink, Navigate, Route, Routes } from 'react-router-dom'
 import { DashboardPage } from './pages/DashboardPage'
+import { KeysPage } from './pages/KeysPage'
 import { InspectorPage } from './pages/InspectorPage'
 
 const NAV_ITEMS = [
   { to: '/dashboard', label: 'Dashboard' },
   { to: '/inspector', label: 'JWT Inspector' },
+  { to: '/keys', label: 'Klucze podpisujące' },
 ]
 
 export default function App() {
@@ -31,6 +33,7 @@ export default function App() {
         <Route path="/" element={<Navigate to="/dashboard" replace />} />
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/inspector" element={<InspectorPage />} />
+        <Route path="/keys" element={<KeysPage />} />
       </Routes>
     </div>
   )

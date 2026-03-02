@@ -22,7 +22,7 @@ import java.util.UUID;
 
 /**
  * Dane demo, żeby dało się przejść cały flow zaraz po `docker compose up`, bez ręcznej
- * rejestracji klienta (plan.md §12 "recruiter loguje się od razu"). Idempotentne — sprawdza
+ * rejestracji klienta (ADR-0001). Idempotentne — sprawdza
  * istnienie przed zapisem, bezpieczne przy restarcie kontenera.
  */
 @Component

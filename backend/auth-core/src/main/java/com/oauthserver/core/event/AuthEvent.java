@@ -4,7 +4,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Observer pattern (plan.md §4): każdy flow emituje zdarzenie zamiast wołać bezpośrednio
+ * Observer pattern (ADR-0006): każdy flow emituje zdarzenie zamiast wołać bezpośrednio
  * audyt/SSE. Trzej niezależni słuchacze (audyt w Postgresie, broadcast po SSE do admin
  * dashboardu, log bezpieczeństwa) reagują na to samo zdarzenie bez wzajemnej wiedzy o sobie.
  */

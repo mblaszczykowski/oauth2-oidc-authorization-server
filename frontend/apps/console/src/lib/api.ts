@@ -43,3 +43,20 @@ export async function fetchAuditLog(limit = 50): Promise<AuditEventEntry[]> {
   return res.json()
 }
 
+export interface SigningKeyView {
+  kid: string
+  algorithm: string
+  status: 'ACTIVE' | 'RETIRING' | 'RETIRED'
+  activeFrom: string
+  activeUntil: string | null
+  createdAt: string
+  usableForSigning: boolean
+  usableForVerification: boolean
+}
+
+export async function fetchSigningKeys(): Promise<SigningKeyView[]> {
+  const res = await fetch(`${AUTH_SERVER}/admin/signing-keys`, { headers: adminHeaders })
+  if (!res.ok) throw new Error(`GET /admin/signing-keys -> ${res.status}`)
+  return res.json()
+}
+

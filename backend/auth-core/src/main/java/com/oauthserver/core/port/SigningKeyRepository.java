@@ -14,7 +14,7 @@ public interface SigningKeyRepository {
 
     Optional<SigningKey> findActiveSigningKey();
 
-    /** ACTIVE + RETIRING — wszystko, co może jeszcze weryfikować podpis (JWKS, plan.md §6.6). */
+    /** ACTIVE + RETIRING — wszystko, co może jeszcze weryfikować podpis (JWKS, rotacja kluczy bez przestoju). */
     List<SigningKey> findAllValidForVerification();
 
     /** {@code activeUntil} może być {@code null} (np. przy statusie ACTIVE). */

@@ -19,7 +19,7 @@ import java.time.Duration;
 import java.time.Instant;
 
 /** Weryfikacja podpisu + standardowych claimów (exp/iss/aud). Klucz wybierany po {@code kid}
- *  z nagłówka JWT — działa poprawnie także w oknie overlapu rotacji (plan.md §6.6), bo
+ *  z nagłówka JWT — działa poprawnie także w oknie overlapu rotacji (rotacja kluczy bez przestoju), bo
  *  RETIRING klucze są nadal {@code isValidForVerification()}. */
 public final class JwtVerifier {
 

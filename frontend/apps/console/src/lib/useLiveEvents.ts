@@ -8,7 +8,7 @@ export interface LiveEvent {
 }
 
 /** GET /admin/events (SSE) — Observer w backendzie (auth-flows) emituje AuthEvent, jeden
- *  z dwóch niezależnych słuchaczy (SseBroadcastListener) pcha go tutaj na żywo (plan.md §7). */
+ *  z dwóch niezależnych słuchaczy (SseBroadcastListener) pcha go tutaj na żywo (admin dashboard). */
 export function useLiveEvents(maxEvents = 30) {
   const [events, setEvents] = useState<LiveEvent[]>([])
   const [connected, setConnected] = useState(false)

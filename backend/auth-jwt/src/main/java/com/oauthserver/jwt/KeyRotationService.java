@@ -13,7 +13,7 @@ import java.time.Instant;
 import java.util.Optional;
 
 /**
- * Rotacja bez przestoju (plan.md §6.6):
+ * Rotacja bez przestoju (rotacja kluczy bez przestoju):
  * 1) generuje nowy klucz ACTIVE,
  * 2) poprzedni ACTIVE -> RETIRING z {@code activeUntil = now + overlapWindow},
  * 3) osobno (patrz {@link #retireExpiredKeys()}) RETIRING -> RETIRED po minięciu okna.

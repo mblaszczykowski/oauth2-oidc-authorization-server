@@ -20,7 +20,7 @@ import java.time.Instant;
 import java.util.Set;
 
 /**
- * RFC 6749 §6 + RFC 9700 (BCP 240). To jest implementacja reuse detection z plan.md §6.4:
+ * RFC 6749 §6 + RFC 9700 (BCP 240). To jest implementacja reuse detection z ADR-0002:
  * refresh token, który ma już następcę (revoked=true, powód ROTATED) i mimo to zostaje użyty
  * ponownie, powoduje unieważnienie CAŁEJ rodziny — sygnał, że token wyciekł i jest używany
  * równolegle przez atakującego i legalnego użytkownika.
@@ -67,7 +67,7 @@ public class RefreshTokenFlow extends AbstractTokenFlow<RefreshTokenFlowContext,
         }
 
         String tokenHash = Hashes.hmacSha256Hex(tokenPepper, request.refreshToken());
-        // SELECT ... FOR UPDATE (plan.md §6.4) — blokada trzyma się do końca transakcji z @Transactional na issueTokens().
+        // SELECT ... FOR UPDATE (ADR-0002) — blokada trzyma się do końca transakcji z @Transactional na issueTokens().
         RefreshToken stored = refreshTokenRepository.findByTokenHashForUpdate(tokenHash)
                 .orElseThrow(() -> new OAuthException(OAuthErrorCode.INVALID_GRANT, "Nieznany refresh_token"));
 

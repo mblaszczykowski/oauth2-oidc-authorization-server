@@ -28,7 +28,7 @@
             <version>${project.version}</version>
         </dependency>
         <dependency>
-            <!-- Wyłącznie po adnotację @Transactional (plan.md: auth-flows framework-free poza
+            <!-- Wyłącznie po adnotację @Transactional (README: auth-flows framework-free poza
                  tym jednym, lekkim wyjątkiem — sama adnotacja jest no-opem bez kontenera Springa,
                  więc testy jednostkowe nadal nie potrzebują kontekstu). -->
             <groupId>org.springframework</groupId>

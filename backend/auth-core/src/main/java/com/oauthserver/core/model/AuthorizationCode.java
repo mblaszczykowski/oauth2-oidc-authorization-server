@@ -6,7 +6,7 @@ import java.util.UUID;
 
 /**
  * Reprezentacja authorization code w bazie. {@code codeHash} = SHA-256(rawCode) — surowa
- * wartość kodu nigdy nie trafia do bazy, dokładnie jak hasło (plan.md §6.3). {@code used}
+ * wartość kodu nigdy nie trafia do bazy, dokładnie jak hasło (ADR-0005). {@code used}
  * jest ustawiane atomowo przez repozytorium przy wymianie na token (UPDATE ... RETURNING).
  */
 public record AuthorizationCode(

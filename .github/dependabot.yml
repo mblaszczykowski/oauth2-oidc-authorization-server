@@ -1,0 +1,21 @@
+version: 2
+updates:
+  # Projekt o profilu bezpieczeństwa bez żadnego skanowania zależności to najbardziej rzucająca
+  # się w oczy luka w CI. Dependabot wystarcza; OWASP Dependency-Check / Snyk byłyby przy tej
+  # skali nieproporcjonalne (wolny feed NVD, dużo szumu).
+  - package-ecosystem: maven
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

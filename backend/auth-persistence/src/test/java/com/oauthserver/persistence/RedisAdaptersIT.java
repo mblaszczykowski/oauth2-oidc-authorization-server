@@ -25,7 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Testy integracyjne adapterów Valkey (Redis-compatible) — sesja /authorize, blacklista jti,
- * lockout logowania (plan.md §3, §6.5, §6.8). Generyczny kontener + @DynamicPropertySource
+ * lockout logowania. Generyczny kontener + @DynamicPropertySource
  * zamiast @ServiceConnection, żeby nie zależeć od konkretnego modułu Testcontainers-Redis.
  */
 @Testcontainers

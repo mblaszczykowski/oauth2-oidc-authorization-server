@@ -3,7 +3,7 @@ import { deriveCodeChallenge, generateCodeVerifier, generateOpaqueValue } from '
 
 // "Acme Notes" to fikcyjna aplikacja trzecia strona — demo-client jest PUBLIC clientem
 // (żadnego client_secret, bo nie da się go bezpiecznie trzymać w kodzie SPA) i dlatego
-// PKCE jest tu jedyną obroną przed przechwyceniem authorization code (plan.md §6.1).
+// PKCE jest tu jedyną obroną przed przechwyceniem authorization code (ADR-0004).
 export const AUTH_SERVER = import.meta.env.VITE_AUTH_SERVER ?? 'http://localhost:8080'
 export const CLIENT_ID = import.meta.env.VITE_CLIENT_ID ?? 'demo-client'
 export const REDIRECT_URI = import.meta.env.VITE_REDIRECT_URI ?? 'http://localhost:5174/callback'

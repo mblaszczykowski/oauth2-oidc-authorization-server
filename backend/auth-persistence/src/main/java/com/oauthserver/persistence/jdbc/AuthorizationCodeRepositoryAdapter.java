@@ -18,7 +18,7 @@ import java.util.UUID;
 /**
  * Świadomie POZA JPA/Hibernate: {@code consumeByCodeHash} to jedyna operacja w systemie, gdzie
  * atomowość zależy od dokładnego SQL-a (UPDATE ... RETURNING pod jednym round-tripem do bazy,
- * plan.md §6.3) — JPA/Spring Data nie ma portowalnej abstrakcji na "UPDATE z RETURNING
+ * ADR-0005) — JPA/Spring Data nie ma portowalnej abstrakcji na "UPDATE z RETURNING
  * zmapowanym na encję", więc prościej i bezpieczniej użyć tu JdbcTemplate wprost.
  */
 @Component
@@ -75,7 +75,7 @@ public class AuthorizationCodeRepositoryAdapter implements AuthorizationCodeRepo
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Optional<AuthorizationCode> consumeByCodeHash(String codeHash) {
         // WHERE used = false AND expires_at > now() w jednym atomowym stwierdzeniu — pod współbieżnością
-        // dokładnie jedno wywołanie z tym samym code_hash dostanie tu wiersz zwrotny (plan.md §6.3).
+        // dokładnie jedno wywołanie z tym samym code_hash dostanie tu wiersz zwrotny (ADR-0005).
         List<AuthorizationCode> rows = jdbcTemplate.query("""
                 UPDATE authorization_codes
                 SET used = true

@@ -7,7 +7,7 @@ z detekcją kradzieży tokenów (reuse detection), JWKS z bezprzestojową rotacj
 bezpieczeństwa (SSE).
 
 Zbudowany jako portfolio na stanowisko senior full-stack — pełny plan i uzasadnienia decyzji w
-[`plan.md`](./plan.md), decyzje architektoniczne w [`docs/adr/`](./docs/adr/).
+[`README`](./README), decyzje architektoniczne w [`docs/adr/`](./docs/adr/).
 
 ## Stack
 
@@ -57,7 +57,7 @@ kontekstu aplikacji.
 
 ## Bezpieczeństwo — kluczowe decyzje
 
-Pełne uzasadnienia w `plan.md` §6 i w ADR-ach. Skrót:
+Pełne uzasadnienia w `README` §6 i w ADR-ach. Skrót:
 
 - **PKCE (S256) obowiązkowe dla wszystkich klientów**, nie tylko public — [ADR-0004](./docs/adr/0004-pkce-required-for-all-clients.md).
 - **Redirect URI**: dokładne dopasowanie string-to-string, zero normalizacji/wildcardów — obrona przed open redirect.
@@ -126,7 +126,7 @@ bezpieczeństwa.
 - **Live deployment** — projekt uruchomiony i przetestowany lokalnie (Docker + curl + ręczne testy
   całego flow), nie wdrożony na Fly.io/Railway w tej iteracji.
 - **Rate limiting** jest in-memory (pojedyncza instancja), nie Redis-backed — świadomy, opisany
-  trade-off (plan.md §6.8).
+  trade-off (ochrona przed brute-force).
 - Panel admina (`/admin/**`) nie ma jeszcze uwierzytelnienia — akceptowalne dla instancji demo z
   danymi testowymi, nie do produkcji bez roli admina.
 

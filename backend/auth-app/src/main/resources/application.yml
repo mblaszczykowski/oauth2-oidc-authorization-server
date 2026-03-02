@@ -26,7 +26,7 @@ spring:
   flyway:
     enabled: true
 
-# Parametry protokołu — plan.md §6 dla uzasadnienia każdej wartości. Sekrety mają dev-owe
+# Parametry protokołu — sekcja bezpieczeństwa w README dla uzasadnienia każdej wartości. Sekrety mają dev-owe
 # defaulty TYLKO po to, żeby `docker compose up` działało bez konfiguracji; każdy deployment
 # poza laptopem dewelopera MUSI nadpisać te dwie zmienne środowiskowe.
 oauth:

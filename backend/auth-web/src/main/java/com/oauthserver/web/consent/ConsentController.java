@@ -50,7 +50,7 @@ public class ConsentController {
                     "Skontaktuj się z dostawcą aplikacji, która Cię tu przekierowała.");
         }
 
-        // Zgoda zapamiętana i wciąż pokrywająca żądany zakres — pomijamy ekran (plan.md §3).
+        // Zgoda zapamiętana i wciąż pokrywająca żądany zakres — pomijamy ekran.
         if (authorizationRequestService.hasRememberedConsent(authzSession)) {
             return issueCode(authzSession);
         }

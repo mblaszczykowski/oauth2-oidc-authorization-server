@@ -6,7 +6,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Jedyne miejsce w systemie, gdzie Spring Security robi coś więcej niż sesję/CSRF — hashowanie
- * haseł/client_secret Argon2id (zwycięzca Password Hashing Competition, plan.md §1). Client
+ * haseł/client_secret Argon2id (zwycięzca Password Hashing Competition, README §1). Client
  * i User w auth-core znają wynikowy hash, nigdy sam encoder.
  */
 @Component

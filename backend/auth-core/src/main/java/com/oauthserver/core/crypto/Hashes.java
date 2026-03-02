@@ -11,7 +11,7 @@ import java.util.HexFormat;
 
 /**
  * Hashowanie authorization code / refresh tokenów przed zapisem do bazy — analogicznie do
- * haseł, wyciek bazy nie ujawnia użytecznych wartości (plan.md §6.3, §6.4). To zwykłe
+ * haseł, wyciek bazy nie ujawnia użytecznych wartości (ADR-0005). To zwykłe
  * SHA-256 / HMAC-SHA256 z java.security — nie hasła użytkowników (do tego Argon2id, patrz
  * moduł auth-web / Spring Security).
  */

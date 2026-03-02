@@ -36,7 +36,7 @@ interface RefreshTokenJpaRepository extends JpaRepository<RefreshTokenEntity, UU
      * OAuthException, żeby odrzucić request — a wyjątek RuntimeException domyślnie robi
      * ROLLBACK całej otaczającej transakcji z {@code issueTokens()}. Bez własnej, niezależnej
      * transakcji unieważnienie rodziny tokenów zostałoby cofnięte w tym samym momencie, w
-     * którym miało zadziałać (plan.md §6.4) — odkryte empirycznie przy ręcznym teście flow.
+     * którym miało zadziałać (ADR-0002) — odkryte empirycznie przy ręcznym teście flow.
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     // clearAutomatically czyści persistence context TEJ (wewnętrznej) transakcji. Zewnętrzna ma

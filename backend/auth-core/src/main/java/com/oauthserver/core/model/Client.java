@@ -38,7 +38,7 @@ public record Client(
     }
 
     /** Dokładne dopasowanie string-to-string, bez normalizacji ścieżki ani prefix/wildcard match —
-     *  patrz ADR-0004 / plan.md §6.2, to jest obrona przed open redirect. */
+     *  patrz ADR-0004 / ADR-0004, to jest obrona przed open redirect. */
     public boolean hasExactRedirectUri(String candidate) {
         return redirectUris.contains(candidate);
     }

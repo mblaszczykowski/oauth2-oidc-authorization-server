@@ -5,7 +5,7 @@ import com.oauthserver.core.exception.OAuthException;
 
 /**
  * Dokładne (exact-match) porównanie redirect_uri z listą zarejestrowaną dla klienta — bez
- * normalizacji, bez prefix/wildcard matching (plan.md §6.2). To jest ostatni handler, którego
+ * normalizacji, bez prefix/wildcard matching (obrona przed open redirect, ADR-0004). To jest ostatni handler, którego
  * błąd NIE MOŻE zostać zakomunikowany przez redirect: dopiero PO nim ufamy redirect_uri.
  */
 public final class RedirectUriValidationHandler extends AbstractAuthorizeRequestHandler {

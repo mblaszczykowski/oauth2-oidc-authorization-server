@@ -12,7 +12,7 @@ import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWrite
 /**
  * Spring Security jest tu WYŁĄCZNIE od CSRF na własnych formularzach /login i /consent —
  * cała reszta (kto może wywołać /token, /authorize, /userinfo...) jest kontrolowana ręcznie
- * wewnątrz kontrolerów na podstawie logiki OAuth, nie adnotacji Security (plan.md §1).
+ * wewnątrz kontrolerów na podstawie logiki OAuth, nie adnotacji Security (ADR-0001).
  * CookieCsrfTokenRepository zamiast sesyjnego, żeby ten sam mechanizm działał later również
  * z konsolą React (odczyt ciasteczka XSRF-TOKEN po stronie JS).
  */
@@ -31,7 +31,7 @@ public class WebSecurityConfig {
                         .ignoringRequestMatchers("/token", "/token/introspect", "/token/revoke", "/admin/**"))
                 .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
                 // /admin/** chroni AdminApiKeyFilter, nie reguły Spring Security — reszta API
-                // autoryzuje się logiką OAuth wewnątrz kontrolerów (plan.md §1).
+                // autoryzuje się logiką OAuth wewnątrz kontrolerów (ADR-0001).
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .headers(headers -> headers
                         .frameOptions(HeadersConfigurer.FrameOptionsConfig::deny)

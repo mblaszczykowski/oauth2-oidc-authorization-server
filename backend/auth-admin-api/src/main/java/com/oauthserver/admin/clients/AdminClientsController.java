@@ -25,9 +25,9 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * CRUD klientów (plan.md §5 "Admin API"). Świadomie bez uwierzytelnienia w tej wersji
- * (patrz README "Security considerations" / "What I'd do differently") — dopuszczalne
- * dla instancji demo, absolutnie nie do produkcji bez roli admina lub API key.
+ * CRUD klientów. Dostęp chroniony współdzielonym kluczem API ({@code AdminApiKeyFilter}
+ * w auth-web) — proporcjonalnie do instancji demonstracyjnej. Produkcyjnie: rola admina
+ * z pełnym modelem uprawnień, patrz README.
  */
 @RestController
 @RequestMapping("/admin/clients")
