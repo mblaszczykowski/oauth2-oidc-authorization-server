@@ -20,14 +20,20 @@ public abstract class AbstractTokenFlow<C, P> implements TokenGrantStrategy {
     @Transactional
     @Override
     public TokenResponse issueTokens(TokenRequest request) {
-        C context = validate(request);
+        C context = resolveGrant(request);
         P principal = authenticate(context);
         authorize(principal, context);
         return buildTokens(principal, context);
     }
 
-    /** Formalna walidacja + autentykacja klienta + pobranie/zużycie zasobu (kod, refresh token). */
-    protected abstract C validate(TokenRequest request);
+    /**
+     * Walidacja formalna, uwierzytelnienie klienta i POBRANIE/ZUŻYCIE zasobu (kodu, refresh
+     * tokena). Nazwa mówi "resolve", nie "validate", bo ten krok ma SKUTKI UBOCZNE: pali
+     * jednorazowy authorization code i zakłada blokadę wiersza trzymaną do końca transakcji.
+     * Poprzednia nazwa sugerowała metodę bez efektów — a to właśnie założenie stało za
+     * błędem, w którym odrzucenie żądania cofało zużycie kodu (ADR-0005).
+     */
+    protected abstract C resolveGrant(TokenRequest request);
 
     /** Ustalenie tożsamości, dla której wydajemy token (User dla auth_code/refresh, Client dla client_credentials). */
     protected abstract P authenticate(C context);

@@ -57,7 +57,7 @@ public class RefreshTokenFlow extends AbstractTokenFlow<RefreshTokenFlowContext,
     }
 
     @Override
-    protected RefreshTokenFlowContext validate(TokenRequest request) {
+    protected RefreshTokenFlowContext resolveGrant(TokenRequest request) {
         if (request.refreshToken() == null || request.refreshToken().isBlank()) {
             throw new OAuthException(OAuthErrorCode.INVALID_REQUEST, "refresh_token jest wymagany");
         }

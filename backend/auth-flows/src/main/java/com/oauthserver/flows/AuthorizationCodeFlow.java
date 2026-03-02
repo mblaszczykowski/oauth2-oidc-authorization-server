@@ -51,7 +51,7 @@ public class AuthorizationCodeFlow extends AbstractTokenFlow<AuthorizationCodeFl
     }
 
     @Override
-    protected AuthorizationCodeFlowContext validate(TokenRequest request) {
+    protected AuthorizationCodeFlowContext resolveGrant(TokenRequest request) {
         if (isBlank(request.code()) || isBlank(request.redirectUri())) {
             throw new OAuthException(OAuthErrorCode.INVALID_REQUEST, "code i redirect_uri są wymagane");
         }

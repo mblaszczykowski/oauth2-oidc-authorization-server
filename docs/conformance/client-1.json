@@ -1,0 +1,9 @@
+{
+  "name": "Conformance Suite Client 1",
+  "confidential": true,
+  "redirectUris": [
+    "https://www.certification.openid.net/test/a/oauth-oidc-authorization-server/callback"
+  ],
+  "grantTypes": ["authorization_code", "refresh_token"],
+  "scopes": ["openid", "profile", "email"]
+}

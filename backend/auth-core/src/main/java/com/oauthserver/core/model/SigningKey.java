@@ -7,6 +7,10 @@ import java.time.Instant;
  * auth-core nie zna Nimbus JOSE+JWT ani formatu szyfrowania, to szczegół auth-jwt. Encja
  * istnieje tu tylko po to, żeby zdefiniować kontrakt repozytorium bez wycieku zależności.
  */
+// Uwaga: privateKeyEncrypted to byte[], więc wygenerowane equals/hashCode porównują REFERENCJĘ
+// tablicy, nie zawartość. Świadomie NIE nadpisujemy ich: te obiekty nigdy nie trafiają do
+// Setów/Map ani nie są porównywane (grep potwierdza), a ręczne equals nad materiałem klucza
+// kusiłoby do porównań w czasie zależnym od danych. Tożsamość klucza to `kid`.
 public record SigningKey(
         String kid,
         SigningAlgorithm algorithm,

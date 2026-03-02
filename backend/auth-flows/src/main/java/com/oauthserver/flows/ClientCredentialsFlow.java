@@ -36,7 +36,7 @@ public class ClientCredentialsFlow extends AbstractTokenFlow<ClientCredentialsFl
     }
 
     @Override
-    protected ClientCredentialsFlowContext validate(TokenRequest request) {
+    protected ClientCredentialsFlowContext resolveGrant(TokenRequest request) {
         Client client = clientAuthenticator.authenticate(request.clientId(), request.clientSecret());
         if (!client.confidential()) {
             throw new OAuthException(OAuthErrorCode.UNAUTHORIZED_CLIENT,
