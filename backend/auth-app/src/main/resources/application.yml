@@ -53,7 +53,10 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus,metrics
+  metrics:
+    tags:
+      application: ${spring.application.name}
 
 springdoc:
   api-docs:
@@ -64,3 +67,9 @@ springdoc:
 logging:
   level:
     com.oauthserver: INFO
+    # Osobny logger dla zdarzeń bezpieczeństwa — łatwy do wypięcia do SIEM-u.
+    security.audit: INFO
+  pattern:
+    # correlationId z CorrelationIdFilter: bez niego log jednego flow OAuth
+    # (/authorize -> /login -> /consent -> /token) był nie do posklejania.
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %5p [%X{correlationId:-}] %logger{36} - %msg%n"

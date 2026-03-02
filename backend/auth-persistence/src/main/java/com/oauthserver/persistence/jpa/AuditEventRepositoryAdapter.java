@@ -43,7 +43,7 @@ public class AuditEventRepositoryAdapter implements AuditEventRepository {
 
     private static AuditEventEntity toEntity(AuthEvent event) {
         Map<String, Object> metadata = new LinkedHashMap<>();
-        String type = event.getClass().getSimpleName();
+        String type = event.type();
         String clientId = null;
         java.util.UUID userId = null;
 
