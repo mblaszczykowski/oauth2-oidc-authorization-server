@@ -1,0 +1,8 @@
+{
+  "name": "oauth-server-frontend",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*"
+  ]
+}
