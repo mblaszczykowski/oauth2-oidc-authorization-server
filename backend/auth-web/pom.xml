@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.oauthserver</groupId>
+        <artifactId>oauth-oidc-authorization-server</artifactId>
+        <version>0.1.0</version>
+        <relativePath>../../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>auth-web</artifactId>
+    <packaging>jar</packaging>
+    <name>auth-web</name>
+    <description>Kontrolery REST: /authorize /login /consent /token /userinfo /.well-known/*, konfiguracja Spring Security (tylko sesja + CSRF, nie OAuth).</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.oauthserver</groupId>
+            <artifactId>auth-core</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.oauthserver</groupId>
+            <artifactId>auth-pipeline</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.oauthserver</groupId>
+            <artifactId>auth-flows</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.oauthserver</groupId>
+            <artifactId>auth-oidc</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.oauthserver</groupId>
+            <artifactId>auth-jwt</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security</artifactId>
+        </dependency>
+        <dependency>
+            <!-- Spring Security's Argon2PasswordEncoder deleguje faktyczną implementację Argon2
+                 do BouncyCastle — nie jest dociągana transytywnie, trzeba dodać jawnie. -->
+            <groupId>org.bouncycastle</groupId>
+            <artifactId>bcprov-jdk18on</artifactId>
+            <version>1.85.2</version>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-validation</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis</artifactId>
+        </dependency>
+        <dependency>
+            <!-- In-memory na start (plan.md §6.8: "start generous, move to Redis when you scale
+                 horizontally") — kubełki per client_id/IP w ConcurrentHashMap. Wystarczające dla
+                 pojedynczej instancji; przejście na bucket4j-lettuce (Valkey) to jawnie opisany
+                 następny krok w README, nie coś udającego gotowość na produkcję już teraz. -->
+            <groupId>com.bucket4j</groupId>
+            <artifactId>bucket4j_jdk17-core</artifactId>
+            <version>${bucket4j.version}</version>
+        </dependency>
+        <dependency>
+            <!-- Caffeine zamiast gołego ConcurrentHashMap w RateLimitFilter — bez wygasania
+                 wpisów atakujący mógłby rosnąć mapę w nieskończoność, spamując requesty
+                 ze zmiennym client_id / spoofowanym X-Forwarded-For (znalezione przy audycie). -->
+            <groupId>com.github.ben-manes.caffeine</groupId>
+            <artifactId>caffeine</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+</project>
