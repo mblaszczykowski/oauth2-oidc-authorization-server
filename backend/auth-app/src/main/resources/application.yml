@@ -9,6 +9,16 @@ spring:
     url: ${DB_URL:jdbc:postgresql://127.0.0.1:55432/oauth_server}
     username: ${DB_USERNAME:oauth_server}
     password: ${DB_PASSWORD:oauth_server}
+    hikari:
+      # Domyślny lock_timeout Postgresa to 0 = czekaj w nieskończoność. Rotacja refresh tokena
+      # trzyma SELECT ... FOR UPDATE przez CAŁY flow (podpis JWT + insert + event), więc kolizja
+      # blokad parkowała wątek Tomcata i połączenie z puli na zawsze — pod obciążeniem to
+      # kaskadowa awaria, nie wolny request. 3s zamienia to w błąd, który umiemy obsłużyć.
+      connection-init-sql: "SET lock_timeout = '3s'"
+  jpa:
+    # Adaptery mapują encje na rekordy domenowe wewnątrz wywołania repozytorium i zwracają
+    # niemutowalne rekordy — OSIV nic tu nie daje, a trzymałby połączenie przez cały request.
+    open-in-view: false
   data:
     redis:
       host: ${REDIS_HOST:127.0.0.1}

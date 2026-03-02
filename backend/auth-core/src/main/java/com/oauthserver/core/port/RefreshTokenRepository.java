@@ -24,8 +24,23 @@ public interface RefreshTokenRepository {
      *  wywołania {@link #revokeFamily}. */
     Optional<RefreshToken> findByTokenHash(String tokenHash);
 
+    /** Dołącza do transakcji wołającego — używać, gdy rewokacja MA zostać cofnięta razem z nią
+     *  (np. stary token przy rotacji: nieudana rotacja nie powinna unieważnić starego tokena).
+     *  Gdy rewokacja musi przeżyć odrzucenie żądania, użyć {@link #revokeIndependently}. */
     void markRevoked(UUID tokenId, RevocationReason reason);
 
-    /** Unieważnia WSZYSTKIE nie-unieważnione tokeny w rodzinie — reuse detection. */
+    /** Rewokacja w NIEZALEŻNEJ transakcji (REQUIRES_NEW) — przeżywa rollback wołającego.
+     *  Dla ścieżek, które oznaczają token i zaraz potem rzucają wyjątkiem odrzucającym żądanie.
+     *  @return liczba faktycznie zmienionych wierszy (0 jeśli token był już unieważniony) */
+    int revokeIndependently(UUID tokenId, RevocationReason reason);
+
+    /** Unieważnia WSZYSTKIE nie-unieważnione tokeny w rodzinie — reuse detection. Działa w
+     *  NIEZALEŻNEJ transakcji, więc przeżywa rollback wołającego.
+     *  <p>
+     *  KONTRAKT WOŁAJĄCEGO: nie wolno trzymać blokady {@code FOR UPDATE} na żadnym
+     *  NIE-unieważnionym wierszu tej rodziny — transakcja wewnętrzna zablokowałaby się na
+     *  blokadzie trzymanej przez własną transakcję zewnętrzną, a Postgres nie rozpozna tego jako
+     *  deadlocku. {@link #findByTokenHashForUpdate} + ta metoda są bezpieczne tylko dlatego, że
+     *  reuse detection blokuje wiersz, który JUŻ ma revoked = true. */
     int revokeFamily(UUID familyId, RevocationReason reason);
 }

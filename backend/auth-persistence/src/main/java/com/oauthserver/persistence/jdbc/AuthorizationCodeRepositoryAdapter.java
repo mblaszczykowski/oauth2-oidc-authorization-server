@@ -7,6 +7,8 @@ import com.oauthserver.core.util.Scopes;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.Timestamp;
 import java.util.List;
@@ -56,7 +58,17 @@ public class AuthorizationCodeRepositoryAdapter implements AuthorizationCodeRepo
         return code;
     }
 
+    /**
+     * REQUIRES_NEW jest tu równie krytyczne jak sam atomowy UPDATE. JdbcTemplate bez własnej
+     * transakcji dołącza do transakcji wołającego ({@code AbstractTokenFlow.issueTokens()} jest
+     * {@code @Transactional}), więc KAŻDA walidacja odrzucająca żądanie PO zużyciu kodu
+     * (niezgodny client_id, redirect_uri, PKCE) cofała też samo zużycie — kod stawał się z
+     * powrotem ważny i dawał atakującemu nieograniczoną liczbę prób zamiast jednej
+     * (potwierdzone empirycznie: used_after_rollback=false, reconsumable=true).
+     * Zużycie kodu musi być trwałe niezależnie od wyniku wymiany. Patrz ADR-0005.
+     */
     @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Optional<AuthorizationCode> consumeByCodeHash(String codeHash) {
         // WHERE used = false AND expires_at > now() w jednym atomowym stwierdzeniu — pod współbieżnością
         // dokładnie jedno wywołanie z tym samym code_hash dostanie tu wiersz zwrotny (plan.md §6.3).

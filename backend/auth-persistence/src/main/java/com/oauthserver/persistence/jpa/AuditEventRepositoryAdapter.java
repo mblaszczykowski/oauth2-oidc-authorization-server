@@ -5,6 +5,8 @@ import com.oauthserver.core.model.AuditEventEntry;
 import com.oauthserver.core.port.AuditEventRepository;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -19,7 +21,15 @@ public class AuditEventRepositoryAdapter implements AuditEventRepository {
         this.jpaRepository = jpaRepository;
     }
 
+    /**
+     * REQUIRES_NEW: audyt MUSI przeżyć rollback transakcji, którą obserwuje. Kluczowy przypadek
+     * to {@code RefreshTokenFlow.handleReuse()} — publikuje ReuseDetected i natychmiast rzuca
+     * OAuthException, żeby odrzucić żądanie. Bez własnej transakcji jedyny ślad po wykrytej
+     * kradzieży refresh tokena znikał razem z tym rollbackiem (potwierdzone empirycznie na
+     * realnym Postgresie: rows_after_rollback=0). Patrz ADR-0005.
+     */
     @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void save(AuthEvent event) {
         jpaRepository.save(toEntity(event));
     }

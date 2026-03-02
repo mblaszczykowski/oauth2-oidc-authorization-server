@@ -48,6 +48,11 @@ public class RefreshTokenRepositoryAdapter implements RefreshTokenRepository {
     }
 
     @Override
+    public int revokeIndependently(UUID tokenId, RevocationReason reason) {
+        return jpaRepository.revokeIndependently(tokenId, reason.name());
+    }
+
+    @Override
     public int revokeFamily(UUID familyId, RevocationReason reason) {
         return jpaRepository.revokeFamily(familyId, reason.name());
     }

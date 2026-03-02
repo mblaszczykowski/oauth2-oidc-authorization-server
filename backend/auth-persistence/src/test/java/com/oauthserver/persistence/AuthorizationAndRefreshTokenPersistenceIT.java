@@ -133,15 +133,18 @@ class AuthorizationAndRefreshTokenPersistenceIT {
 
         refreshTokenRepository.markRevoked(root.id(), RevocationReason.ROTATED);
 
-        Optional<RefreshToken> lockedRoot = refreshTokenRepository.findByTokenHashForUpdate(root.tokenHash());
-        assertThat(lockedRoot).isPresent();
-        assertThat(lockedRoot.get().revoked()).isTrue();
-        assertThat(lockedRoot.get().revokedReason()).isEqualTo(RevocationReason.ROTATED);
+        // findByTokenHash (bez blokady) — tu tylko odczytujemy stan. Blokada ma własny test
+        // (pessimisticLockIsActuallyHeldForTheCallersTransaction), bo findByTokenHashForUpdate
+        // jest teraz MANDATORY i poza transakcją rzuca.
+        Optional<RefreshToken> reloadedRoot = refreshTokenRepository.findByTokenHash(root.tokenHash());
+        assertThat(reloadedRoot).isPresent();
+        assertThat(reloadedRoot.get().revoked()).isTrue();
+        assertThat(reloadedRoot.get().revokedReason()).isEqualTo(RevocationReason.ROTATED);
 
         int revokedCount = refreshTokenRepository.revokeFamily(familyId, RevocationReason.REUSE_DETECTED);
         assertThat(revokedCount).isEqualTo(1); // tylko "child" nie był jeszcze revoked
 
-        assertThat(refreshTokenRepository.findByTokenHashForUpdate(child.tokenHash()))
+        assertThat(refreshTokenRepository.findByTokenHash(child.tokenHash()))
                 .get()
                 .satisfies(t -> {
                     assertThat(t.revoked()).isTrue();

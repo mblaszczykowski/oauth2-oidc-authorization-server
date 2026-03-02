@@ -85,7 +85,9 @@ public class RefreshTokenFlow extends AbstractTokenFlow<RefreshTokenFlowContext,
             throw new OAuthException(OAuthErrorCode.INVALID_GRANT, "refresh_token wygasł");
         }
         if (now.isAfter(stored.familyIssuedAt().plus(refreshTokenIssuer.absoluteTtl()))) {
-            refreshTokenRepository.markRevoked(stored.id(), RevocationReason.EXPIRED);
+            // revokeIndependently, nie markRevoked: rzucany niżej wyjątek cofnąłby zapis
+            // dołączony do transakcji wołającego (patrz ADR-0005).
+            refreshTokenRepository.revokeIndependently(stored.id(), RevocationReason.EXPIRED);
             throw new OAuthException(OAuthErrorCode.INVALID_GRANT, "Sesja wygasła — zaloguj się ponownie");
         }
 

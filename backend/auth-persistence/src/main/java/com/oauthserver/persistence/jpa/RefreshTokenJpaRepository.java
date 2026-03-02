@@ -14,14 +14,15 @@ import java.util.UUID;
 interface RefreshTokenJpaRepository extends JpaRepository<RefreshTokenEntity, UUID> {
 
     /**
-     * SELECT ... FOR UPDATE (plan.md §6.4). Jawne {@code @Transactional} (REQUIRED, domyślne) —
-     * bez tego Spring Data NIE owija automatycznie własną transakcją customowych metod z @Lock
-     * (w przeciwieństwie do bazowych CRUD-owych z SimpleJpaRepository), a PESSIMISTIC_WRITE bez
-     * aktywnej transakcji rzuca błąd. Wołane z auth-flows w środku szerszej @Transactional na
-     * {@code AbstractTokenFlow.issueTokens()} — REQUIRED poprawnie do niej dołącza, więc blokada
-     * trzyma się do końca całego flow, nie tylko tego jednego zapytania.
+     * SELECT ... FOR UPDATE. Propagation MANDATORY, nie REQUIRED: przy REQUIRED wywołanie bez
+     * aktywnej transakcji otwierało własną i NATYCHMIAST ją commitowało, zwalniając blokadę
+     * jeszcze przed powrotem z metody — kontrakt "blokada trzyma się do końca transakcji
+     * wołającego" cichutko przestawał obowiązywać (potwierdzone empirycznie: bez otaczającej
+     * transakcji konkurencyjny UPDATE przechodził od razu). MANDATORY zamienia to ciche
+     * naruszenie kontraktu w głośny błąd. Produkcyjnie wołane z {@code issueTokens()}, które
+     * jest @Transactional, więc blokada trzyma się do końca całego flow.
      */
-    @Transactional
+    @Transactional(propagation = Propagation.MANDATORY)
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select t from RefreshTokenEntity t where t.tokenHash = :tokenHash")
     Optional<RefreshTokenEntity> findByTokenHashForUpdate(String tokenHash);
@@ -38,10 +39,29 @@ interface RefreshTokenJpaRepository extends JpaRepository<RefreshTokenEntity, UU
      * którym miało zadziałać (plan.md §6.4) — odkryte empirycznie przy ręcznym teście flow.
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    // clearAutomatically: bulk UPDATE omija persistence context — bez tego kolejny odczyt w tej
-    // samej transakcji (np. findByTokenHashForUpdate na innym tokenie tej rodziny) zwróciłby
-    // nieaktualną, wcześniej załadowaną encję zamiast świeżego stanu z bazy.
+    // clearAutomatically czyści persistence context TEJ (wewnętrznej) transakcji. Zewnętrzna ma
+    // własny EntityManager i jej kontekst pozostaje nietknięty — flaga jest tu nieszkodliwa, ale
+    // NIE chroni wołającego przed odczytem nieaktualnej encji.
     @Modifying(clearAutomatically = true)
+    // UWAGA: predykat `and t.revoked = false` jest NOŚNY DLA BEZPIECZEŃSTWA BLOKAD, nie jest
+    // optymalizacją. RefreshTokenFlow woła tę metodę trzymając SELECT ... FOR UPDATE na
+    // odzyskanym tokenie; ten wiersz ma revoked = true, więc predykat wyklucza go, zanim Postgres
+    // spróbuje go zablokować. Usunięcie predykatu = transakcja wewnętrzna czeka na blokadę
+    // trzymaną przez własną transakcję zewnętrzną. Postgres NIE wykryje tego jako deadlocku
+    // (w grafie blokad widać tylko jednego oczekującego), więc żądanie wisi aż do lock_timeout
+    // (skonfigurowanego w application.yml — patrz ADR-0005).
     @Query("update RefreshTokenEntity t set t.revoked = true, t.revokedReason = :reason where t.familyId = :familyId and t.revoked = false")
     int revokeFamily(UUID familyId, String reason);
+
+    /**
+     * Rewokacja pojedynczego tokena w NIEZALEŻNEJ transakcji — dla ścieżek, które zaraz potem
+     * odrzucają żądanie wyjątkiem (absolutny limit życia rodziny w RefreshTokenFlow). Zwykłe
+     * markRevoked() dołącza do transakcji wołającego i zostaje cofnięte razem z nią, więc token
+     * po przekroczeniu limitu nigdy nie był faktycznie oznaczany jako EXPIRED
+     * (potwierdzone empirycznie: revoked_after_rollback=false). Patrz ADR-0005.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Modifying
+    @Query("update RefreshTokenEntity t set t.revoked = true, t.revokedReason = :reason where t.id = :id and t.revoked = false")
+    int revokeIndependently(UUID id, String reason);
 }

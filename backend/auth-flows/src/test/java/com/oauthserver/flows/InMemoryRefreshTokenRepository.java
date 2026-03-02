@@ -38,6 +38,12 @@ final class InMemoryRefreshTokenRepository implements RefreshTokenRepository {
     }
 
     @Override
+    public int revokeIndependently(UUID tokenId, RevocationReason reason) {
+        markRevoked(tokenId, reason);
+        return 1;
+    }
+
+    @Override
     public int revokeFamily(UUID familyId, RevocationReason reason) {
         int count = 0;
         for (RefreshToken token : tokens.values().stream().filter(t -> t.familyId().equals(familyId)).toList()) {
