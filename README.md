@@ -140,7 +140,7 @@ cd frontend && npm run test      # vitest: decodeJwt, PKCE
 k6 run perf/token-throughput.js  # test wydajnościowy (patrz perf/README.md)
 ```
 
-Testy integracyjne obejmują m.in.: race condition na authorization code (20 równoległych
+95 testów (73 jednostkowe + 22 integracyjne na realnym Postgresie/Valkey). Integracyjne obejmują m.in.: race condition na authorization code (20 równoległych
 wątków, dokładnie jeden sukces), dowód, że blokada `SELECT ... FOR UPDATE` faktycznie jest
 trzymana przez transakcję wołającego, oraz że zapisy oznaczone jako trwałe przeżywają
 rollback, który je wyzwolił (ADR-0005).
