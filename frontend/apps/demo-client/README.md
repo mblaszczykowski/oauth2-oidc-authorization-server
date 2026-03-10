@@ -35,7 +35,8 @@ the server does a string-to-string match with no normalization.
 
 It doesn't verify the ID Token's signature. This is consistent with OIDC Core §3.1.3.7: the
 token arrives directly from the token endpoint over TLS, so the channel is trusted. The claims
-(`iss`, `aud`, `exp`, `nonce`) ARE checked, though — see `validateIdToken` in `src/lib/oauth.ts`.
+(`iss`, `aud`, `exp`, `nonce`) ARE checked, though — see `validateIdToken` in
+`packages/shared/src/oauth.ts`, which this app and the admin console share.
 
 Tokens are kept in `sessionStorage`: tab-scoped, cleared on close, no persistence across tabs.
 Still readable via XSS — the production answer is a BFF with an `httpOnly` cookie, or in-memory

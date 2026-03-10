@@ -5,6 +5,10 @@
   "type": "module",
   "exports": {
     "./jwt": "./src/jwt.ts",
+    "./oauth": "./src/oauth.ts",
+    "./pkce": "./src/pkce.ts",
+    "./storage": "./src/storage.ts",
+    "./useOAuthCallback": "./src/useOAuthCallback.ts",
     "./useTickingClock": "./src/useTickingClock.ts"
   }
 }

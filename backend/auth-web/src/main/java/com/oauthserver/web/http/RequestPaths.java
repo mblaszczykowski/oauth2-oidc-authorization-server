@@ -10,7 +10,7 @@ import org.springframework.web.util.UrlPathHelper;
  * Spring MVC routes on the DECODED path. Every filter that made a security decision by
  * comparing {@code getRequestURI()} against a literal was therefore looking at a different
  * string than the router: {@code GET /%61dmin/clients} ({@code %61} = {@code a}) does not start
- * with {@code "/admin/"}, so {@code AdminApiKeyFilter} skipped itself — and then Spring MVC
+ * with {@code "/admin/"}, so the admin filter skipped itself — and then Spring MVC
  * decoded the path and handed the request to {@code AdminClientsController} with no API key
  * checked at all. The same trick skipped rate limiting on {@code /%74oken}.
  * <p>

@@ -25,7 +25,8 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * Client CRUD. Access is protected by a shared API key ({@code AdminApiKeyFilter} in
+ * Client CRUD. Access requires an access token with the {@code admin} scope whose subject
+ * holds the ADMIN role ({@code AdminAccessFilter} in
  * auth-web) — proportionate to a demo instance. In production: an admin role with a full
  * permission model, see README.
  */

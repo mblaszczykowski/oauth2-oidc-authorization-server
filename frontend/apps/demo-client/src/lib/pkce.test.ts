@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { deriveCodeChallenge, generateCodeVerifier, generateOpaqueValue } from './pkce'
+import { deriveCodeChallenge, generateCodeVerifier, generateOpaqueValue } from '@oauth-server/shared/pkce'
 
 describe('PKCE', () => {
   it('generates a verifier compliant with RFC 7636 §4.1', () => {

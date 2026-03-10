@@ -1,7 +1,12 @@
 # MyAuth Console — admin panel
 
-An operator tool for the authorization server. It **is not** an OAuth client — it never goes
-through `/authorize`; it authenticates to `/admin/**` with an API key.
+An operator tool for the authorization server — and an OAuth client of it. It logs in through
+the very `/authorize` endpoint it administers (Authorization Code Flow + PKCE, public client,
+no `client_secret`), then calls `/admin/**` with `Authorization: Bearer <access_token>`.
+
+There is no shared admin API key any more: the server checks the `admin` scope on the token
+*and* the ADMIN role on its subject, so access is tied to a person who can be revoked, not to
+a string compiled into the bundle.
 
 ## Views
 
@@ -18,19 +23,35 @@ through `/authorize`; it authenticates to `/admin/**` with an API key.
 
 ```bash
 cd frontend && npm install
-VITE_ADMIN_API_KEY=<key> npm run dev:console    # http://localhost:5173
+npm run dev:console       # http://localhost:5173
 ```
 
-The key must match `ADMIN_API_KEY` on the server side. Without it, `/admin/**` responds with
-401 — no key on the server side means "locked", not "open".
+Sign in with the seeded admin account (`admin` / `admin1234`). The port must be `5173` — that
+is the exact `redirect_uri` registered for `console-client`, and the server does a
+string-to-string match with no normalization.
 
 ## Configuration
 
 | Variable | Default |
 |---|---|
 | `VITE_AUTH_SERVER` | `http://localhost:8080` |
-| `VITE_ADMIN_API_KEY` | *(empty)* |
+| `VITE_CONSOLE_CLIENT_ID` | `console-client` |
+| `VITE_CONSOLE_REDIRECT_URI` | `http://localhost:5173/callback` |
 
 ## Endpoints called
 
+`GET /authorize` · `POST /token` (authorization_code and refresh_token) · `POST /token/revoke` ·
 `GET /admin/clients` · `GET /admin/audit` · `GET /admin/events` (SSE) · `GET /admin/signing-keys`
+
+## Session handling
+
+The access token lives 10 minutes and is kept in `sessionStorage` (tab-scoped, cleared on
+close — the same deliberate trade-off documented in the demo client's README). It is renewed
+a minute before expiry and again on any `401`, using the refresh token with rotation; when the
+refresh is refused, the console drops the session and returns to the sign-in screen instead of
+leaving panels failing silently.
+
+`GET /admin/events` is the one exception to the `Authorization` header: `EventSource` cannot
+set headers, so the token travels as `?access_token=`. The stream is rebuilt with the new
+token whenever a refresh happens — otherwise the browser's native retry would reconnect
+forever with a token the server has already stopped accepting.

@@ -236,7 +236,7 @@ class TransactionalDurabilityIT {
 
     private User seedUser(String username) {
         return userRepository.save(new User(UUID.randomUUID(), username, username + "@example.com",
-                "hash", true, Instant.now()));
+                "hash", true, Instant.now(), Set.of()));
     }
 
     private void seedCode(String codeHash, Client client, User user) {

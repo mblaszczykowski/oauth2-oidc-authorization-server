@@ -54,7 +54,7 @@ class DeviceVerificationServiceTest {
         store = new InMemoryDeviceAuthorizationStore();
         events = new ArrayList<>();
         lockedOut = new HashSet<>();
-        user = new User(UUID.randomUUID(), "alice", "alice@example.com", "hash:secret1234", true, NOW);
+        user = new User(UUID.randomUUID(), "alice", "alice@example.com", "hash:secret1234", true, NOW, Set.of());
 
         Client client = new Client("tv-client", "hash:tv-secret", "Living room TV", true, Set.of(),
                 Set.of(GrantType.DEVICE_CODE), Set.of("openid", "profile"),

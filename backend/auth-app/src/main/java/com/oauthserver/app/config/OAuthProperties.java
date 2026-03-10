@@ -13,12 +13,11 @@ import java.time.Duration;
  *  Session/code/consent TTLs used to be constants scattered across the web controllers, so
  *  the authorization code lifetime — a security-relevant value — was invisible to the operator.
  *  <p>
- *  Two keys under {@code oauth.*} are deliberately NOT bound here: {@code console-origin} and
- *  {@code admin-api-key}. Their real consumers,
- *  {@code ClientRedirectUriCorsConfigurationSource} and {@code AdminApiKeyFilter}, live in
- *  {@code auth-web} — a module that cannot depend on {@code auth-app} (this record's module) to
- *  receive them through it — so they read the same two yml keys directly via {@code @Value}.
- *  Binding them here as well would just be a second, unused copy of the same configuration. */
+ *  One key under {@code oauth.*} is deliberately NOT bound here: {@code console-origin}. Its
+ *  real consumer, {@code ClientRedirectUriCorsConfigurationSource}, lives in {@code auth-web} —
+ *  a module that cannot depend on {@code auth-app} (this record's module) to receive it through
+ *  this record — so it reads that yml key directly via {@code @Value}. Binding it here as well
+ *  would just be a second, unused copy of the same configuration. */
 @Validated
 @ConfigurationProperties(prefix = "oauth")
 public record OAuthProperties(

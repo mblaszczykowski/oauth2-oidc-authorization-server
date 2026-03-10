@@ -34,7 +34,7 @@ public class WebSecurityConfig {
                         .ignoringRequestMatchers("/token", "/token/introspect", "/token/revoke",
                                 "/par", "/device_authorization", "/userinfo", "/admin/**"))
                 .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
-                // /admin/** is protected by AdminApiKeyFilter, not Spring Security rules — the
+                // /admin/** is protected by AdminAccessFilter, not Spring Security rules — the
                 // rest of the API authorizes itself with OAuth logic inside the controllers
                 // (ADR-0001).
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))

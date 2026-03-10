@@ -9,7 +9,6 @@ import com.nimbusds.jose.jwk.ECKey;
 import com.nimbusds.jose.jwk.gen.ECKeyGenerator;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
-import com.oauthserver.web.security.AdminApiKeyFilter;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -55,7 +54,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {
-                "oauth.admin-api-key=" + HttpEndpointSecurityIT.ADMIN_KEY,
                 // The PAR tests exercise the real /authorize validation chain, so they need a
                 // registered client; the demo seed provides one (public + PKCE).
                 "oauth.demo-data-enabled=true",
@@ -65,7 +63,6 @@ import static org.assertj.core.api.Assertions.assertThat;
         })
 class HttpEndpointSecurityIT {
 
-    static final String ADMIN_KEY = "test-admin-key";
     static final String ISSUER = "http://localhost:8080";
 
     private static final String DEMO_REDIRECT_URI = "http://localhost:5174/callback";
@@ -92,22 +89,8 @@ class HttpEndpointSecurityIT {
     // ---------------------------------------------------------------- admin API key
 
     @Test
-    void adminApiRejectsARequestWithNoApiKey() throws Exception {
+    void adminApiRejectsARequestWithNoToken() throws Exception {
         assertThat(get("/admin/clients").statusCode()).isEqualTo(401);
-    }
-
-    @Test
-    void adminApiAcceptsARequestWithTheCorrectApiKey() throws Exception {
-        HttpResponse<String> response = send(request("/admin/clients")
-                .header(AdminApiKeyFilter.HEADER, ADMIN_KEY).GET().build());
-        assertThat(response.statusCode()).isEqualTo(200);
-    }
-
-    @Test
-    void adminApiRejectsAWrongApiKey() throws Exception {
-        HttpResponse<String> response = send(request("/admin/clients")
-                .header(AdminApiKeyFilter.HEADER, "not-the-key").GET().build());
-        assertThat(response.statusCode()).isEqualTo(401);
     }
 
     /**

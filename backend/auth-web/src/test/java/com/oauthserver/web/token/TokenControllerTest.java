@@ -50,7 +50,7 @@ class TokenControllerTest {
 
         UserRepository userRepository = mock(UserRepository.class);
         when(userRepository.findById(userId)).thenReturn(Optional.of(
-                new User(userId, "alice", "alice@example.com", "hash", true, Instant.now())));
+                new User(userId, "alice", "alice@example.com", "hash", true, Instant.now(), Set.of())));
 
         TokenController controller = new TokenController(factory, idTokenService, userRepository, dpopVerifier(), clock);
 

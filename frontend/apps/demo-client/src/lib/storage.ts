@@ -1,37 +1,27 @@
-import type { TokenSet } from './oauth'
+import { createSessionTokenStorage } from '@oauth-server/shared/storage'
+import type { TokenSet } from '@oauth-server/shared/oauth'
 
-const TOKENS_KEY = 'oauth_tokens'
 const PREVIOUS_REFRESH_KEY = 'oauth_previous_refresh_token'
 
+/** Acme Notes' own slot in sessionStorage — see the shared factory for why the keys
+ *  aren't baked into it. */
+export const storage = createSessionTokenStorage({
+  tokens: 'oauth_tokens',
+  verifier: 'pkce_verifier',
+  state: 'oauth_state',
+  nonce: 'oidc_nonce',
+})
+
 export function saveTokens(tokens: TokenSet): void {
-  sessionStorage.setItem(TOKENS_KEY, JSON.stringify(tokens))
+  storage.saveTokens(tokens)
 }
 
-/**
- * `JSON.parse` returns `any`, so assigning it straight to TokenSet was an UNCHECKED cast —
- * and sessionStorage can hold anything: a previous schema version, something a browser
- * extension wrote, or plain corruption. This ran inside a useState initializer with no
- * error boundary above it (HomePage.tsx), so a throw here crashed the whole app on first
- * render. We narrow the type and fail safe instead, exactly like jwt.ts's parseObject.
- */
 export function loadTokens(): TokenSet | null {
-  const raw = sessionStorage.getItem(TOKENS_KEY)
-  if (!raw) return null
-  try {
-    const value: unknown = JSON.parse(raw)
-    if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
-      return value as TokenSet
-    }
-    sessionStorage.removeItem(TOKENS_KEY)
-    return null
-  } catch {
-    sessionStorage.removeItem(TOKENS_KEY)
-    return null
-  }
+  return storage.loadTokens()
 }
 
 export function clearTokens(): void {
-  sessionStorage.removeItem(TOKENS_KEY)
+  storage.clearTokens()
   sessionStorage.removeItem(PREVIOUS_REFRESH_KEY)
 }
 

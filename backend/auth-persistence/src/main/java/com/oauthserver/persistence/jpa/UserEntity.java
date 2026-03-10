@@ -30,17 +30,24 @@ public class UserEntity {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
+    /** text[], matching clients.allowed_scopes and refresh_tokens.scope — the same shape the
+     *  rest of the schema already uses for a small set of strings. */
+    @Column(name = "roles", nullable = false, columnDefinition = "text[]")
+    private String[] roles;
+
     protected UserEntity() {
         // JPA
     }
 
-    public UserEntity(UUID id, String username, String email, String passwordHash, boolean emailVerified, Instant createdAt) {
+    public UserEntity(UUID id, String username, String email, String passwordHash, boolean emailVerified,
+                       Instant createdAt, String[] roles) {
         this.id = id;
         this.username = username;
         this.email = email;
         this.passwordHash = passwordHash;
         this.emailVerified = emailVerified;
         this.createdAt = createdAt;
+        this.roles = roles;
     }
 
     public UUID getId() {
@@ -65,5 +72,9 @@ public class UserEntity {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public String[] getRoles() {
+        return roles;
     }
 }

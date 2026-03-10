@@ -121,7 +121,7 @@ class AuthorizationRequestServiceTest {
             @Override
             public Optional<User> findByUsername(String username) {
                 return "alice".equals(username)
-                        ? Optional.of(new User(USER_ID, "alice", "a@example.com", "hash:correct", true, NOW))
+                        ? Optional.of(new User(USER_ID, "alice", "a@example.com", "hash:correct", true, NOW, Set.of()))
                         : Optional.empty();
             }
 

@@ -65,6 +65,15 @@ Full rationale in this README and in the ADRs. Summary:
 - **Zero-downtime key rotation**: a new ACTIVE key signs; the old key goes RETIRING (still in JWKS, verification-only) for an overlap window, then RETIRED.
 - **CORS scoped per client's registered redirect_uri** (not `*`) for `/token`/`/userinfo`; the admin console origin (`/admin/**`) is configured separately, since it isn't an OAuth client.
 - **Argon2id** for password/client_secret hashing (Spring Security, the only place the framework does more than CSRF/session handling). The hash is ALWAYS computed — even for a nonexistent user/client — because otherwise the response-time difference alone becomes an enumeration oracle.
+- **DPoP (RFC 9449)** — a client may bind its tokens to a key it holds; the access token records
+  the key's thumbprint in `cnf.jkt` and resource endpoints refuse it from anyone who cannot prove
+  possession. Refresh tokens are bound too, or the whole scheme would be escapable in one
+  exchange. Bearer tokens still work: DPoP is opt-in per request.
+- **`/admin/**` requires an access token with the `admin` scope AND a user holding the ADMIN
+  role.** Two independent checks, because scope is delegation ("this client may act for me") and
+  role is authority ("I am an administrator") — either alone is escalation. Roles are read from
+  the database per request, so revoking admin rights takes effect immediately rather than when the
+  last token expires.
 - **`typ: at+jwt`** (RFC 9068) on access tokens, verified at resource endpoints: without it, an ID token and an access token are indistinguishable (same `iss`, `aud`, signing key).
 - **Revocation and introspection only for a client's own tokens** (RFC 7009 §2.1, RFC 7662 §4) — otherwise any registered client could destroy another client's token family or learn another user's `sub`.
 - **Transaction boundaries are written down, not defaulted** — [ADR-0005](./docs/adr/0005-transaction-boundaries.md). A write that is a side effect of REJECTING a request (reuse-detection audit, authorization-code consumption, family revocation) runs in an independent transaction, otherwise the rollback undoes it at the exact moment it was supposed to take effect.
@@ -81,6 +90,10 @@ Full rationale in this README and in the ADRs. Summary:
 | OIDC Core 1.0 | ✅ ID Token, `/userinfo`, discovery |
 | RFC 9700 (BCP 240, OAuth Security) | ✅ refresh token rotation, exact redirect match, short code TTLs |
 | RFC 9068 (JWT Profile for Access Tokens) | ✅ `typ: at+jwt`, type pinned at resource endpoints |
+| RFC 9207 (Authorization Server Issuer Identification) | ✅ `iss` on every authorization response, success and error alike |
+| RFC 9126 (Pushed Authorization Requests) | ✅ `POST /par`, single-use `request_uri`, validated by the same chain as `/authorize` |
+| RFC 9449 (DPoP) | ✅ sender-constrained access AND refresh tokens, `cnf.jkt`, proof replay protection |
+| RFC 8628 (Device Authorization Grant) | ✅ `POST /device_authorization`, user-code verification page, §3.5 polling errors |
 | OpenID Foundation Conformance Suite | ⏳ configuration ready in [`docs/conformance/`](./docs/conformance/), run not yet documented |
 
 ## Running locally
@@ -95,7 +108,8 @@ cd infra && docker compose up -d
 
 Brings up Postgres, Valkey, and the server itself (`demo` profile), with healthchecks and correct
 startup ordering. Server on `:8080`, migrates the database, generates the first signing key,
-and seeds demo data: user `demo`/`demo1234`, client `demo-client` (public + PKCE),
+and seeds demo data: users `demo`/`demo1234` and `admin`/`admin1234` (ADMIN role),
+clients `demo-client` (public + PKCE), `console-client` (the admin console itself),
 `service-client` (client_credentials).
 
 > **Upgrading from an earlier checkout?** The Flyway migration comments were rewritten (Polish →
@@ -108,25 +122,27 @@ and seeds demo data: user `demo`/`demo1234`, client `demo-client` (public + PKCE
 
 ```bash
 cd frontend && npm install
-VITE_ADMIN_API_KEY=local-demo-admin-key npm run dev:console   # :5173 — admin panel
+npm run dev:console                                           # :5173 — admin panel
 npm run dev:demo                                              # :5174 — "Acme Notes"
 ```
 
-The key must match the server's `ADMIN_API_KEY` (compose sets it to `local-demo-admin-key`).
+The console has no configured secret: it signs in through the authorization server it
+administers, as `console-client`, and sends the resulting access token. Log in as
+`admin`/`admin1234`.
 
 ### Backend without Docker
 
 ```bash
 ./mvnw -DskipTests install
-SPRING_PROFILES_ACTIVE=demo ADMIN_API_KEY=local-demo-admin-key \
-  java -jar backend/auth-app/target/auth-server.jar
+SPRING_PROFILES_ACTIVE=demo java -jar backend/auth-app/target/auth-server.jar
 ```
 
 Outside the `demo` profile, the server **refuses to start** if the secrets still have their
 default repository values — see `SecretsGuard`.
 
 Then: open `http://localhost:5174`, log in as `demo`/`demo1234`, approve consent.
-The admin panel at `http://localhost:5173/dashboard` shows live events (try the
+The admin panel at `http://localhost:5173` asks you to sign in (`admin`/`admin1234`) and then
+shows live events (try the
 "Simulate token theft" button in Acme Notes), and `/keys` shows the key-rotation timeline.
 
 ### Worth a look
@@ -143,7 +159,7 @@ cd frontend && npm run test      # vitest: decodeJwt, PKCE
 k6 run perf/token-throughput.js  # load test (see perf/README.md)
 ```
 
-114 tests (84 unit + 30 integration against a live Postgres/Valkey). The integration tests cover,
+234 tests (181 unit + 53 integration against a live Postgres/Valkey). The integration tests cover,
 among other things: an authorization-code race condition (20 concurrent threads, exactly one
 success), proof that the `SELECT ... FOR UPDATE` lock is actually held for the duration of the
 caller's transaction, that writes marked as durable survive the rollback that triggered them
@@ -159,15 +175,10 @@ paths can't slip past the admin API key filter or rate limiting, and that CSRF d
   Requires a publicly reachable issuer.
 - **Live deployment** — the project is containerized and starts with one command, so deploying
   to Fly.io/Railway is unblocked, but hasn't been done in this iteration.
-- **`/admin/**` uses a shared API key**, not a role model. Proportionate for a demo
-  instance; production would need a real admin role with real permissions.
 - **The sequence diagram** from the original plan was replaced by a live event timeline in the
   dashboard — same architecture (Observer → SSE), a simpler visualization.
 
 ## What I'd do differently in production
 
 - HSM/KMS instead of an ENV-var encryption key to protect the private signing keys stored in the database.
-- DPoP (RFC 9449) instead of a `jti` blacklist in Valkey for access-token revocation — fewer round trips.
-- A real admin role with a real permission model instead of a shared API key on `/admin/**`.
-- PAR (RFC 9126) and Device Authorization Grant (RFC 8628) as protocol extensions.
 - A formal pentest before any production deployment.

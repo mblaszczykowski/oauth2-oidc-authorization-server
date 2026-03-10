@@ -46,7 +46,7 @@ public final class DiscoveryDocumentService {
         // RFC 9449 §5.1 — the algorithms a DPoP proof may be signed with. Symmetric algorithms
         // are absent deliberately: the proof is verified with a key the CLIENT supplies.
         doc.put("dpop_signing_alg_values_supported", List.of("RS256", "PS256", "ES256"));
-        doc.put("scopes_supported", List.of("openid", "profile", "email"));
+        doc.put("scopes_supported", List.of("openid", "profile", "email", "admin"));
         doc.put("claims_supported", List.of("sub", "iss", "aud", "exp", "iat", "auth_time", "nonce",
                 "preferred_username", "email", "email_verified"));
         return doc;

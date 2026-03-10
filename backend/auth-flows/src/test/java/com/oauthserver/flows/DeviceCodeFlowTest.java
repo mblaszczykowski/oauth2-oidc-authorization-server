@@ -89,7 +89,7 @@ class DeviceCodeFlowTest {
         clientAuthenticator = new ClientAuthenticator(clientRepository, new PlainSecretVerifier());
 
         clientRepository.add(deviceClient("tv-client", Set.of(GrantType.DEVICE_CODE, GrantType.REFRESH_TOKEN)));
-        user = new User(UUID.randomUUID(), "alice", "alice@example.com", "hash", true, NOW);
+        user = new User(UUID.randomUUID(), "alice", "alice@example.com", "hash", true, NOW, Set.of());
         userRepository.add(user);
     }
 

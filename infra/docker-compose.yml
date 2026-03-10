@@ -52,7 +52,6 @@ services:
       CONSOLE_ORIGIN: http://localhost:5173
       DEMO_DATA_ENABLED: "true"
       # The demo profile allows the repo's default secrets; outside it, SecretsGuard blocks startup.
-      ADMIN_API_KEY: local-demo-admin-key
     ports:
       - "8080:8080"
 

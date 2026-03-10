@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { ADMIN_EVENTS_URL } from './api'
+import { adminEventsUrl } from './api'
+import { getAccessToken, useSession } from './auth'
 
 export interface LiveEvent {
   type: string
@@ -13,12 +14,24 @@ export interface LiveEvent {
 export function useLiveEvents(maxEvents = 30) {
   const [events, setEvents] = useState<LiveEvent[]>([])
   const [connected, setConnected] = useState(false)
+  // The token is part of the URL, so it is part of the connection's identity: when a
+  // refresh replaces it, this effect tears the stream down and opens a new one.
+  const accessToken = useSession()?.accessToken
 
   useEffect(() => {
-    const source = new EventSource(ADMIN_EVENTS_URL)
+    if (!accessToken) return
+    const source = new EventSource(adminEventsUrl(accessToken))
 
     source.onopen = () => setConnected(true)
-    source.onerror = () => setConnected(false)
+    source.onerror = () => {
+      setConnected(false)
+      // EventSource retries by itself, but always to the URL it was BUILT with — so once
+      // the token in that URL expires, native retry loops forever against something the
+      // server will keep rejecting. getAccessToken() is a no-op while the token is still
+      // good (a plain network blip stays the browser's problem) and renews when it isn't,
+      // which changes `accessToken` and re-runs this effect with a fresh URL.
+      void getAccessToken()
+    }
 
     const eventTypes = [
       'TOKEN_ISSUED',
@@ -56,7 +69,7 @@ export function useLiveEvents(maxEvents = 30) {
       eventTypes.forEach((type) => source.removeEventListener(type, handler))
       source.close()
     }
-  }, [maxEvents])
+  }, [accessToken, maxEvents])
 
   return { events, connected }
 }

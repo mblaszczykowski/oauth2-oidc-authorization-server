@@ -62,7 +62,7 @@ class AuthorizationCodeFlowTest {
                 TokenEndpointAuthMethod.CLIENT_SECRET_BASIC, Instant.now(), Instant.now());
         clientRepository.add(client);
 
-        user = new User(UUID.randomUUID(), "alice", "alice@example.com", "hash", true, Instant.now());
+        user = new User(UUID.randomUUID(), "alice", "alice@example.com", "hash", true, Instant.now(), Set.of());
         userRepository.add(user);
 
         InMemorySigningKeyRepository keyRepository = new InMemorySigningKeyRepository();
