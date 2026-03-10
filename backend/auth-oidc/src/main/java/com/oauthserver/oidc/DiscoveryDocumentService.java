@@ -24,8 +24,10 @@ public final class DiscoveryDocumentService {
         doc.put("revocation_endpoint", issuer + "/token/revoke");
         doc.put("introspection_endpoint", issuer + "/token/introspect");
         doc.put("pushed_authorization_request_endpoint", issuer + "/par");
+        doc.put("device_authorization_endpoint", issuer + "/device_authorization");
         doc.put("response_types_supported", List.of("code"));
-        doc.put("grant_types_supported", List.of("authorization_code", "client_credentials", "refresh_token"));
+        doc.put("grant_types_supported", List.of("authorization_code", "client_credentials", "refresh_token",
+                "urn:ietf:params:oauth:grant-type:device_code"));
         doc.put("subject_types_supported", List.of("public"));
         doc.put("id_token_signing_alg_values_supported", List.of("RS256", "ES256"));
         doc.put("code_challenge_methods_supported", List.of("S256"));
@@ -41,6 +43,9 @@ public final class DiscoveryDocumentService {
         doc.put("authorization_response_iss_parameter_supported", true);
         // RFC 9126 — PAR is offered but not mandated; the front-channel request still works.
         doc.put("require_pushed_authorization_requests", false);
+        // RFC 9449 §5.1 — the algorithms a DPoP proof may be signed with. Symmetric algorithms
+        // are absent deliberately: the proof is verified with a key the CLIENT supplies.
+        doc.put("dpop_signing_alg_values_supported", List.of("RS256", "PS256", "ES256"));
         doc.put("scopes_supported", List.of("openid", "profile", "email"));
         doc.put("claims_supported", List.of("sub", "iss", "aud", "exp", "iat", "auth_time", "nonce",
                 "preferred_username", "email", "email_verified"));

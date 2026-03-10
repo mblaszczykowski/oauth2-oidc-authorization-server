@@ -34,6 +34,14 @@ public record OAuthProperties(
         @NotNull Duration authorizationCodeTtl,
         @NotNull Duration consentTtl,
         @NotNull Duration parRequestTtl,
+        /** RFC 8628 §3.2 {@code expires_in} — how long the device code AND the user code live.
+         *  Longer than an authorization code by two orders of magnitude, because the clock is
+         *  measuring a human walking to another device and typing eight characters. */
+        @NotNull Duration deviceCodeTtl,
+        /** RFC 8628 §3.2 {@code interval} — the STARTING minimum gap between polls of /token.
+         *  Per-device-code state from there on: §3.5 permanently adds 5 seconds every time a
+         *  client polls faster than it was told to. */
+        @NotNull Duration devicePollingInterval,
         boolean demoDataEnabled
 ) {
 
@@ -59,6 +67,8 @@ public record OAuthProperties(
         requirePositive("authorization-code-ttl", authorizationCodeTtl);
         requirePositive("consent-ttl", consentTtl);
         requirePositive("par-request-ttl", parRequestTtl);
+        requirePositive("device-code-ttl", deviceCodeTtl);
+        requirePositive("device-polling-interval", devicePollingInterval);
     }
 
     // Null is left to @NotNull (validated separately, with a clearer message) rather than

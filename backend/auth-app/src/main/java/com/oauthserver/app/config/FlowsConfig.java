@@ -5,6 +5,7 @@ import com.oauthserver.core.port.AuthorizationCodeRepository;
 import com.oauthserver.core.port.AuthorizationSessionStore;
 import com.oauthserver.core.port.ClientRepository;
 import com.oauthserver.core.port.ConsentRepository;
+import com.oauthserver.core.port.DeviceAuthorizationStore;
 import com.oauthserver.core.port.LoginAttemptStore;
 import com.oauthserver.core.port.RefreshTokenRepository;
 import com.oauthserver.core.port.SecretVerifier;
@@ -16,12 +17,16 @@ import com.oauthserver.flows.ClientAuthenticator;
 import com.oauthserver.flows.authorize.PushedAuthorizationRequestService;
 import com.oauthserver.flows.ClientCredentialsFlow;
 import com.oauthserver.flows.DefaultTokenGrantStrategyFactory;
+import com.oauthserver.flows.DeviceCodeFlow;
 import com.oauthserver.flows.RefreshTokenFlow;
 import com.oauthserver.flows.RefreshTokenIssuer;
 import com.oauthserver.flows.TokenGrantStrategy;
 import com.oauthserver.flows.TokenGrantStrategyFactory;
+import com.oauthserver.flows.UserAuthenticator;
 import com.oauthserver.flows.authorize.AuthorizationCodeIssuer;
 import com.oauthserver.flows.authorize.AuthorizationRequestService;
+import com.oauthserver.flows.device.DeviceAuthorizationService;
+import com.oauthserver.flows.device.DeviceVerificationService;
 import com.oauthserver.jwt.SigningKeyResolver;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -38,6 +43,15 @@ public class FlowsConfig {
     @Bean
     public ClientAuthenticator clientAuthenticator(ClientRepository clientRepository, SecretVerifier secretVerifier) {
         return new ClientAuthenticator(clientRepository, secretVerifier);
+    }
+
+    /** Shared by every screen that signs a user in — currently {@code /device}, and
+     *  {@code AuthorizationRequestService} once its own copy is folded into this one. */
+    @Bean
+    public UserAuthenticator userAuthenticator(UserRepository userRepository, SecretVerifier secretVerifier,
+                                                LoginAttemptStore loginAttemptStore,
+                                                AuthEventPublisher eventPublisher, Clock clock) {
+        return new UserAuthenticator(userRepository, secretVerifier, loginAttemptStore, eventPublisher, clock);
     }
 
     @Bean
@@ -81,6 +95,34 @@ public class FlowsConfig {
                                               AuthEventPublisher eventPublisher, OAuthProperties properties, Clock clock) {
         return new RefreshTokenFlow(clientAuthenticator, refreshTokenRepository, userRepository,
                 accessTokenIssuer, refreshTokenIssuer, eventPublisher, properties.refreshTokenPepper(), clock);
+    }
+
+    /** RFC 8628 §3.1–3.2 — the device-side half, and the back-channel counterpart to
+     *  {@link PushedAuthorizationRequestService}: the client is authenticated before anything
+     *  reaches the user's browser. */
+    @Bean
+    public DeviceAuthorizationService deviceAuthorizationService(ClientAuthenticator clientAuthenticator,
+                                                                  DeviceAuthorizationStore store,
+                                                                  OAuthProperties properties, Clock clock) {
+        return new DeviceAuthorizationService(clientAuthenticator, store, properties.issuer(),
+                properties.deviceCodeTtl(), properties.devicePollingInterval(), clock);
+    }
+
+    /** RFC 8628 §3.3 — the user-side half; the device flow's {@link AuthorizationRequestService}. */
+    @Bean
+    public DeviceVerificationService deviceVerificationService(DeviceAuthorizationStore store,
+                                                                ClientRepository clientRepository,
+                                                                UserAuthenticator userAuthenticator, Clock clock) {
+        return new DeviceVerificationService(store, clientRepository, userAuthenticator, clock);
+    }
+
+    @Bean
+    public DeviceCodeFlow deviceCodeFlow(ClientAuthenticator clientAuthenticator, DeviceAuthorizationStore store,
+                                          UserRepository userRepository, AccessTokenIssuer accessTokenIssuer,
+                                          RefreshTokenIssuer refreshTokenIssuer, AuthEventPublisher eventPublisher,
+                                          Clock clock) {
+        return new DeviceCodeFlow(clientAuthenticator, store, userRepository, accessTokenIssuer,
+                refreshTokenIssuer, eventPublisher, clock);
     }
 
     @Bean

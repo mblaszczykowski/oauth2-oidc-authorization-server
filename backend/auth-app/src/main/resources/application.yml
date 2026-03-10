@@ -42,6 +42,12 @@ oauth:
   authorization-code-ttl: PT60S
   # RFC 9126 §2.2 recommends a short lifetime; the client redeems it immediately.
   par-request-ttl: ${PAR_REQUEST_TTL:PT90S}
+  # RFC 8628. The device code lives long enough for someone to pick up a phone and type eight
+  # characters, and no longer — a user code is only ~34 bits, so its lifetime IS its brute-force
+  # budget. The interval is what an idle device costs us: at 5s a single waiting television is
+  # 120 requests to /token before its code expires.
+  device-code-ttl: ${DEVICE_CODE_TTL:PT10M}
+  device-polling-interval: ${DEVICE_POLLING_INTERVAL:PT5S}
   consent-ttl: P90D
   # Fail-safe: demo data does NOT seed itself. Starting up without configuration does not create
   # the demo/demo1234 account or a client with a known secret — the `demo` profile opts in deliberately.

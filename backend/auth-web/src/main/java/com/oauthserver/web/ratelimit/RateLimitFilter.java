@@ -37,6 +37,11 @@ public class RateLimitFilter extends OncePerRequestFilter {
             new Rule("/token/revoke", 60, Duration.ofMinutes(1)),
             new Rule("/authorize", 60, Duration.ofMinutes(1)),
             new Rule("/par", 60, Duration.ofMinutes(1)),
+            new Rule("/device_authorization", 30, Duration.ofMinutes(1)),
+            // /device is where a user types an 8-character code. That is a guessable secret in a
+            // way none of the other endpoints' inputs are, so it gets the tightest budget here:
+            // without one, the whole user-code space is walkable from a single host.
+            new Rule("/device", 20, Duration.ofMinutes(1)),
             // /login wasn't rate-limited at all: lockout is per-username, so one password
             // sprayed across thousands of logins sailed through with zero throttling.
             new Rule("/login", 20, Duration.ofMinutes(1)));
