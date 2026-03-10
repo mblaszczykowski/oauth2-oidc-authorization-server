@@ -225,7 +225,7 @@ class DeviceGrantIT {
     void aClientWithoutTheDeviceGrantCannotStartADeviceAuthorization() throws Exception {
         // service-client is seeded with client_credentials only.
         HttpResponse<String> response = postForm("/device_authorization", "scope=reports:read",
-                openVerificationPage(null), basic("service-client", "service-secret"));
+                null, basic("service-client", "service-secret"));
 
         assertThat(response.statusCode()).isEqualTo(400);
         assertThat(json(response.body(), "error")).isEqualTo("unauthorized_client");
@@ -234,7 +234,7 @@ class DeviceGrantIT {
     @Test
     void aWrongClientSecretIsRejectedAtTheDeviceAuthorizationEndpoint() throws Exception {
         HttpResponse<String> response = postForm("/device_authorization", "scope=openid",
-                openVerificationPage(null), basic(CLIENT_ID, "not-the-secret"));
+                null, basic(CLIENT_ID, "not-the-secret"));
 
         assertThat(response.statusCode()).isEqualTo(401);
         assertThat(json(response.body(), "error")).isEqualTo("invalid_client");
@@ -242,9 +242,17 @@ class DeviceGrantIT {
 
     // ---------------------------------------------------------------- flow helpers
 
+    /**
+     * Deliberately sent with no CSRF token and no cookie jar, because a television has neither:
+     * {@code /device_authorization} is a back-channel call authenticated with a client secret,
+     * so it belongs in {@code WebSecurityConfig}'s CSRF exemption list next to {@code /token}
+     * and {@code /par}. Every device authorization in this class goes through here, so removing
+     * that exemption turns the whole file red with 403s rather than failing silently in
+     * production.
+     */
     private HttpResponse<String> requestDeviceAuthorization(String scope) throws Exception {
         return postForm("/device_authorization", "scope=" + URLEncoder.encode(scope, StandardCharsets.UTF_8),
-                openVerificationPage(null), basic(CLIENT_ID, CLIENT_SECRET));
+                null, basic(CLIENT_ID, CLIENT_SECRET));
     }
 
     /**
@@ -287,13 +295,14 @@ class DeviceGrantIT {
 
     /**
      * A browser's worth of state: the CSRF cookie and the masked token the server rendered into
-     * the form. Both are needed on every POST, because Spring Security compares the two.
+     * the form. Both are needed on every POST to {@code /device}, because Spring Security
+     * compares the two — that page is a real form in a real browser, so unlike the device-facing
+     * endpoints it is NOT exempt, and this is what pins that it still works.
      * <p>
-     * {@code /device_authorization} needs them too, which it should not: it is a back-channel
-     * call authenticated with a client secret, so it belongs in {@code WebSecurityConfig}'s CSRF
-     * exemption list next to {@code /token} and {@code /par} — a television has no cookie jar
-     * and no form to scrape. That change is reported with this feature; sending a valid token to
-     * an exempt endpoint stays harmless, so this test keeps passing either way.
+     * Each {@code Browser} costs one GET of {@code /device}, and {@code /device} carries the
+     * tightest rate limit in the server (20/min per IP, because the user code it accepts is
+     * eight guessable characters). The count here is deliberately kept well under that: a test
+     * class that trips the rate limiter fails intermittently and teaches everyone to re-run it.
      */
     private final class Browser {
         private final String csrfToken;

@@ -81,11 +81,10 @@ public class DeviceCodeFlow extends AbstractTokenFlow<DeviceCodeFlowContext, Use
 
     @Override
     protected DeviceCodeFlowContext resolveGrant(TokenRequest request) {
-        // RFC 8628 §3.4 names this parameter `device_code`. TokenRequest has no such component
-        // and neither it nor TokenController may be edited from here, so the value arrives in
-        // the `code` slot instead. The one-line change that lets a conformant device client
-        // send the spec's parameter name is reported alongside this feature.
-        String deviceCode = request.code();
+        // RFC 8628 §3.4 names this parameter `device_code`, distinct from the authorization
+        // code grant's `code`. Folding it into `code` would have worked for our own client and
+        // rejected every conformant device with invalid_request.
+        String deviceCode = request.deviceCode();
         if (deviceCode == null || deviceCode.isBlank()) {
             throw new OAuthException(OAuthErrorCode.INVALID_REQUEST, "device_code is required");
         }

@@ -63,7 +63,7 @@ public class TokenController {
 
         TokenRequest request = new TokenRequest(form.get("grant_type"), credentials.clientId(), credentials.clientSecret(),
                 form.get("code"), form.get("redirect_uri"), form.get("code_verifier"),
-                form.get("refresh_token"), form.get("scope"), dpopKeyThumbprint);
+                form.get("refresh_token"), form.get("device_code"), form.get("scope"), dpopKeyThumbprint);
 
         TokenResponse result = grantStrategyFactory.resolve(request.grantType()).issueTokens(request);
         return toJson(result, dpopKeyThumbprint);

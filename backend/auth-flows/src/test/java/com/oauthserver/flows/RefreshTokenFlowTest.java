@@ -79,7 +79,7 @@ class RefreshTokenFlowTest {
     }
 
     private TokenRequest refreshRequest(String rawToken) {
-        return new TokenRequest("refresh_token", client.clientId(), "secret123", null, null, null, rawToken, null, null);
+        return new TokenRequest("refresh_token", client.clientId(), "secret123", null, null, null, rawToken, null, null, null);
     }
 
     @Test
@@ -138,7 +138,7 @@ class RefreshTokenFlowTest {
     void scopeCannotBeWidenedOnRefresh() {
         IssuedRefreshToken issued = refreshTokenIssuer.issueNew(client.clientId(), user.id(), Set.of("openid"), clock.instant(), null);
         TokenRequest wider = new TokenRequest("refresh_token", client.clientId(), "secret123",
-                null, null, null, issued.rawValue(), "openid profile", null);
+                null, null, null, issued.rawValue(), null, "openid profile", null);
 
         assertThatThrownBy(() -> flow.issueTokens(wider))
                 .isInstanceOfSatisfying(OAuthException.class,

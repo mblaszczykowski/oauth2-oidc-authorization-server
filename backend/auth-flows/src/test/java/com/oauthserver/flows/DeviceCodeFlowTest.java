@@ -289,12 +289,10 @@ class DeviceCodeFlowTest {
 
     // ---------------------------------------------------------------- helpers
 
-    /** The single place that knows {@code TokenRequest}'s shape, and the single place that
-     *  knows the device code currently travels in the {@code code} slot — see the comment in
-     *  {@code DeviceCodeFlow.resolveGrant}. */
+    /** The single place that knows {@code TokenRequest}'s shape. */
     private TokenRequest poll(String clientId, String deviceCode) {
-        return new TokenRequest(GrantType.DEVICE_CODE.wireValue(), clientId, "secret", deviceCode,
-                null, null, null, null, null);
+        return new TokenRequest(GrantType.DEVICE_CODE.wireValue(), clientId, "secret",
+                null, null, null, null, deviceCode, null, null);
     }
 
     private String startDeviceAuthorization(String clientId, String scope) {
