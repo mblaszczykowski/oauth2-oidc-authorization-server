@@ -16,7 +16,11 @@ export function InspectorPage() {
         </p>
       </div>
 
+      <label htmlFor="jwt-input" className="sr-only">
+        JWT to decode
+      </label>
       <textarea
+        id="jwt-input"
         value={input}
         onChange={(e) => setInput(e.target.value)}
         placeholder="eyJhbGciOiJSUzI1NiIs..."
@@ -90,7 +94,7 @@ function TimestampSummary({ payload }: { payload: Record<string, unknown> }) {
     <div className="rounded-2xl border border-slate-200 bg-white p-4 text-sm dark:border-slate-800 dark:bg-slate-900">
       <p>
         Issued: {iat !== null ? new Date(iat * 1000).toLocaleString('en-US') : '—'}
-        {lifetimeSec !== null && <span className="text-slate-400"> (lifetime {lifetimeSec}s)</span>}
+        {lifetimeSec !== null && <span className="text-slate-500 dark:text-slate-400"> (lifetime {lifetimeSec}s)</span>}
       </p>
       <p className={expired ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'}>
         {expired ? '⚠ Token expired' : '✓ Token still valid'}: {new Date(exp * 1000).toLocaleString('en-US')}

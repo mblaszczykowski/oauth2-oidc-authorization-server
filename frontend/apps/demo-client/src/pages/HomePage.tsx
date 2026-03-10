@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useTickingClock } from '@oauth-server/shared/useTickingClock'
 import {
   AUTH_SERVER,
   buildAuthorizeUrl,
@@ -13,18 +14,6 @@ import { clearTokens, loadPreviousRefreshToken, loadTokens, saveTokens, stashPre
 import { decodeJwt } from '../lib/jwt'
 
 type LogEntry = { at: string; kind: 'info' | 'success' | 'error' | 'danger'; text: string }
-
-/** `Date.now()` during render is impure (flagged by lint: react/purity) — state is kept
- *  in useState and refreshed via interval, so the countdown to token expiry actually
- *  ticks live instead of freezing at the value from the first render. */
-function useTickingClock(intervalMs: number): number {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), intervalMs)
-    return () => clearInterval(id)
-  }, [intervalMs])
-  return now
-}
 
 export function HomePage() {
   const [tokens, setTokens] = useState<TokenSet | null>(() => loadTokens())
@@ -193,7 +182,7 @@ function LoggedOutView({ onLogin }: { onLogin: () => void }) {
         href={`${AUTH_SERVER}/.well-known/openid-configuration`}
         target="_blank"
         rel="noreferrer"
-        className="text-xs text-slate-400 underline underline-offset-2 hover:text-slate-600 dark:hover:text-slate-300"
+        className="text-xs text-slate-500 underline underline-offset-2 hover:text-slate-600 dark:text-slate-400 dark:hover:text-slate-300"
       >
         view the server's discovery document →
       </a>
@@ -256,9 +245,9 @@ function LoggedInView({
         ) : userInfoError ? (
           <p className="text-sm text-red-600 dark:text-red-400">/userinfo: {userInfoError}</p>
         ) : (
-          <p className="text-sm text-slate-400">Loading /userinfo…</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400">Loading /userinfo…</p>
         )}
-        <p className="mt-4 text-xs text-slate-400">
+        <p className="mt-4 text-xs text-slate-500 dark:text-slate-400">
           access_token expires in <strong>{secondsLeft}s</strong> · scope: <code>{tokens.scope}</code>
         </p>
       </section>
@@ -281,7 +270,7 @@ function LoggedInView({
             🚨 Simulate token theft
           </button>
         </div>
-        <p className="mt-3 text-xs text-slate-400">
+        <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
           "Simulate theft" reuses the previous (already-rotated) refresh token — exactly what an attacker who
           intercepted the token before rotation would do.
         </p>
@@ -290,10 +279,10 @@ function LoggedInView({
       <section className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
         <h2 className="mb-3 text-sm font-medium text-slate-500 dark:text-slate-400">Event log</h2>
         <ul className="space-y-1.5 font-mono text-xs">
-          {log.length === 0 && <li className="text-slate-400">No events yet.</li>}
+          {log.length === 0 && <li className="text-slate-500 dark:text-slate-400">No events yet.</li>}
           {log.map((entry, i) => (
             <li
-              key={i}
+              key={`${entry.at}-${entry.kind}-${i}`}
               className={
                 entry.kind === 'danger'
                   ? 'text-red-600 dark:text-red-400'
@@ -321,7 +310,7 @@ function TokenInspectorSection({ tokens }: { tokens: TokenSet }) {
     <section className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
       <button onClick={() => setOpen((o) => !o)} className="flex w-full items-center justify-between text-left">
         <h2 className="text-sm font-medium text-slate-500 dark:text-slate-400">Raw tokens (paste into the JWT Inspector)</h2>
-        <span className="text-slate-400">{open ? '−' : '+'}</span>
+        <span className="text-slate-500 dark:text-slate-400">{open ? '−' : '+'}</span>
       </button>
       {open && (
         <div className="mt-4 space-y-3">
@@ -360,7 +349,7 @@ function TokenBlock({ label, value }: { label: string; value: string }) {
         {value}
       </code>
       {decoded && (
-        <p className="mt-1 text-[10px] text-slate-400">
+        <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
           sub={String(decoded.payload.sub)} exp={String(decoded.payload.exp)}
         </p>
       )}

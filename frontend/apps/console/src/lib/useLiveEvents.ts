@@ -28,11 +28,24 @@ export function useLiveEvents(maxEvents = 30) {
       'LOGIN_SUCCEEDED',
       'CONSENT_GRANTED',
       'KEY_ROTATED',
+      'KEY_RETIRED',
     ]
     const handler = (evt: MessageEvent) => {
       try {
-        const payload = JSON.parse(evt.data) as LiveEvent
-        setEvents((prev) => [payload, ...prev].slice(0, maxEvents))
+        // JSON.parse returns `any`, so casting it straight to LiveEvent was an UNCHECKED
+        // cast — `JSON.parse("5")` or `JSON.parse("[]")` would sail through and get
+        // rendered as an event. We narrow the shape first, same as jwt.ts's parseObject,
+        // and require at least a string `type` since every consumer keys off it.
+        const value: unknown = JSON.parse(evt.data)
+        if (
+          value !== null &&
+          typeof value === 'object' &&
+          !Array.isArray(value) &&
+          typeof (value as { type?: unknown }).type === 'string'
+        ) {
+          const payload = value as LiveEvent
+          setEvents((prev) => [payload, ...prev].slice(0, maxEvents))
+        }
       } catch {
         // ignore malformed payload
       }

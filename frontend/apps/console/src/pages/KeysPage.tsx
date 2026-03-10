@@ -95,7 +95,7 @@ export function KeysPage() {
       </ol>
 
       {keys?.length === 0 && (
-        <p className="text-sm text-slate-400">No keys yet — the server generates the first one at startup.</p>
+        <p className="text-sm text-slate-500 dark:text-slate-400">No keys yet — the server generates the first one at startup.</p>
       )}
     </div>
   )

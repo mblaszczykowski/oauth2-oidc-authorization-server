@@ -34,6 +34,7 @@ export default function App() {
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/inspector" element={<InspectorPage />} />
         <Route path="/keys" element={<KeysPage />} />
+        <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Routes>
     </div>
   )

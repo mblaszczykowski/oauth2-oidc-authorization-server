@@ -1,0 +1,10 @@
+{
+  "name": "@oauth-server/shared",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    "./jwt": "./src/jwt.ts",
+    "./useTickingClock": "./src/useTickingClock.ts"
+  }
+}

@@ -6,6 +6,7 @@ const STYLES: Record<string, string> = {
   LOGIN_SUCCEEDED: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300',
   CONSENT_GRANTED: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300',
   KEY_ROTATED: 'bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300',
+  KEY_RETIRED: 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
 }
 
 const LABELS: Record<string, string> = {
@@ -16,6 +17,7 @@ const LABELS: Record<string, string> = {
   LOGIN_SUCCEEDED: 'Login succeeded',
   CONSENT_GRANTED: 'Consent granted',
   KEY_ROTATED: 'Key rotated',
+  KEY_RETIRED: 'Key retired',
 }
 
 export function EventBadge({ type }: { type: string }) {

@@ -7,9 +7,27 @@ export function saveTokens(tokens: TokenSet): void {
   sessionStorage.setItem(TOKENS_KEY, JSON.stringify(tokens))
 }
 
+/**
+ * `JSON.parse` returns `any`, so assigning it straight to TokenSet was an UNCHECKED cast —
+ * and sessionStorage can hold anything: a previous schema version, something a browser
+ * extension wrote, or plain corruption. This ran inside a useState initializer with no
+ * error boundary above it (HomePage.tsx), so a throw here crashed the whole app on first
+ * render. We narrow the type and fail safe instead, exactly like jwt.ts's parseObject.
+ */
 export function loadTokens(): TokenSet | null {
   const raw = sessionStorage.getItem(TOKENS_KEY)
-  return raw ? (JSON.parse(raw) as TokenSet) : null
+  if (!raw) return null
+  try {
+    const value: unknown = JSON.parse(raw)
+    if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
+      return value as TokenSet
+    }
+    sessionStorage.removeItem(TOKENS_KEY)
+    return null
+  } catch {
+    sessionStorage.removeItem(TOKENS_KEY)
+    return null
+  }
 }
 
 export function clearTokens(): void {
