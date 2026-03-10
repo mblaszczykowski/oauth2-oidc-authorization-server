@@ -40,6 +40,8 @@ oauth:
   key-rotation-overlap-window: P1D
   authorization-session-ttl: PT10M
   authorization-code-ttl: PT60S
+  # RFC 9126 §2.2 recommends a short lifetime; the client redeems it immediately.
+  par-request-ttl: ${PAR_REQUEST_TTL:PT90S}
   consent-ttl: P90D
   # Fail-safe: demo data does NOT seed itself. Starting up without configuration does not create
   # the demo/demo1234 account or a client with a known secret — the `demo` profile opts in deliberately.

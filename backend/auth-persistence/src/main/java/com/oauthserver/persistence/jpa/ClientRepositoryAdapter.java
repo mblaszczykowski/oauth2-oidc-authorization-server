@@ -4,6 +4,7 @@ import com.oauthserver.core.model.Client;
 import com.oauthserver.core.model.GrantType;
 import com.oauthserver.core.model.TokenEndpointAuthMethod;
 import com.oauthserver.core.port.ClientRepository;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 
 import java.util.Arrays;
@@ -32,15 +33,37 @@ public class ClientRepositoryAdapter implements ClientRepository {
         return jpaRepository.findAll().stream().map(ClientRepositoryAdapter::toDomain).toList();
     }
 
+    /**
+     * Upsert by natural key — same shape, and same TOCTOU race, as
+     * {@link ConsentRepositoryAdapter#save}: find-then-save is two independent auto-committing
+     * calls, and {@code client_id} has its own {@code UNIQUE} constraint (see ClientEntity).
+     * Much lower risk here since {@code client_id} is randomly generated, not user-chosen, so a
+     * lost race requires two concurrent saves landing on an already-existing client — but the
+     * failure mode is identical if it ever happens, so it gets the identical fix, for
+     * consistency and because "much lower risk" isn't "zero risk".
+     */
     @Override
     public Client save(Client client) {
-        UUID id = jpaRepository.findByClientId(client.clientId()).map(ClientEntity::getId).orElse(null);
-        ClientEntity entity = new ClientEntity(id, client.clientId(), client.clientSecretHash(), client.name(),
+        UUID existingId = jpaRepository.findByClientId(client.clientId()).map(ClientEntity::getId).orElse(null);
+        if (existingId != null) {
+            return toDomain(jpaRepository.save(entity(existingId, client)));
+        }
+        try {
+            return toDomain(jpaRepository.save(entity(null, client)));
+        } catch (DataIntegrityViolationException raceLost) {
+            UUID winnerId = jpaRepository.findByClientId(client.clientId())
+                    .map(ClientEntity::getId)
+                    .orElseThrow(() -> raceLost);
+            return toDomain(jpaRepository.save(entity(winnerId, client)));
+        }
+    }
+
+    private static ClientEntity entity(UUID id, Client client) {
+        return new ClientEntity(id, client.clientId(), client.clientSecretHash(), client.name(),
                 client.confidential(), client.redirectUris().toArray(String[]::new),
                 client.allowedGrantTypes().stream().map(GrantType::wireValue).toArray(String[]::new),
                 client.allowedScopes().toArray(String[]::new),
                 client.tokenEndpointAuthMethod().wireValue(), client.createdAt(), client.updatedAt());
-        return toDomain(jpaRepository.save(entity));
     }
 
     @Override

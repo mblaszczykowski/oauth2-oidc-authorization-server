@@ -34,7 +34,7 @@ class SecretsGuard implements InitializingBean {
 
     @Override
     public void afterPropertiesSet() {
-        if (environment.matchesProfiles("demo", "test")) {
+        if (environment.matchesProfiles("demo")) {
             return;
         }
         requireOverridden("REFRESH_TOKEN_PEPPER", properties.refreshTokenPepper());

@@ -45,6 +45,12 @@ public class SigningKeyRepositoryAdapter implements SigningKeyRepository {
     }
 
     @Override
+    @Transactional
+    // Defensive consistency: findById + save is otherwise two separate auto-committing calls,
+    // same shape as the race fixed in ConsentRepositoryAdapter#save. Currently safe only because
+    // every caller of updateStatus holds the Postgres advisory lock that also guards rotateTo
+    // (below, which IS @Transactional) — but that's an invariant of the caller, not of this
+    // method, so it shouldn't be the only thing keeping this correct.
     public void updateStatus(String kid, SigningKeyStatus status, Instant activeUntil) {
         SigningKeyEntity entity = jpaRepository.findById(kid)
                 .orElseThrow(() -> new IllegalArgumentException("Unknown kid: " + kid));

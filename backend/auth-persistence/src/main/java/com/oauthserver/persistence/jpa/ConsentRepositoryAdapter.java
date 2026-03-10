@@ -2,6 +2,7 @@ package com.oauthserver.persistence.jpa;
 
 import com.oauthserver.core.model.Consent;
 import com.oauthserver.core.port.ConsentRepository;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 
 import java.util.Arrays;
@@ -27,15 +28,39 @@ public class ConsentRepositoryAdapter implements ConsentRepository {
      * empirically: duplicate key value violates unique constraint).
      * <p>
      * The same pattern as in {@link ClientRepositoryAdapter#save} — present there, missing here.
+     * <p>
+     * TOCTOU: the find above and the save below are two independent calls, each auto-committing
+     * its own transaction — not one atomic unit. Two concurrent consent grants for the same
+     * (user, client) — a double-click, two tabs — can both see "no existing row" from the find
+     * and both attempt an INSERT; the unique constraint lets exactly one through, and the loser
+     * used to throw {@link DataIntegrityViolationException} straight out of this method, which
+     * surfaced to the user as a generic {@code server_error} for what was, from their side, a
+     * successful consent. We catch it and reconcile with whichever row won instead. Deliberately
+     * NOT wrapped in one {@code @Transactional} block: on Postgres, a constraint violation aborts
+     * the current transaction, and any further statement inside that SAME transaction — including
+     * the recovery read below — would fail with "current transaction is aborted, commands ignored
+     * until end of transaction block". Letting the failed insert's own (separate) transaction roll
+     * back cleanly first, then issuing a fresh read/update pair, avoids that trap entirely.
      */
     @Override
     public Consent save(Consent consent) {
-        UUID id = jpaRepository.findByUserIdAndClientId(consent.userId(), consent.clientId())
-                .map(ConsentEntity::getId)
-                .orElse(consent.id());
-        ConsentEntity entity = new ConsentEntity(id, consent.userId(), consent.clientId(),
+        Optional<ConsentEntity> existing = jpaRepository.findByUserIdAndClientId(consent.userId(), consent.clientId());
+        if (existing.isPresent()) {
+            return toDomain(jpaRepository.save(entity(existing.get().getId(), consent)));
+        }
+        try {
+            return toDomain(jpaRepository.save(entity(consent.id(), consent)));
+        } catch (DataIntegrityViolationException raceLost) {
+            UUID winnerId = jpaRepository.findByUserIdAndClientId(consent.userId(), consent.clientId())
+                    .map(ConsentEntity::getId)
+                    .orElseThrow(() -> raceLost);
+            return toDomain(jpaRepository.save(entity(winnerId, consent)));
+        }
+    }
+
+    private static ConsentEntity entity(UUID id, Consent consent) {
+        return new ConsentEntity(id, consent.userId(), consent.clientId(),
                 consent.scope().toArray(String[]::new), consent.grantedAt(), consent.expiresAt());
-        return toDomain(jpaRepository.save(entity));
     }
 
     @Override
