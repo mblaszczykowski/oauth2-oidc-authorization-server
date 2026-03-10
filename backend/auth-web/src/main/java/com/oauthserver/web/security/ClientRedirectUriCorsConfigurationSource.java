@@ -2,6 +2,7 @@ package com.oauthserver.web.security;
 
 import com.oauthserver.core.model.Client;
 import com.oauthserver.core.port.ClientRepository;
+import com.oauthserver.web.http.RequestPaths;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -55,9 +56,9 @@ public class ClientRedirectUriCorsConfigurationSource implements CorsConfigurati
 
     @Override
     public CorsConfiguration getCorsConfiguration(HttpServletRequest request) {
-        String path = request.getRequestURI();
+        String path = RequestPaths.of(request);
 
-        if (path.startsWith("/admin/")) {
+        if (RequestPaths.isUnder(request, "/admin")) {
             return configuration(List.of(consoleOrigin), List.of("GET", "POST", "DELETE", "OPTIONS"));
         }
         if (CLIENT_FACING_PATHS.contains(path)) {

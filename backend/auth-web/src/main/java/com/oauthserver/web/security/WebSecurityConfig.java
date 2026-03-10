@@ -26,9 +26,13 @@ public class WebSecurityConfig {
                 .csrf(csrf -> csrf
                         .csrfTokenRepository(cookieCsrfTokenRepository())
                         // Only endpoints with unsafe methods that are authenticated some other
-                        // way than by cookie. /userinfo and /.well-known/** were redundant here
-                        // (GET-only, and CsrfFilter doesn't touch safe methods anyway).
-                        .ignoringRequestMatchers("/token", "/token/introspect", "/token/revoke", "/admin/**"))
+                        // way than by cookie. /.well-known/** is GET-only, so CsrfFilter never
+                        // touches it. /userinfo IS here: OIDC Core 1.0 §5.3.1 requires POST as
+                        // well as GET, and that POST carries a Bearer token, not a session
+                        // cookie — without the exemption every compliant client's POST /userinfo
+                        // was rejected with 403 before the controller ever ran.
+                        .ignoringRequestMatchers("/token", "/token/introspect", "/token/revoke",
+                                "/userinfo", "/admin/**"))
                 .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
                 // /admin/** is protected by AdminApiKeyFilter, not Spring Security rules — the
                 // rest of the API authorizes itself with OAuth logic inside the controllers

@@ -1,5 +1,6 @@
 package com.oauthserver.web.ratelimit;
 
+import com.oauthserver.web.http.RequestPaths;
 import com.oauthserver.web.security.ClientCredentials;
 import io.github.bucket4j.Bandwidth;
 import io.github.bucket4j.BucketConfiguration;
@@ -48,8 +49,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
+        String path = RequestPaths.of(request);
         Rule rule = RULES.stream()
-                .filter(r -> r.path().equals(request.getRequestURI()))
+                .filter(r -> r.path().equals(path))
                 .findFirst()
                 .orElse(null);
         if (rule == null) {

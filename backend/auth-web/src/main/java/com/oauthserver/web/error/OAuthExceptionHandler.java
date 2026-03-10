@@ -8,7 +8,9 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.http.HttpMethod;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -16,6 +18,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Error format compliant with RFC 6749 §5.2 for all JSON endpoints (/token,
@@ -44,6 +47,26 @@ public class OAuthExceptionHandler {
             MethodArgumentTypeMismatchException.class})
     public ResponseEntity<Map<String, String>> handleMalformedRequest(Exception e) {
         return respond(OAuthErrorCode.INVALID_REQUEST, e.getMessage());
+    }
+
+    /**
+     * RFC 9110 §15.5.6: a request to a known path with an unsupported method is a 405 with an
+     * {@code Allow} header — not a 500. Without this it fell through to the catch-all below,
+     * so a bare {@code GET /token} (a scanner, a curious browser, a mistyped curl) answered
+     * {@code server_error} AND logged at ERROR, turning routine client mistakes into alert noise.
+     */
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<Map<String, String>> handleMethodNotAllowed(HttpRequestMethodNotSupportedException e) {
+        Map<String, String> body = new LinkedHashMap<>();
+        body.put("error", OAuthErrorCode.INVALID_REQUEST.wireValue());
+        body.put("error_description", "Method not allowed");
+
+        ResponseEntity.BodyBuilder builder = ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED);
+        Set<HttpMethod> supported = e.getSupportedHttpMethods();
+        if (supported != null && !supported.isEmpty()) {
+            builder.allow(supported.toArray(new HttpMethod[0]));
+        }
+        return builder.body(body);
     }
 
     /**

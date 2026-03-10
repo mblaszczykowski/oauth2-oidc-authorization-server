@@ -1,5 +1,6 @@
 package com.oauthserver.web.security;
 
+import com.oauthserver.web.http.RequestPaths;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -35,6 +36,9 @@ public class AdminApiKeyFilter extends OncePerRequestFilter {
 
     public static final String HEADER = "X-Admin-Api-Key";
 
+    private static final String ADMIN_PREFIX = "/admin";
+    private static final String EVENTS_PATH = "/admin/events";
+
     private final byte[] expectedKey;
 
     public AdminApiKeyFilter(@Value("${oauth.admin-api-key:}") String adminApiKey) {
@@ -44,7 +48,7 @@ public class AdminApiKeyFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         // A preflight carries none of our custom headers — it must pass through to CORS handling.
-        return !request.getRequestURI().startsWith("/admin/")
+        return !RequestPaths.isUnder(request, ADMIN_PREFIX)
                 || HttpMethod.OPTIONS.matches(request.getMethod());
     }
 
@@ -55,7 +59,7 @@ public class AdminApiKeyFilter extends OncePerRequestFilter {
         // the query string. Scoped EXCLUSIVELY to /admin/events, so the key doesn't end up in
         // access logs for ordinary API calls.
         String presented = request.getHeader(HEADER);
-        if (presented == null && "/admin/events".equals(request.getRequestURI())) {
+        if (presented == null && EVENTS_PATH.equals(RequestPaths.of(request))) {
             presented = request.getParameter("api_key");
         }
         if (!isAuthorized(presented)) {
