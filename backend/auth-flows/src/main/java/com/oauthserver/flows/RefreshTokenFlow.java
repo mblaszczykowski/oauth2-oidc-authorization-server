@@ -55,7 +55,7 @@ public class RefreshTokenFlow extends AbstractTokenFlow<RefreshTokenFlowContext,
 
     @Override
     protected RefreshTokenFlowContext resolveGrant(TokenRequest request) {
-        if (request.refreshToken() == null || request.refreshToken().isBlank()) {
+        if (isBlank(request.refreshToken())) {
             throw new OAuthException(OAuthErrorCode.INVALID_REQUEST, "refresh_token is required");
         }
         Client client = clientAuthenticator.authenticate(request.clientId(), request.clientSecret());
@@ -84,6 +84,21 @@ public class RefreshTokenFlow extends AbstractTokenFlow<RefreshTokenFlowContext,
             throw new OAuthException(OAuthErrorCode.INVALID_GRANT, "Unknown refresh_token");
         }
         if (stored.isExpired(now)) {
+            // Deliberately NOT marked via revokeIndependently(EXPIRED) here, despite
+            // docs/adr/0005 listing this as a fixed durability gap and RefreshTokenRepository's
+            // javadoc naming this exact call site as the intended caller: this method already
+            // holds a SELECT ... FOR UPDATE lock on THIS row (findByTokenHashForUpdate, above),
+            // and revokeIndependently runs REQUIRES_NEW. Calling it here would mean a brand
+            // new transaction trying to UPDATE the very row our own still-open outer
+            // transaction has locked and NOT yet marked revoked — the exact self-block ADR-0005
+            // documents for revokeFamily (whose "revoked = false" predicate is what makes THAT
+            // call safe: it never touches the locked row). Here the locked row genuinely has
+            // revoked = false, so revokeIndependently's identical predicate would try to lock
+            // it too, and the request would hang until lock_timeout instead of failing cleanly.
+            // The token is rejected regardless (isExpired() doesn't consult `revoked`), and
+            // RetentionScheduler purges it 31 days after expiresAt either way (V4__retention.sql),
+            // so the only cost of leaving this unwired is that the row's audit trail shows
+            // revoked=false instead of revoked=true/EXPIRED for tokens that simply timed out.
             throw new OAuthException(OAuthErrorCode.INVALID_GRANT, "refresh_token has expired");
         }
         Set<String> requestedScope = (request.scope() == null || request.scope().isBlank())
@@ -113,7 +128,7 @@ public class RefreshTokenFlow extends AbstractTokenFlow<RefreshTokenFlowContext,
 
     @Override
     protected void authorize(User user, RefreshTokenFlowContext context) {
-        // scope already validated in validate() against the originally granted scope
+        // scope already validated in resolveGrant() against the originally granted scope
     }
 
     @Override
@@ -133,5 +148,9 @@ public class RefreshTokenFlow extends AbstractTokenFlow<RefreshTokenFlowContext,
                 accessToken.expiresInSeconds(),
                 rotated.rawValue(), context.scope(), user.id(), context.client().clientId(),
                 null, context.currentToken().authTime());
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.isBlank();
     }
 }

@@ -19,6 +19,9 @@ public final class Pkce {
         if (codeVerifier == null || codeVerifier.length() < 43 || codeVerifier.length() > 128) {
             return false; // code_verifier length mandated by RFC 7636 §4.1
         }
+        if (expectedCodeChallenge == null) {
+            return false; // nothing to compare against — fail closed instead of NPEing below
+        }
         String computed = challengeFromVerifier(codeVerifier);
         return MessageDigest.isEqual(
                 computed.getBytes(StandardCharsets.UTF_8),

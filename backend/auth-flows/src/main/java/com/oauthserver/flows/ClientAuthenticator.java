@@ -6,6 +6,8 @@ import com.oauthserver.core.model.Client;
 import com.oauthserver.core.port.ClientRepository;
 import com.oauthserver.core.port.SecretVerifier;
 
+import java.util.Optional;
+
 /** Client authentication at /token (client_secret_basic/post, or "none" for public+PKCE) —
  *  shared across all three grant types, so it's factored out of the Template Method. */
 public final class ClientAuthenticator {
@@ -13,9 +15,20 @@ public final class ClientAuthenticator {
     private final ClientRepository clientRepository;
     private final SecretVerifier secretVerifier;
 
+    /**
+     * A dummy hash with a real Argon2id cost, verified against on EVERY call — even when
+     * client_id doesn't exist, or belongs to a public client with no hash of its own. Same
+     * principle as {@code AuthorizationRequestService.dummyPasswordHash}: without this, an
+     * unknown client_id returned instantly while a known confidential client with a wrong
+     * secret paid the full Argon2id cost — a single-request-readable client-enumeration oracle
+     * on /token, /token/introspect and /token/revoke (found during a manual audit).
+     */
+    private final String dummyClientSecretHash;
+
     public ClientAuthenticator(ClientRepository clientRepository, SecretVerifier secretVerifier) {
         this.clientRepository = clientRepository;
         this.secretVerifier = secretVerifier;
+        this.dummyClientSecretHash = secretVerifier.encode("dummy-secret-for-constant-time-client-auth");
     }
 
     // One, deliberately identical message for "unknown client_id" and "wrong secret" — RFC
@@ -43,14 +56,21 @@ public final class ClientAuthenticator {
         if (clientId == null || clientId.isBlank()) {
             throw new OAuthException(OAuthErrorCode.INVALID_CLIENT, GENERIC_AUTH_FAILURE);
         }
-        Client client = clientRepository.findByClientId(clientId)
-                .orElseThrow(() -> new OAuthException(OAuthErrorCode.INVALID_CLIENT, GENERIC_AUTH_FAILURE));
+        Optional<Client> maybeClient = clientRepository.findByClientId(clientId);
 
-        if (client.confidential()) {
-            if (clientSecret == null || client.clientSecretHash() == null
-                    || !secretVerifier.matches(clientSecret, client.clientSecretHash())) {
-                throw new OAuthException(OAuthErrorCode.INVALID_CLIENT, GENERIC_AUTH_FAILURE);
-            }
+        // The secret is ALWAYS verified against SOME hash — the client's real one if it has
+        // one, dummyClientSecretHash otherwise — so an unknown client_id costs exactly as much
+        // as a known confidential client with a wrong secret. Computed unconditionally, before
+        // branching on whether the client was even found.
+        String hashToCheck = maybeClient.map(Client::clientSecretHash).orElse(dummyClientSecretHash);
+        boolean secretMatches = secretVerifier.matches(clientSecret, hashToCheck);
+
+        if (maybeClient.isEmpty()) {
+            throw new OAuthException(OAuthErrorCode.INVALID_CLIENT, GENERIC_AUTH_FAILURE);
+        }
+        Client client = maybeClient.get();
+        if (client.confidential() && !secretMatches) {
+            throw new OAuthException(OAuthErrorCode.INVALID_CLIENT, GENERIC_AUTH_FAILURE);
         }
         return client;
     }

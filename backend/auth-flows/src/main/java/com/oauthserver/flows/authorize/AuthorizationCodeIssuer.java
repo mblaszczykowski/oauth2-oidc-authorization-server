@@ -7,6 +7,7 @@ import com.oauthserver.core.port.AuthorizationCodeRepository;
 
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.UUID;
 
 /**
@@ -31,6 +32,7 @@ public final class AuthorizationCodeIssuer {
     /** @return the raw code; only its SHA-256 is ever saved to the store. */
     public String issue(AuthorizationSession session) {
         String rawCode = Hashes.randomToken();
+        Instant now = clock.instant();
         AuthorizationCode code = new AuthorizationCode(
                 UUID.randomUUID(),
                 Hashes.sha256Hex(rawCode),
@@ -43,8 +45,8 @@ public final class AuthorizationCodeIssuer {
                 session.nonce(),
                 session.authenticatedAt(),
                 false,
-                clock.instant().plus(codeTtl),
-                clock.instant());
+                now.plus(codeTtl),
+                now);
         codeRepository.save(code);
         return rawCode;
     }

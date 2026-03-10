@@ -57,7 +57,7 @@ public class ClientCredentialsFlow extends AbstractTokenFlow<ClientCredentialsFl
 
     @Override
     protected void authorize(Client principal, ClientCredentialsFlowContext context) {
-        // scope already validated in validate(); no additional authorization needed without an end user
+        // scope already validated in resolveGrant(); no additional authorization needed without an end user
     }
 
     @Override
