@@ -1,6 +1,7 @@
 package com.oauthserver.web.login;
 
 import com.oauthserver.core.model.AuthorizationSession;
+import com.oauthserver.core.model.Client;
 import com.oauthserver.flows.authorize.AuthorizationRequestService;
 import com.oauthserver.flows.authorize.LoginOutcome;
 import com.oauthserver.web.view.SimplePage;
@@ -31,11 +32,12 @@ public class LoginController {
 
     @GetMapping(value = "/login", produces = MediaType.TEXT_HTML_VALUE)
     public ResponseEntity<String> loginForm(@RequestParam("session") String session, CsrfToken csrfToken) {
-        if (authorizationRequestService.findSession(session).isEmpty()) {
+        Optional<AuthorizationSession> authzSession = authorizationRequestService.findSession(session);
+        if (authzSession.isEmpty()) {
             return SimplePage.sessionExpired();
         }
         return ResponseEntity.ok().contentType(MediaType.TEXT_HTML)
-                .body(renderForm(session, csrfToken, null));
+                .body(renderForm(session, authzSession.get(), csrfToken, null));
     }
 
     @PostMapping(value = "/login", consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE)
@@ -58,29 +60,37 @@ public class LoginController {
                     .build();
             case LoginOutcome.LockedOut ignored -> ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                     .contentType(MediaType.TEXT_HTML)
-                    .body(renderForm(session, csrfToken,
+                    .body(renderForm(session, authzSession.get(), csrfToken,
                             "Too many failed sign-in attempts. Please try again in 15 minutes."));
             case LoginOutcome.InvalidCredentials ignored -> ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .contentType(MediaType.TEXT_HTML)
-                    .body(renderForm(session, csrfToken, "Incorrect username or password"));
+                    .body(renderForm(session, authzSession.get(), csrfToken, "Incorrect username or password"));
         };
     }
 
-    private String renderForm(String session, CsrfToken csrfToken, String error) {
+    private String renderForm(String session, AuthorizationSession authzSession, CsrfToken csrfToken, String error) {
+        // The client name is untrusted (it comes from the client's own registration, same as
+        // on the consent screen) — SimplePage.esc() wraps it below, same discipline as everywhere
+        // else in this file.
+        String clientName = authorizationRequestService.findClient(authzSession).map(Client::name).orElse(null);
+        String subtitle = clientName != null
+                ? "Continue to <strong>" + SimplePage.esc(clientName) + "</strong>"
+                : "Sign in to continue";
         String errorHtml = error != null ? "<p class=\"error\">" + SimplePage.esc(error) + "</p>" : "";
         String body = """
                 <h1>Sign in</h1>
+                <p class="subtitle">%s</p>
                 %s
                 <form method="post" action="/login">
                     <input type="hidden" name="session" value="%s">
                     <input type="hidden" name="%s" value="%s">
-                    <label>Username</label>
-                    <input type="text" name="username" autofocus required>
-                    <label>Password</label>
-                    <input type="password" name="password" required>
+                    <label for="username">Username</label>
+                    <input id="username" type="text" name="username" autocomplete="username" autofocus required>
+                    <label for="password">Password</label>
+                    <input id="password" type="password" name="password" autocomplete="current-password" required>
                     <button type="submit">Sign in</button>
                 </form>
-                """.formatted(errorHtml, SimplePage.esc(session),
+                """.formatted(subtitle, errorHtml, SimplePage.esc(session),
                         SimplePage.esc(csrfToken.getParameterName()), SimplePage.esc(csrfToken.getToken()));
         return SimplePage.wrap("Sign in", body);
     }

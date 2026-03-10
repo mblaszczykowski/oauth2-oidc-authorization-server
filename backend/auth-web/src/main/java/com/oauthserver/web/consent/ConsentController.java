@@ -104,19 +104,25 @@ public class ConsentController {
             // esc(): scope comes from the client's registration, i.e. from outside this code.
             scopeList.append("<li>").append(SimplePage.esc(scopeDescription(scope))).append("</li>");
         }
+        // The initial is a character out of client.name(), which is just as untrusted as the
+        // name itself — esc() below covers it the same way it covers the name.
+        String initial = client.name().isBlank() ? "?" : client.name().substring(0, 1).toUpperCase();
         String body = """
+                <div class="client-mark">%s</div>
                 <h1>%s is requesting access</h1>
+                <p class="subtitle">This will let it act on your behalf with the permissions below.</p>
                 <ul class="scope-list">%s</ul>
                 <form method="post" action="/consent">
                     <input type="hidden" name="session" value="%s">
                     <input type="hidden" name="%s" value="%s">
                     <div class="actions">
-                        <button type="submit" name="approved" value="true">Allow</button>
                         <button type="submit" name="approved" value="false" class="deny">Deny</button>
+                        <button type="submit" name="approved" value="true">Allow</button>
                     </div>
                 </form>
-                """.formatted(SimplePage.esc(client.name()), scopeList, SimplePage.esc(session),
-                        SimplePage.esc(csrfToken.getParameterName()), SimplePage.esc(csrfToken.getToken()));
+                """.formatted(SimplePage.esc(initial), SimplePage.esc(client.name()), scopeList,
+                        SimplePage.esc(session), SimplePage.esc(csrfToken.getParameterName()),
+                        SimplePage.esc(csrfToken.getToken()));
         return SimplePage.wrap("Consent", body);
     }
 
@@ -125,6 +131,7 @@ public class ConsentController {
             case "openid" -> "Confirm your identity";
             case "profile" -> "Basic profile information (username)";
             case "email" -> "Email address";
+            case "admin" -> "Administer this server (clients, audit log, signing keys)";
             default -> scope;
         };
     }
