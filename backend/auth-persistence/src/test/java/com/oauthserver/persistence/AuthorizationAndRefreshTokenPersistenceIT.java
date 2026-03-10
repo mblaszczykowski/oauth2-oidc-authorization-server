@@ -37,9 +37,8 @@ import java.util.stream.IntStream;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Testy integracyjne na PRAWDZIWYM Postgresie (Testcontainers) — weryfikują dokładnie to, czego
- * test jednostkowy z mockiem/atrapą nie może: rzeczywistą atomowość SQL-a pod współbieżnością
- * (przypadki brzegowe bezpieczeństwa).
+ * Integration tests against a REAL Postgres (Testcontainers) — verify exactly what a unit
+ * test with a mock/stub cannot: real SQL atomicity under concurrency (security edge cases).
  */
 @Testcontainers
 @SpringBootTest(classes = TestApplication.class)
@@ -91,10 +90,29 @@ class AuthorizationAndRefreshTokenPersistenceIT {
         assertThat(executor.awaitTermination(10, TimeUnit.SECONDS)).isTrue();
 
         long successCount = results.stream().map(this::getUnchecked).filter(Boolean::booleanValue).count();
-        assertThat(successCount).as("dokładnie jedno z %d równoległych wywołań powinno zużyć kod", concurrency).isEqualTo(1);
+        assertThat(successCount).as("exactly one of %d concurrent calls should consume the code", concurrency).isEqualTo(1);
 
-        // Kod pozostaje "zużyty" i nie da się go wymienić ponownie.
+        // The code stays "consumed" and cannot be exchanged again.
         assertThat(codeRepository.consumeByCodeHash(codeHash)).isEmpty();
+    }
+
+    @Test
+    // authorization_codes.scope is a Postgres TEXT[] bound via Connection.createArrayOf and
+    // read back via ResultSet.getArray — every other test in this file only ever uses a
+    // single-element scope, which wouldn't catch a binding/ordering bug specific to multiple
+    // elements. This is the one place that actually exercises more than one.
+    void multiValueScopeRoundTripsThroughRealPostgresArrayBinding() {
+        Client client = seedClient("multi-scope-client");
+        User user = seedUser("multi-scope-user");
+        String codeHash = Hashes.sha256Hex("multi-scope-code");
+        Set<String> scope = Set.of("openid", "profile", "email");
+
+        codeRepository.save(new AuthorizationCode(UUID.randomUUID(), codeHash, client.clientId(), user.id(),
+                "https://app.example.com/callback", scope, "challenge", CodeChallengeMethod.S256,
+                null, Instant.now(), false, Instant.now().plusSeconds(60), Instant.now()));
+
+        AuthorizationCode consumed = codeRepository.consumeByCodeHash(codeHash).orElseThrow();
+        assertThat(consumed.scope()).containsExactlyInAnyOrder("openid", "profile", "email");
     }
 
     @Test
@@ -111,12 +129,12 @@ class AuthorizationAndRefreshTokenPersistenceIT {
     }
 
     @Test
-    // Celowo BEZ @Transactional na metodzie testowej: każde wywołanie repozytorium poniżej
-    // samo zarządza swoją transakcją (save() z SimpleJpaRepository, findByTokenHashForUpdate
-    // i revokeFamily jawnie @Transactional na poziomie repozytorium) — dokładnie tak, jak w
-    // produkcji te operacje dzieją się w osobnych requestach/transakcjach, nie w jednej wielkiej.
-    // Owinięcie testu w jedną @Transactional ukrywałoby child/root przed REQUIRES_NEW
-    // transakcją revokeFamily (READ COMMITTED nie widzi niezacommitowanych wierszy).
+    // Deliberately WITHOUT @Transactional on the test method: every repository call below
+    // manages its own transaction (save() from SimpleJpaRepository, findByTokenHashForUpdate
+    // and revokeFamily explicitly @Transactional at the repository level) — exactly like in
+    // production, where these operations happen in separate requests/transactions, not one
+    // big one. Wrapping the test in a single @Transactional would hide child/root from
+    // revokeFamily's REQUIRES_NEW transaction (READ COMMITTED doesn't see uncommitted rows).
     void refreshTokenRotationAndFamilyRevocationWorkOnRealDatabase() {
         Client client = seedClient("refresh-client");
         User user = seedUser("refresh-user");
@@ -133,16 +151,16 @@ class AuthorizationAndRefreshTokenPersistenceIT {
 
         refreshTokenRepository.markRevoked(root.id(), RevocationReason.ROTATED);
 
-        // findByTokenHash (bez blokady) — tu tylko odczytujemy stan. Blokada ma własny test
-        // (pessimisticLockIsActuallyHeldForTheCallersTransaction), bo findByTokenHashForUpdate
-        // jest teraz MANDATORY i poza transakcją rzuca.
+        // findByTokenHash (no lock) — we're only reading state here. Locking has its own test
+        // (pessimisticLockIsActuallyHeldForTheCallersTransaction), because findByTokenHashForUpdate
+        // is now MANDATORY and throws outside a transaction.
         Optional<RefreshToken> reloadedRoot = refreshTokenRepository.findByTokenHash(root.tokenHash());
         assertThat(reloadedRoot).isPresent();
         assertThat(reloadedRoot.get().revoked()).isTrue();
         assertThat(reloadedRoot.get().revokedReason()).isEqualTo(RevocationReason.ROTATED);
 
         int revokedCount = refreshTokenRepository.revokeFamily(familyId, RevocationReason.REUSE_DETECTED);
-        assertThat(revokedCount).isEqualTo(1); // tylko "child" nie był jeszcze revoked
+        assertThat(revokedCount).isEqualTo(1); // only "child" wasn't revoked yet
 
         assertThat(refreshTokenRepository.findByTokenHash(child.tokenHash()))
                 .get()
