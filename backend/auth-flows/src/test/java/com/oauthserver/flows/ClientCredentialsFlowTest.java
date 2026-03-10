@@ -44,7 +44,7 @@ class ClientCredentialsFlowTest {
         KeyEncryptionService encryptionService = new AesGcmKeyEncryptionService(kek);
         keyRepository.save(new SigningKeyFactory(encryptionService, clock).generate(com.oauthserver.core.model.SigningAlgorithm.RS256));
         AccessTokenIssuer accessTokenIssuer = new AccessTokenIssuer(
-                new SigningKeyResolver(keyRepository, encryptionService), "https://auth.test", Duration.ofMinutes(10), clock);
+                new SigningKeyResolver(keyRepository, encryptionService, clock), "https://auth.test", Duration.ofMinutes(10), clock);
 
         ClientAuthenticator clientAuthenticator = new ClientAuthenticator(clientRepository, new PlainSecretVerifier());
         publishedEvents = new ArrayList<>();

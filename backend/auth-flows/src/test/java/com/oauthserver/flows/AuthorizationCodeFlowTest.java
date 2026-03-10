@@ -72,7 +72,7 @@ class AuthorizationCodeFlowTest {
         SigningKeyFactory keyFactory = new SigningKeyFactory(encryptionService, clock);
         keyRepository.save(keyFactory.generate(com.oauthserver.core.model.SigningAlgorithm.RS256));
         AccessTokenIssuer accessTokenIssuer = new AccessTokenIssuer(
-                new SigningKeyResolver(keyRepository, encryptionService), "https://auth.test", Duration.ofMinutes(10), clock);
+                new SigningKeyResolver(keyRepository, encryptionService, clock), "https://auth.test", Duration.ofMinutes(10), clock);
         RefreshTokenIssuer refreshTokenIssuer = new RefreshTokenIssuer(refreshTokenRepository, "pepper",
                 Duration.ofDays(14), Duration.ofDays(30), clock);
 

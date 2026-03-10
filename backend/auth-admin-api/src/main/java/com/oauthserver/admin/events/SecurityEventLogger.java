@@ -19,8 +19,18 @@ public class SecurityEventLogger {
 
     private static final Logger log = LoggerFactory.getLogger("security.audit");
 
+    /** Isolated for the same reason as {@link AuditPersistenceListener}: a logging backend
+     *  (a full disk, an unreachable log shipper) must never be able to fail a token issuance. */
     @EventListener
     public void onEvent(AuthEvent event) {
+        try {
+            write(event);
+        } catch (RuntimeException e) {
+            log.warn("Failed to write the security log entry for event type={}", event.type(), e);
+        }
+    }
+
+    private void write(AuthEvent event) {
         switch (event) {
             case AuthEvent.ReuseDetected e -> log.warn(
                     "event={} clientId={} userId={} familyId={} — refresh token reuse detected, family revoked",

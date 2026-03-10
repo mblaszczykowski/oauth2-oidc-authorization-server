@@ -12,6 +12,9 @@ import java.security.interfaces.ECPrivateKey;
 import java.security.interfaces.RSAPrivateKey;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.text.ParseException;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -20,8 +23,27 @@ import java.util.concurrent.ConcurrentHashMap;
  *  key exists in memory as an object ready for signing. */
 public final class SigningKeyResolver {
 
+    /**
+     * How long the resolver will trust its idea of WHICH key is active without re-asking the
+     * database.
+     * <p>
+     * The cache used to be invalidated purely by the {@code KeyRotated} event, on the reasoning
+     * that we know exactly when it goes stale. That holds on one instance. It does not hold in a
+     * cluster: rotation runs under an advisory lock so only ONE instance rotates and publishes
+     * the event, and with no expiry the others kept signing with the demoted key until they were
+     * restarted — producing tokens that became permanently unverifiable the moment that key
+     * reached RETIRED.
+     * <p>
+     * The cluster event bus now delivers that invalidation to every instance, so this window is
+     * a safety net rather than the primary mechanism: it bounds the damage if the bus is
+     * unavailable. It only costs one indexed SELECT per window — the expensive part (AES-GCM
+     * decryption and PKCS#8 parsing) stays cached by {@code kid} across the re-check.
+     */
+    private static final Duration MAX_ACTIVE_KID_STALENESS = Duration.ofSeconds(30);
+
     private final SigningKeyRepository repository;
     private final KeyEncryptionService encryptionService;
+    private final Clock clock;
 
     /**
      * Cache keyed by {@code kid}. Without it, EVERY token issuance did a round trip to the
@@ -35,17 +57,21 @@ public final class SigningKeyResolver {
      */
     private final Map<String, SigningKeyMaterial> materialByKid = new ConcurrentHashMap<>();
 
-    /** Kid of the currently active key; invalidated by the rotation event. */
+    /** Kid of the currently active key; invalidated by the rotation event, and re-checked at
+     *  least every {@link #MAX_ACTIVE_KID_STALENESS}. */
     private volatile String activeKid;
+    private volatile Instant activeKidValidUntil = Instant.MIN;
 
-    public SigningKeyResolver(SigningKeyRepository repository, KeyEncryptionService encryptionService) {
+    public SigningKeyResolver(SigningKeyRepository repository, KeyEncryptionService encryptionService, Clock clock) {
         this.repository = repository;
         this.encryptionService = encryptionService;
+        this.clock = clock;
     }
 
     public SigningKeyMaterial resolveActiveSigningKey() {
+        Instant now = clock.instant();
         String cachedKid = activeKid;
-        if (cachedKid != null) {
+        if (cachedKid != null && now.isBefore(activeKidValidUntil)) {
             SigningKeyMaterial cached = materialByKid.get(cachedKid);
             if (cached != null) {
                 return cached;
@@ -55,12 +81,14 @@ public final class SigningKeyResolver {
                 .orElseThrow(() -> new IllegalStateException("No active signing key — run the initial key rotation"));
         SigningKeyMaterial material = materialByKid.computeIfAbsent(key.kid(), ignored -> toMaterial(key));
         activeKid = key.kid();
+        activeKidValidUntil = now.plus(MAX_ACTIVE_KID_STALENESS);
         return material;
     }
 
     /** Called after rotation — see {@code SigningKeyCacheInvalidator} in auth-app. */
     public void invalidate() {
         activeKid = null;
+        activeKidValidUntil = Instant.MIN;
         materialByKid.clear();
     }
 

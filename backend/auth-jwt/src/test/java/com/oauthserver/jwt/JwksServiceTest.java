@@ -15,6 +15,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class JwksServiceTest {
 
+    private static final Clock CLOCK =
+            Clock.fixed(Instant.parse("2026-08-23T10:00:00Z"), ZoneOffset.UTC);
+
     private InMemorySigningKeyRepository repository;
     private SigningKeyFactory factory;
 
@@ -32,7 +35,7 @@ class JwksServiceTest {
         repository.save(factory.generate(SigningAlgorithm.RS256));
 
         @SuppressWarnings("unchecked")
-        var keys = (java.util.List<java.util.Map<String, Object>>) new JwksService(repository)
+        var keys = (java.util.List<java.util.Map<String, Object>>) new JwksService(repository, CLOCK)
                 .currentJwkSet().get("keys");
 
         // The single most important invariant of the whole module — and it was never asserted anywhere.
@@ -52,7 +55,7 @@ class JwksServiceTest {
         repository.save(retiring);
         repository.updateStatus(retiring.kid(), SigningKeyStatus.RETIRING, Instant.parse("2026-08-24T10:00:00Z"));
 
-        JwksService service = new JwksService(repository);
+        JwksService service = new JwksService(repository, CLOCK);
         assertThat(service.currentJwkSet().get("keys").toString()).contains(active.kid()).contains(retiring.kid());
 
         // RETIRED disappears from the JWKS — this is how rotation actually ends a key's life.
@@ -69,7 +72,7 @@ class JwksServiceTest {
 
         // Plenty of RP libraries filter keys by use === "sig"; without this field they find zero.
         @SuppressWarnings("unchecked")
-        var keys = (java.util.List<java.util.Map<String, Object>>) new JwksService(repository)
+        var keys = (java.util.List<java.util.Map<String, Object>>) new JwksService(repository, CLOCK)
                 .currentJwkSet().get("keys");
         assertThat(keys).singleElement().extracting(jwk -> jwk.get("use")).isEqualTo("sig");
     }

@@ -43,7 +43,7 @@ class IdTokenServiceTest {
         repository.save(new SigningKeyFactory(encryption, clock).generate(SigningAlgorithm.RS256));
 
         IdTokenService idTokenService = new IdTokenService(
-                new SigningKeyResolver(repository, encryption), "https://auth.test", Duration.ofMinutes(10), clock);
+                new SigningKeyResolver(repository, encryption, clock), "https://auth.test", Duration.ofMinutes(10), clock);
         User user = new User(UUID.randomUUID(), "alice", "alice@example.com", "hash", true, Instant.now());
 
         SignedJwt withEmail = idTokenService.issue(user, "demo-client", "nonce-abc", clock.instant().minus(1, ChronoUnit.MINUTES), Set.of("openid", "email"));

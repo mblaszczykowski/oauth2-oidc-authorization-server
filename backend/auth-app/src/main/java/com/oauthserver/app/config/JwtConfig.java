@@ -29,8 +29,9 @@ public class JwtConfig {
     }
 
     @Bean
-    public SigningKeyResolver signingKeyResolver(SigningKeyRepository repository, KeyEncryptionService keyEncryptionService) {
-        return new SigningKeyResolver(repository, keyEncryptionService);
+    public SigningKeyResolver signingKeyResolver(SigningKeyRepository repository,
+                                                  KeyEncryptionService keyEncryptionService, Clock clock) {
+        return new SigningKeyResolver(repository, keyEncryptionService, clock);
     }
 
     @Bean
@@ -39,8 +40,8 @@ public class JwtConfig {
     }
 
     @Bean
-    public JwksService jwksService(SigningKeyRepository repository) {
-        return new JwksService(repository);
+    public JwksService jwksService(SigningKeyRepository repository, Clock clock) {
+        return new JwksService(repository, clock);
     }
 
     @Bean

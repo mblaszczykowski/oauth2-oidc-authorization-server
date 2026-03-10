@@ -2,6 +2,8 @@ package com.oauthserver.admin.events;
 
 import com.oauthserver.core.event.AuthEvent;
 import io.micrometer.core.instrument.Counter;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
@@ -16,14 +18,26 @@ import org.springframework.stereotype.Component;
 @Component
 public class AuthEventMetrics {
 
+    private static final Logger log = LoggerFactory.getLogger(AuthEventMetrics.class);
+
     private final MeterRegistry registry;
 
     public AuthEventMetrics(MeterRegistry registry) {
         this.registry = registry;
     }
 
+    /** Isolated for the same reason as {@link AuditPersistenceListener}: a metrics backend
+     *  must never be able to fail a token issuance. */
     @EventListener
     public void onEvent(AuthEvent event) {
+        try {
+            record(event);
+        } catch (RuntimeException e) {
+            log.warn("Failed to record metrics for event type={}", event.type(), e);
+        }
+    }
+
+    private void record(AuthEvent event) {
         switch (event) {
             case AuthEvent.TokenIssued e -> Counter.builder("oauth.tokens.issued")
                     .tag("grant_type", e.grantType())
