@@ -6,6 +6,7 @@ import com.oauthserver.flows.authorize.AuthorizationDecision;
 import com.oauthserver.flows.authorize.AuthorizationRequestService;
 import com.oauthserver.web.view.RedirectResponses;
 import com.oauthserver.web.view.SimplePage;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -28,9 +29,12 @@ import java.util.Optional;
 public class ConsentController {
 
     private final AuthorizationRequestService authorizationRequestService;
+    private final String issuer;
 
-    public ConsentController(AuthorizationRequestService authorizationRequestService) {
+    public ConsentController(AuthorizationRequestService authorizationRequestService,
+                              @Value("${oauth.issuer}") String issuer) {
         this.authorizationRequestService = authorizationRequestService;
+        this.issuer = issuer;
     }
 
     @GetMapping(value = "/consent", produces = MediaType.TEXT_HTML_VALUE)
@@ -80,7 +84,7 @@ public class ConsentController {
 
         if (!approved) {
             authorizationRequestService.denyConsent(authzSession);
-            return RedirectResponses.found(authzSession.redirectUri(),
+            return RedirectResponses.authorizationResponse(issuer, authzSession.redirectUri(),
                     "error", "access_denied", "state", authzSession.state());
         }
 
@@ -90,7 +94,7 @@ public class ConsentController {
 
     private ResponseEntity<?> issueCode(AuthorizationSession authzSession) {
         AuthorizationDecision decision = authorizationRequestService.approve(authzSession);
-        return RedirectResponses.found(authzSession.redirectUri(),
+        return RedirectResponses.authorizationResponse(issuer, authzSession.redirectUri(),
                 "code", decision.rawCode(), "state", decision.state());
     }
 

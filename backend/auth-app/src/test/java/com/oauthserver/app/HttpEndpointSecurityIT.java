@@ -16,6 +16,8 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -40,10 +42,20 @@ import static org.assertj.core.api.Assertions.assertThat;
 @ActiveProfiles("demo")
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = "oauth.admin-api-key=" + HttpEndpointSecurityIT.ADMIN_KEY)
+        properties = {
+                "oauth.admin-api-key=" + HttpEndpointSecurityIT.ADMIN_KEY,
+                // The PAR tests exercise the real /authorize validation chain, so they need a
+                // registered client; the demo seed provides one (public + PKCE).
+                "oauth.demo-data-enabled=true"
+        })
 class HttpEndpointSecurityIT {
 
     static final String ADMIN_KEY = "test-admin-key";
+
+    private static final String DEMO_REDIRECT_URI = "http://localhost:5174/callback";
+    /** S256 challenge for an arbitrary fixed verifier — the value itself is irrelevant here,
+     *  only that /authorize's PKCE handler accepts a well-formed one. */
+    private static final String CODE_CHALLENGE = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
 
     @Container
     @ServiceConnection
@@ -145,6 +157,83 @@ class HttpEndpointSecurityIT {
         assertThat(response.body()).contains("invalid_request");
     }
 
+    // ---------------------------------------------------------------- RFC 9126 (PAR)
+
+    /**
+     * The full PAR round trip: push the request over the authenticated back channel, then hand
+     * only the opaque request_uri to the browser.
+     */
+    @Test
+    void aPushedAuthorizationRequestCanBeRedeemedAtTheAuthorizationEndpoint() throws Exception {
+        String requestUri = pushAuthorizationRequest();
+        assertThat(requestUri).startsWith("urn:ietf:params:oauth:request_uri:");
+
+        HttpResponse<String> authorize = get(
+                "/authorize?client_id=demo-client&request_uri=" + URLEncoder.encode(requestUri, StandardCharsets.UTF_8));
+
+        assertThat(authorize.statusCode()).as("a valid pushed request continues into the login step").isEqualTo(302);
+        assertThat(authorize.headers().firstValue("Location").orElseThrow()).startsWith("/login?session=");
+    }
+
+    /** RFC 9126 §4 — a request_uri is single-use. */
+    @Test
+    void aPushedAuthorizationRequestCannotBeRedeemedTwice() throws Exception {
+        String requestUri = pushAuthorizationRequest();
+        String path = "/authorize?client_id=demo-client&request_uri="
+                + URLEncoder.encode(requestUri, StandardCharsets.UTF_8);
+
+        assertThat(get(path).statusCode()).isEqualTo(302);
+        assertThat(get(path).statusCode())
+                .as("the second redemption must be rejected, not silently replayed")
+                .isEqualTo(400);
+    }
+
+    /** RFC 9126 §2.2 — the client_id at /authorize must match the one that pushed the request. */
+    @Test
+    void anotherClientCannotRedeemAPushedRequestUri() throws Exception {
+        String requestUri = pushAuthorizationRequest();
+
+        HttpResponse<String> response = get("/authorize?client_id=service-client&request_uri="
+                + URLEncoder.encode(requestUri, StandardCharsets.UTF_8));
+
+        assertThat(response.statusCode()).isEqualTo(400);
+    }
+
+    /** RFC 9126 §2.1 — a pushed request may not itself reference another pushed request. */
+    @Test
+    void aPushedRequestMayNotContainARequestUri() throws Exception {
+        HttpResponse<String> response = postForm("/par",
+                "client_id=demo-client&response_type=code&scope=openid"
+                        + "&redirect_uri=" + URLEncoder.encode(DEMO_REDIRECT_URI, StandardCharsets.UTF_8)
+                        + "&code_challenge=" + CODE_CHALLENGE + "&code_challenge_method=S256"
+                        + "&request_uri=urn:ietf:params:oauth:request_uri:smuggled");
+
+        assertThat(response.statusCode()).isEqualTo(400);
+        assertThat(response.body()).contains("invalid_request");
+    }
+
+    /** PAR runs the same validation chain as /authorize, so a bad request fails fast as JSON. */
+    @Test
+    void anInvalidPushedRequestIsRejectedAsJsonRatherThanStored() throws Exception {
+        HttpResponse<String> response = postForm("/par",
+                "client_id=demo-client&response_type=code&scope=openid"
+                        + "&redirect_uri=" + URLEncoder.encode("https://evil.example/cb", StandardCharsets.UTF_8)
+                        + "&code_challenge=" + CODE_CHALLENGE + "&code_challenge_method=S256");
+
+        assertThat(response.statusCode()).isEqualTo(400);
+        assertThat(response.body()).contains("error");
+    }
+
+    private String pushAuthorizationRequest() throws Exception {
+        HttpResponse<String> response = postForm("/par",
+                "client_id=demo-client&response_type=code&scope=openid"
+                        + "&redirect_uri=" + URLEncoder.encode(DEMO_REDIRECT_URI, StandardCharsets.UTF_8)
+                        + "&code_challenge=" + CODE_CHALLENGE + "&code_challenge_method=S256");
+
+        assertThat(response.statusCode()).as("PAR returns 201 Created, body was: %s", response.body()).isEqualTo(201);
+        return response.body().replaceAll(".*\"request_uri\"\\s*:\\s*\"([^\"]+)\".*", "$1");
+    }
+
     /** RFC 8414 — discovery must be reachable at both well-known locations. */
     @Test
     void discoveryIsServedAtBothWellKnownPaths() throws Exception {
@@ -156,6 +245,12 @@ class HttpEndpointSecurityIT {
 
     private HttpResponse<String> get(String path) throws IOException, InterruptedException {
         return send(request(path).GET().build());
+    }
+
+    private HttpResponse<String> postForm(String path, String body) throws IOException, InterruptedException {
+        return send(request(path)
+                .header("Content-Type", "application/x-www-form-urlencoded")
+                .POST(HttpRequest.BodyPublishers.ofString(body)).build());
     }
 
     /** {@code URI.create} keeps the path exactly as written — percent-escapes are NOT normalized. */

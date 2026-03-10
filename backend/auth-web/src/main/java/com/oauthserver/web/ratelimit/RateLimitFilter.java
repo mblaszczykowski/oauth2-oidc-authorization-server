@@ -36,6 +36,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
             new Rule("/token/introspect", 60, Duration.ofMinutes(1)),
             new Rule("/token/revoke", 60, Duration.ofMinutes(1)),
             new Rule("/authorize", 60, Duration.ofMinutes(1)),
+            new Rule("/par", 60, Duration.ofMinutes(1)),
             // /login wasn't rate-limited at all: lockout is per-username, so one password
             // sprayed across thousands of logins sailed through with zero throttling.
             new Rule("/login", 20, Duration.ofMinutes(1)));

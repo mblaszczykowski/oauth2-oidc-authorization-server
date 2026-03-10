@@ -11,7 +11,9 @@ import com.oauthserver.core.port.SecretVerifier;
 import com.oauthserver.core.port.UserRepository;
 import com.oauthserver.flows.AccessTokenIssuer;
 import com.oauthserver.flows.AuthorizationCodeFlow;
+import com.oauthserver.core.port.PushedAuthorizationRequestStore;
 import com.oauthserver.flows.ClientAuthenticator;
+import com.oauthserver.flows.authorize.PushedAuthorizationRequestService;
 import com.oauthserver.flows.ClientCredentialsFlow;
 import com.oauthserver.flows.DefaultTokenGrantStrategyFactory;
 import com.oauthserver.flows.RefreshTokenFlow;
@@ -36,6 +38,13 @@ public class FlowsConfig {
     @Bean
     public ClientAuthenticator clientAuthenticator(ClientRepository clientRepository, SecretVerifier secretVerifier) {
         return new ClientAuthenticator(clientRepository, secretVerifier);
+    }
+
+    @Bean
+    public PushedAuthorizationRequestService pushedAuthorizationRequestService(
+            ClientAuthenticator clientAuthenticator, PushedAuthorizationRequestStore store,
+            Clock clock, OAuthProperties properties) {
+        return new PushedAuthorizationRequestService(clientAuthenticator, store, clock, properties.parRequestTtl());
     }
 
     @Bean

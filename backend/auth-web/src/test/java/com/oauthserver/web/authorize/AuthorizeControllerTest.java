@@ -5,6 +5,7 @@ import com.oauthserver.core.model.GrantType;
 import com.oauthserver.core.model.TokenEndpointAuthMethod;
 import com.oauthserver.core.port.ClientRepository;
 import com.oauthserver.flows.authorize.AuthorizationRequestService;
+import com.oauthserver.flows.authorize.PushedAuthorizationRequestService;
 import com.oauthserver.pipeline.AuthorizePipelineFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -26,18 +27,23 @@ import static org.mockito.Mockito.when;
 
 class AuthorizeControllerTest {
 
+    private static final String ISSUER = "https://auth.test";
+
     private static final String REDIRECT_URI = "https://app.example.com/callback";
     private static final String CODE_CHALLENGE = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLM123";
 
     private ClientRepository clientRepository;
     private AuthorizationRequestService authorizationRequestService;
+    private PushedAuthorizationRequestService pushedAuthorizationRequestService;
     private AuthorizeController controller;
 
     @BeforeEach
     void setUp() {
         clientRepository = mock(ClientRepository.class);
         authorizationRequestService = mock(AuthorizationRequestService.class);
-        controller = new AuthorizeController(new AuthorizePipelineFactory(clientRepository), authorizationRequestService);
+        pushedAuthorizationRequestService = mock(PushedAuthorizationRequestService.class);
+        controller = new AuthorizeController(new AuthorizePipelineFactory(clientRepository),
+                authorizationRequestService, pushedAuthorizationRequestService, ISSUER);
 
         Client client = new Client("demo-client", "secret", "Demo", true, Set.of(REDIRECT_URI),
                 Set.of(GrantType.AUTHORIZATION_CODE), Set.of("openid"),
@@ -49,7 +55,7 @@ class AuthorizeControllerTest {
 
     private ResponseEntity<?> authorize(String clientId, String redirectUri, String responseType, String state) {
         return controller.authorize(clientId, redirectUri, responseType, "openid", state,
-                CODE_CHALLENGE, "S256", null, null);
+                CODE_CHALLENGE, "S256", null, null, null);
     }
 
     @Test
@@ -75,7 +81,7 @@ class AuthorizeControllerTest {
     @Test
     void unknownClientReturnsJsonWhenTheCallerAsksForIt() {
         ResponseEntity<?> response = controller.authorize("ghost", REDIRECT_URI, "code", "openid", "xyz",
-                CODE_CHALLENGE, "S256", null, MediaType.APPLICATION_JSON_VALUE);
+                CODE_CHALLENGE, "S256", null, null, MediaType.APPLICATION_JSON_VALUE);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(response.getBody()).asInstanceOf(org.assertj.core.api.InstanceOfAssertFactories.MAP)
@@ -114,6 +120,24 @@ class AuthorizeControllerTest {
         assertThat(location).contains("error=unsupported_response_type");
         assertThat(location).contains("state=xyz");
         assertThat(location).as("an error must never carry a code").doesNotContain("code=");
+    }
+
+    @Test
+    void everyRedirectedErrorCarriesTheIssuerSoTheClientCanDetectAMixUp() {
+        // RFC 9207: without iss, a client registered at more than one authorization server
+        // cannot tell which one a response came from — the premise of the mix-up attack.
+        ResponseEntity<?> response = authorize("demo-client", REDIRECT_URI, "token", "xyz");
+
+        assertThat(response.getHeaders().getLocation().toString())
+                .contains("iss=" + ISSUER.replace(":", "%3A").replace("/", "%2F"));
+    }
+
+    @Test
+    void anAbsentStateIsOmittedRatherThanEchoedBackEmpty() {
+        // RFC 6749 §4.1.2.1 returns state "if present"; state= told the client nothing.
+        ResponseEntity<?> response = authorize("demo-client", REDIRECT_URI, "token", null);
+
+        assertThat(response.getHeaders().getLocation().toString()).doesNotContain("state=");
     }
 
     @Test
