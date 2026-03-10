@@ -3,21 +3,21 @@ package com.oauthserver.flows.authorize;
 import com.oauthserver.core.model.AuthorizationSession;
 
 /**
- * Wynik próby logowania w kontekście konkretnej sesji /authorize. Sealed, żeby kontroler
- * musiał obsłużyć każdy przypadek — wcześniej rozróżnienie "zablokowany" vs "złe hasło"
- * żyło w kontrolerze jako ciąg ifów.
+ * Result of a login attempt in the context of a specific /authorize session. Sealed so the
+ * controller is forced to handle every case — the "locked out" vs. "wrong password"
+ * distinction used to live in the controller as a chain of ifs.
  */
 public sealed interface LoginOutcome {
 
-    /** Uwierzytelniono; sesja jest już zapisana ze związanym userId. */
+    /** Authenticated; the session is already saved with an associated userId. */
     record Success(AuthorizationSession session) implements LoginOutcome {
     }
 
-    /** Zły login albo złe hasło — celowo NIE rozróżniamy (enumeracja użytkowników). */
+    /** Wrong username or wrong password — deliberately NOT distinguished (user enumeration). */
     record InvalidCredentials() implements LoginOutcome {
     }
 
-    /** Przekroczony limit nieudanych prób dla tej nazwy użytkownika. */
+    /** Too many failed attempts for this username. */
     record LockedOut() implements LoginOutcome {
     }
 }

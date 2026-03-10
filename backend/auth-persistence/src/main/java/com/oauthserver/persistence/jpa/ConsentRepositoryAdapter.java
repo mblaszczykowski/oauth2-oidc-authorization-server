@@ -19,14 +19,14 @@ public class ConsentRepositoryAdapter implements ConsentRepository {
     }
 
     /**
-     * Upsert po kluczu naturalnym. Tabela ma {@code UNIQUE (user_id, client_id)}, a encja ma
-     * nadawane z zewnątrz {@code @Id} bez generatora — więc {@code save()} z nowym UUID zawsze
-     * szedł ścieżką INSERT i wywracał się na constraincie. Reachable w normalnym użyciu: zgoda
-     * wygasa po 90 dniach albo klient prosi o szerszy scope niż poprzednio zaakceptowany, wtedy
-     * formularz zgody pokazuje się ponownie i jego zatwierdzenie kończyło się 500 (potwierdzone
-     * empirycznie: duplicate key value violates unique constraint).
+     * Upsert by natural key. The table has {@code UNIQUE (user_id, client_id)}, and the entity
+     * has an externally-assigned {@code @Id} with no generator — so {@code save()} with a fresh
+     * UUID always took the INSERT path and blew up on the constraint. Reachable in normal use:
+     * consent expires after 90 days, or the client asks for a wider scope than previously
+     * granted — the consent form is shown again, and approving it ended in a 500 (confirmed
+     * empirically: duplicate key value violates unique constraint).
      * <p>
-     * Ten sam wzorzec, co w {@link ClientRepositoryAdapter#save} — tam był, tutaj go brakowało.
+     * The same pattern as in {@link ClientRepositoryAdapter#save} — present there, missing here.
      */
     @Override
     public Consent save(Consent consent) {

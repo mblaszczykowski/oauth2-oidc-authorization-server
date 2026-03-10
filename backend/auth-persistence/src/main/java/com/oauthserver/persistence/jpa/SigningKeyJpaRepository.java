@@ -6,8 +6,8 @@ import java.util.List;
 import java.util.Optional;
 
 interface SigningKeyJpaRepository extends JpaRepository<SigningKeyEntity, String> {
-    /** ORDER BY: przy przejściowo dwóch kluczach ACTIVE wybór musi być deterministyczny,
-     *  a nie zależny od kolejności zwracanej przez Postgresa. */
+    /** ORDER BY: if there are transiently two ACTIVE keys, the choice must be deterministic,
+     *  not dependent on the order Postgres happens to return rows in. */
     Optional<SigningKeyEntity> findFirstByStatusOrderByActiveFromDesc(String status);
 
     List<SigningKeyEntity> findByStatusIn(List<String> statuses);

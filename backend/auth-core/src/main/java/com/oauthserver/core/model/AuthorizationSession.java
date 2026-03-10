@@ -5,9 +5,10 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Stan pomiędzy {@code GET /authorize} -> {@code /login} -> {@code /consent}. Żyje wyłącznie
- * w Valkey (TTL, patrz stan krótkożyciowy w Valkey) — celowo nie ma odpowiednika w Postgresie, bo to dane
- * krótkożyciowe i nigdy nie muszą przetrwać restartu procesu tak jak refresh tokeny.
+ * State between {@code GET /authorize} -> {@code /login} -> {@code /consent}. Lives entirely
+ * in Valkey (TTL-bound, short-lived state) — deliberately has no Postgres counterpart, since
+ * this data is short-lived and never needs to survive a process restart the way refresh
+ * tokens do.
  */
 public record AuthorizationSession(
         String id,
@@ -19,8 +20,8 @@ public record AuthorizationSession(
         CodeChallengeMethod codeChallengeMethod,
         String nonce,
         UUID userId,
-        /** Moment faktycznego uwierzytelnienia użytkownika — źródło claimu {@code auth_time}
-         *  w ID Tokenie. {@code null} dopóki sesja nie jest uwierzytelniona. */
+        /** The moment the user actually authenticated — the source of the {@code auth_time}
+         *  claim in the ID Token. {@code null} until the session is authenticated. */
         Instant authenticatedAt,
         Instant createdAt,
         Instant expiresAt
@@ -28,10 +29,6 @@ public record AuthorizationSession(
 
     public AuthorizationSession {
         requestedScope = Set.copyOf(requestedScope);
-    }
-
-    public boolean isExpired(Instant now) {
-        return now.isAfter(expiresAt);
     }
 
     public boolean isAuthenticated() {

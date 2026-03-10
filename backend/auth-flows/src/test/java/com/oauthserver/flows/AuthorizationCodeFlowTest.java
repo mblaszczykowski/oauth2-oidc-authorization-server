@@ -108,7 +108,12 @@ class AuthorizationCodeFlowTest {
         assertThat(response.clientId()).isEqualTo(client.clientId());
         assertThat(response.scope()).containsExactlyInAnyOrder("openid", "profile");
         assertThat(response.nonce()).isEqualTo("nonce-123");
-        assertThat(publishedEvents).hasSize(1).first().isInstanceOf(AuthEvent.TokenIssued.class);
+        assertThat(publishedEvents).singleElement().isInstanceOfSatisfying(AuthEvent.TokenIssued.class, e -> {
+            assertThat(e.clientId()).isEqualTo(client.clientId());
+            assertThat(e.userId()).isEqualTo(user.id().toString());
+            assertThat(e.grantType()).isEqualTo("authorization_code");
+            assertThat(e.jti()).isNotBlank();
+        });
     }
 
     @Test

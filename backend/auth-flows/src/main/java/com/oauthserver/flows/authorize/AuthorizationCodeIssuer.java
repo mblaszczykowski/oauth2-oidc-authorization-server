@@ -10,10 +10,11 @@ import java.time.Duration;
 import java.util.UUID;
 
 /**
- * Wydawanie authorization code — odpowiednik {@link com.oauthserver.flows.AccessTokenIssuer}
- * i {@link com.oauthserver.flows.RefreshTokenIssuer} po stronie /authorize. Wcześniej ta
- * logika (losowanie, hashowanie, TTL, przepisanie PKCE i nonce z sesji) siedziała wprost
- * w kontrolerze web — patrz ADR-0006.
+ * Issues authorization codes — the /authorize-side counterpart to
+ * {@link com.oauthserver.flows.AccessTokenIssuer} and
+ * {@link com.oauthserver.flows.RefreshTokenIssuer}. This logic (random generation, hashing,
+ * TTL, copying PKCE and nonce from the session) used to live directly in the web controller —
+ * see ADR-0006.
  */
 public final class AuthorizationCodeIssuer {
 
@@ -27,7 +28,7 @@ public final class AuthorizationCodeIssuer {
         this.clock = clock;
     }
 
-    /** @return surowy kod; w bazie zapisywany jest wyłącznie jego SHA-256. */
+    /** @return the raw code; only its SHA-256 is ever saved to the store. */
     public String issue(AuthorizationSession session) {
         String rawCode = Hashes.randomToken();
         AuthorizationCode code = new AuthorizationCode(

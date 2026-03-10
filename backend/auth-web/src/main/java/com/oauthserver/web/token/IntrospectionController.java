@@ -19,8 +19,8 @@ import java.text.ParseException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** RFC 7662 — resource server pyta, czy token jest ważny. Wołający uwierzytelnia się jak klient
- *  (ten sam mechanizm co /token) i może sondować WYŁĄCZNIE własne tokeny. */
+/** RFC 7662 — a resource server asks whether a token is valid. The caller authenticates as a
+ *  client (same mechanism as /token) and may probe ONLY its own tokens. */
 @RestController
 public class IntrospectionController {
 
@@ -50,9 +50,9 @@ public class IntrospectionController {
         try {
             JWTClaimsSet claims = jwtVerifier.verify(token, issuer, null, JwtType.ACCESS_TOKEN);
 
-            // RFC 7662 §4: serwer decyduje, czy wołający jest uprawniony do sondowania TEGO
-            // tokena. Bez tego dowolny zarejestrowany klient poznawał `sub` i scope cudzego
-            // użytkownika. Ten sam kształt odpowiedzi co dla nieznanego tokena — zero oracle'a.
+            // RFC 7662 §4: the server decides whether the caller is entitled to probe THIS
+            // token. Without this, any registered client could learn another user's `sub` and
+            // scope. Same response shape as for an unknown token — zero oracle.
             if (!caller.clientId().equals(claims.getStringClaim("client_id"))) {
                 return INACTIVE;
             }

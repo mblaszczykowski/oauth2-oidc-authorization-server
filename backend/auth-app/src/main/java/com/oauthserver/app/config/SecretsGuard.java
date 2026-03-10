@@ -7,19 +7,19 @@ import org.springframework.stereotype.Component;
 import java.util.Set;
 
 /**
- * Odmawia startu, jeśli deployment poza profilem {@code demo} nadal używa sekretów
- * zaszytych w repozytorium.
+ * Refuses to start if a deployment outside the {@code demo} profile is still using the
+ * secrets baked into the repository.
  * <p>
- * application.yml podaje działające wartości domyślne, żeby {@code docker compose up}
- * działało bez konfiguracji, i komentarz mówi, że MUSZĄ zostać nadpisane — ale nic tego nie
- * egzekwowało. Deployment, który zapomni jednej zmiennej środowiskowej, szyfrowałby wszystkie
- * klucze prywatne KEK-iem opublikowanym w repo, i wystartowałby bez jednego ostrzeżenia.
- * Zawężenie „udokumentowane” do „wymuszone” to tutaj około ośmiu linii.
+ * application.yml ships working default values so {@code docker compose up} works without
+ * any configuration, and a comment says they MUST be overridden — but nothing enforced that.
+ * A deployment that forgot a single environment variable would encrypt every private key with
+ * a KEK published in the repo, and start up without a single warning. Closing the gap between
+ * "documented" and "enforced" is about eight lines here.
  */
 @Component
 class SecretsGuard implements InitializingBean {
 
-    /** Wartości domyślne z application.yml — publiczne z definicji. */
+    /** Default values from application.yml — public by definition. */
     private static final Set<String> REPOSITORY_DEFAULTS = Set.of(
             "n3KxuG5OS6i1DFVpPfb9mK8hgTcb14T7Mbz/B1gLwzM=",
             "cumGlGWc4qVnLew0QxNoTuvJ0oKMfCln4+YhOkv90Ec=");
@@ -44,8 +44,8 @@ class SecretsGuard implements InitializingBean {
     private void requireOverridden(String envVar, String value) {
         if (REPOSITORY_DEFAULTS.contains(value)) {
             throw new IllegalStateException(
-                    envVar + " nadal ma wartość domyślną z repozytorium. Ustaw ją, albo uruchom "
-                            + "z profilem `demo`, jeśli to instancja demonstracyjna.");
+                    envVar + " still has its default value from the repository. Set it, or run "
+                            + "with the `demo` profile if this is a demo instance.");
         }
     }
 }

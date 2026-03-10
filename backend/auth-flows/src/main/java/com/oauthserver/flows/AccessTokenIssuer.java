@@ -11,10 +11,10 @@ import java.time.Duration;
 import java.util.Set;
 
 /**
- * Wspólna budowa access tokenów (JWT) dla wszystkich trzech flow — unika duplikacji wywołań
- * JwtBuilder w każdej strategii z osobna. Publiczna (nie package-private), bo auth-app musi
- * ją skonstruować przy wiązaniu beanów — cały moduł auth-flows pozostaje mimo to wolny od
- * adnotacji Springa (poza @Transactional, patrz {@link AbstractTokenFlow}).
+ * Shared access-token (JWT) construction for all three flows — avoids duplicating JwtBuilder
+ * calls in each strategy separately. Public (not package-private) because auth-app has to
+ * construct it when wiring beans — the auth-flows module still stays free of Spring
+ * annotations otherwise (aside from @Transactional, see {@link AbstractTokenFlow}).
  */
 public final class AccessTokenIssuer {
 
@@ -30,8 +30,8 @@ public final class AccessTokenIssuer {
         this.clock = clock;
     }
 
-    /** {@code client_id} był wcześniej doklejany identycznie przez każdy z trzech flow, zawsze
-     *  z tą samą wartością co {@code audience} — należy do wystawcy, nie do strategii. */
+    /** {@code client_id} used to be appended identically by each of the three flows, always
+     *  with the same value as {@code audience} — it belongs to the issuer, not to the strategy. */
     SignedJwt issue(String subject, String audience, Set<String> scope) {
         return JwtBuilder.create()
                 .issuer(issuer)

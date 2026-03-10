@@ -5,21 +5,22 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 
 /**
- * Minimalny, zależny wyłącznie od JDK renderer HTML dla /login i /consent — świadomie
- * prowizoryczny: docelowa, "ładna" wersja tych ekranów to React (apps/console), to tutaj
- * istnieje po to, żeby cały flow dało się przejść end-to-end zanim frontend powstanie.
+ * A minimal, JDK-only HTML renderer for /login and /consent — deliberately a stopgap: the
+ * intended, polished version of these screens is React (apps/console); this exists so the whole
+ * flow can be walked end-to-end before the frontend exists.
  * <p>
- * KAŻDA wartość niebędąca literałem w kodzie musi przejść przez {@link #esc(String)}. Ekran
- * zgody renderuje {@code client.name()} i nazwy scope'ów pochodzące z rejestracji klienta —
- * bez escapowania jest to stored XSS na stronie, która trzyma token CSRF i formularz wydający
- * authorization code, czyli najgorszym możliwym miejscu (znalezione przy audycie).
+ * EVERY value that isn't a literal in the code must go through {@link #esc(String)}. The
+ * consent screen renders {@code client.name()} and scope names coming from the client
+ * registration — without escaping, that's stored XSS on the very page holding the CSRF token
+ * and the form that issues the authorization code, i.e. the worst possible place for it (found
+ * during audit).
  */
 public final class SimplePage {
 
     private SimplePage() {
     }
 
-    /** Escapowanie HTML wystarczające dla kontekstu tekstowego i atrybutów w cudzysłowie. */
+    /** HTML escaping sufficient for text content and quoted attribute contexts. */
     public static String esc(String raw) {
         if (raw == null) {
             return "";
@@ -31,8 +32,8 @@ public final class SimplePage {
                 .replace("'", "&#39;");
     }
 
-    /** Gotowa odpowiedź błędu z przypiętym content-type — cztery kontrolery renderowały
-     *  wcześniej cztery różne warianty tej samej strony, część bez wymuszonego typu. */
+    /** A ready-made error response with the content-type pinned — four controllers used to
+     *  render four different variants of the same page, some without a forced type. */
     public static ResponseEntity<String> error(HttpStatus status, String title, String heading, String detail) {
         String body = "<h1>" + esc(heading) + "</h1>"
                 + (detail == null ? "" : "<p>" + esc(detail) + "</p>");
@@ -42,16 +43,16 @@ public final class SimplePage {
     }
 
     public static ResponseEntity<String> sessionExpired() {
-        return error(HttpStatus.BAD_REQUEST, "Błąd", "Sesja wygasła",
-                "Zacznij od nowa od aplikacji klienckiej.");
+        return error(HttpStatus.BAD_REQUEST, "Error", "Session expired",
+                "Start over from the client application.");
     }
 
-    /** {@code bodyHtml} musi już być bezpiecznym HTML-em — wołający odpowiada za escapowanie
-     *  wartości, które w nim osadza. {@code title} jest escapowany tutaj. */
+    /** {@code bodyHtml} must already be safe HTML — the caller is responsible for escaping any
+     *  values embedded in it. {@code title} is escaped here. */
     public static String wrap(String title, String bodyHtml) {
         return """
                 <!doctype html>
-                <html lang="pl">
+                <html lang="en">
                 <head>
                     <meta charset="utf-8">
                     <title>%s</title>

@@ -1,32 +1,32 @@
-# ADR-0004: PKCE obowiązkowe dla wszystkich klientów, wyłącznie S256
+# ADR-0004: PKCE mandatory for all clients, S256 only
 
 ## Status
-Zaakceptowane
+Accepted
 
-## Kontekst
-RFC 7636 (PKCE) było projektowane pod public clients (SPA, mobile), które nie mogą bezpiecznie
-przechowywać `client_secret`. Confidential clients tradycyjnie polegają wyłącznie na
-`client_secret` przy wymianie kodu na token.
+## Context
+RFC 7636 (PKCE) was designed for public clients (SPA, mobile) that cannot safely store a
+`client_secret`. Confidential clients traditionally rely solely on the `client_secret` when
+exchanging a code for a token.
 
-## Decyzja
-PKCE jest wymagane dla **każdego** klienta, niezależnie od tego czy jest confidential czy public,
-i akceptowany jest wyłącznie `code_challenge_method=S256` — `plain` jest jawnie odrzucane w
+## Decision
+PKCE is required for **every** client, whether confidential or public, and only
+`code_challenge_method=S256` is accepted — `plain` is explicitly rejected in
 `PkceValidationHandler`.
 
-Uzasadnienie:
-1. **Obrona w głębi.** `client_secret` może wyciekać (błędna konfiguracja, log injection,
-   kompromitacja serwera aplikacji klienckiej) niezależnie od tego, czy klient formalnie jest
-   "confidential". PKCE wiąże konkretną wymianę kodu z konkretną przeglądarką/sesją niezależnie
-   od tego, czy sekret wyciekł.
-2. **Zgodność z kierunkiem OAuth 2.1**, które czyni PKCE obowiązkowym dla authorization code flow
-   bez rozróżniania typu klienta.
-3. `plain` chroni tylko przed atakującym, który NIE widział oryginalnego żądania do `/authorize`
-   — w praktyce niewiele realnych ataków blokuje, a jednocześnie każdy klient dziś potrafi policzyć
-   SHA-256 (nawet najprostsze mobile SDK), więc koszt wymagania S256 jest bliski zeru.
+Rationale:
+1. **Defense in depth.** A `client_secret` can leak (misconfiguration, log injection, compromise
+   of the client application's server) regardless of whether a client is formally "confidential."
+   PKCE binds a specific code exchange to a specific browser/session independent of whether the
+   secret has leaked.
+2. **Alignment with the direction of OAuth 2.1**, which makes PKCE mandatory for the authorization
+   code flow without distinguishing client type.
+3. `plain` only protects against an attacker who did NOT see the original request to
+   `/authorize` — in practice it blocks few real attacks, while every client today can compute
+   SHA-256 (even the simplest mobile SDK), so the cost of requiring S256 is close to zero.
 
-## Konsekwencje
-- Każdy klient (nawet backend-to-backend confidential) musi generować `code_verifier`/
-  `code_challenge` przy każdym `/authorize`. To dodatkowa linijka kodu integrującego, nie
-  architektoniczny problem.
-- `client_credentials` (bez usera, bez `/authorize`) nie jest tym dotknięty — PKCE dotyczy
-  wyłącznie authorization code flow.
+## Consequences
+- Every client (even backend-to-backend confidential ones) must generate a `code_verifier`/
+  `code_challenge` on every `/authorize` call. That's an extra line of integration code, not an
+  architectural problem.
+- `client_credentials` (no user, no `/authorize`) is unaffected by this — PKCE applies only to
+  the authorization code flow.

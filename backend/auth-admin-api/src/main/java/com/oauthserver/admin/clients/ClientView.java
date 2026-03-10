@@ -6,8 +6,8 @@ import com.oauthserver.core.model.GrantType;
 import java.time.Instant;
 import java.util.Set;
 
-/** DTO do odczytu — celowo bez client_secret_hash, nawet zahaszowany sekret nie powinien
- *  opuszczać serwera przez API panelu admina. */
+/** Read-only DTO — deliberately without client_secret_hash: even a hashed secret shouldn't
+ *  leave the server through the admin panel API. */
 public record ClientView(
         String clientId,
         String name,

@@ -6,7 +6,7 @@ import { InspectorPage } from './pages/InspectorPage'
 const NAV_ITEMS = [
   { to: '/dashboard', label: 'Dashboard' },
   { to: '/inspector', label: 'JWT Inspector' },
-  { to: '/keys', label: 'Klucze podpisujące' },
+  { to: '/keys', label: 'Signing Keys' },
 ]
 
 export default function App() {

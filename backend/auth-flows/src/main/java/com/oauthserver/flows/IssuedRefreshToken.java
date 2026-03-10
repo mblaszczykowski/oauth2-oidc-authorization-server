@@ -2,8 +2,8 @@ package com.oauthserver.flows;
 
 import com.oauthserver.core.model.RefreshToken;
 
-/** {@code rawValue} to jedyny moment, kiedy surowa wartość refresh tokena istnieje poza
- *  przeglądarką/klientem — zaraz po tym trafia do odpowiedzi HTTP i znika, w bazie jest już
- *  tylko hash ({@link RefreshToken#tokenHash()}). */
+/** {@code rawValue} is the only moment the raw refresh token value exists outside the
+ *  browser/client — right after this it goes into the HTTP response and disappears; the
+ *  store already only has the hash ({@link RefreshToken#tokenHash()}). */
 record IssuedRefreshToken(String rawValue, RefreshToken stored) {
 }

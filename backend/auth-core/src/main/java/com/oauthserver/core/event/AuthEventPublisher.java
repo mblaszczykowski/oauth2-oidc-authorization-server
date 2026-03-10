@@ -1,7 +1,7 @@
 package com.oauthserver.core.event;
 
-/** Port — implementacja w auth-app opakowuje Spring {@code ApplicationEventPublisher},
- *  żeby auth-flows/auth-pipeline nie musiały zależeć od Springa. */
+/** Port — the implementation in auth-app wraps Spring's {@code ApplicationEventPublisher},
+ *  so auth-flows/auth-pipeline don't need to depend on Spring. */
 public interface AuthEventPublisher {
     void publish(AuthEvent event);
 }

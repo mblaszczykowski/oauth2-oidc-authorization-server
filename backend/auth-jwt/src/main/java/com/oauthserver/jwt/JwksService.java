@@ -8,15 +8,15 @@ import java.text.ParseException;
 import java.util.List;
 import java.util.Map;
 
-/** Zasila {@code GET /.well-known/jwks.json}. Zwraca WSZYSTKIE klucze ACTIVE+RETIRING —
- *  to jest mechanizm, dzięki któremu stary token nadal weryfikuje się w oknie rotacji. */
+/** Backs {@code GET /.well-known/jwks.json}. Returns ALL ACTIVE+RETIRING keys —
+ *  this is the mechanism that lets an old token keep verifying during the rotation window. */
 public final class JwksService {
 
     private final SigningKeyRepository repository;
 
-    /** JWKS jest odpytywane przez każdy resource server przy każdej weryfikacji, a zmienia się
-     *  raz na miesiąc. Trzymanie zbudowanego dokumentu w pamięci zdejmuje odczyt z bazy i
-     *  parsowanie JWK z gorącej ścieżki; unieważniane zdarzeniem rotacji. */
+    /** JWKS is queried by every resource server on every verification, yet it only changes
+     *  once a month. Caching the built document in memory takes the DB read and JWK parsing
+     *  off the hot path; invalidated by the rotation event. */
     private volatile Map<String, Object> cached;
 
     public JwksService(SigningKeyRepository repository) {
@@ -43,8 +43,8 @@ public final class JwksService {
         try {
             return JWK.parse(json);
         } catch (ParseException e) {
-            // Bez treści JWK w komunikacie — trafia do logów i do ciała 500.
-            throw new IllegalStateException("Uszkodzony JWK w bazie kluczy podpisujących", e);
+            // No JWK content in the message — this ends up in logs and in the 500 response body.
+            throw new IllegalStateException("Corrupt JWK in the signing key store", e);
         }
     }
 }

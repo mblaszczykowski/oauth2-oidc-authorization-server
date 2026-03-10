@@ -16,21 +16,21 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 
 /**
- * Bootstrap + harmonogram rotacji kluczy.
+ * Bootstrap + schedule for key rotation.
  * <p>
- * Implementuje {@link InitializingBean}, a nie nasłuchuje {@code ApplicationReadyEvent}:
- * ready-event leci PO wystartowaniu kontenera serwletów, więc na świeżej bazie istniało
- * realne okno, w którym /token i /.well-known/jwks.json były osiągalne, ale nie istniał
- * żaden klucz podpisujący — czyli 500. Inicjalizacja beana zależy tranzytywnie od
- * EntityManagerFactory, który Boot uzależnia od Flyway, więc kolejność migracje → klucz →
- * otwarcie portu jest wymuszona bez żadnego @DependsOn.
+ * Implements {@link InitializingBean} instead of listening for {@code ApplicationReadyEvent}:
+ * the ready event fires AFTER the servlet container has started, so on a fresh database there
+ * was a real window where /token and /.well-known/jwks.json were reachable but no signing key
+ * existed yet — i.e. a 500. Bean initialization transitively depends on
+ * EntityManagerFactory, which Boot makes depend on Flyway, so the ordering migrations → key →
+ * port opens is enforced without any @DependsOn.
  */
 @Component
 public class KeyRotationScheduler implements InitializingBean {
 
     private static final Logger log = LoggerFactory.getLogger(KeyRotationScheduler.class);
 
-    /** Dowolna stała — identyfikuje TĘ operację w globalnej przestrzeni advisory locków. */
+    /** An arbitrary constant — identifies THIS operation in the global advisory-lock namespace. */
     private static final long ROTATION_LOCK_ID = 0x0A117L;
 
     private final KeyRotationService keyRotationService;
@@ -43,44 +43,44 @@ public class KeyRotationScheduler implements InitializingBean {
 
     @Override
     public void afterPropertiesSet() {
-        withLeaderLock("bootstrap klucza", () -> keyRotationService.ensureActiveKeyExists(SigningAlgorithm.RS256));
+        withLeaderLock("key bootstrap", () -> keyRotationService.ensureActiveKeyExists(SigningAlgorithm.RS256));
     }
 
-    /** Codziennie o 3:00 UTC — przenosi RETIRING -> RETIRED klucze po minięciu okna overlapu. */
+    /** Daily at 3:00 UTC — moves RETIRING -> RETIRED keys once the overlap window has passed. */
     @Scheduled(cron = "0 0 3 * * *", zone = "UTC")
     public void retireExpiredKeys() {
-        withLeaderLock("wygaszanie kluczy", keyRotationService::retireExpiredKeys);
+        withLeaderLock("key retirement", keyRotationService::retireExpiredKeys);
     }
 
-    /** 1. dnia miesiąca o 3:30 UTC — okresowa rotacja klucza podpisującego. */
+    /** 1st of the month at 3:30 UTC — periodic signing key rotation. */
     @Scheduled(cron = "0 30 3 1 * *", zone = "UTC")
     public void rotateSigningKey() {
-        withLeaderLock("rotacja klucza", () -> keyRotationService.rotate(SigningAlgorithm.RS256));
+        withLeaderLock("key rotation", () -> keyRotationService.rotate(SigningAlgorithm.RS256));
     }
 
     /**
-     * Advisory lock Postgresa zamiast ShedLocka — zero nowych zależności, a wystarcza: przy
-     * wielu instancjach każda odpalała ten sam cron, więc powstawało N nowych kluczy ACTIVE,
-     * z których degradowany był jeden.
+     * Postgres advisory lock instead of ShedLock — zero new dependencies, and it's enough:
+     * with multiple instances, each one used to fire the same cron, so N new ACTIVE keys got
+     * created, of which one was then degraded.
      * <p>
-     * Lock sesyjny (nie {@code _xact_}) trzymany jawnie na JEDNYM połączeniu przez
-     * {@link ConnectionCallback}: {@code pg_try_advisory_xact_lock} zwolniłby się natychmiast,
-     * bo bez otaczającej transakcji każde zapytanie JdbcTemplate to własny autocommit, a dwa
-     * osobne wywołania nie mają gwarancji trafienia na to samo połączenie z puli.
+     * A session-level lock (not {@code _xact_}) held explicitly on a SINGLE connection via
+     * {@link ConnectionCallback}: {@code pg_try_advisory_xact_lock} would release immediately,
+     * because without a surrounding transaction every JdbcTemplate query is its own autocommit,
+     * and two separate calls have no guarantee of landing on the same pooled connection.
      */
     private void withLeaderLock(String operation, Runnable work) {
         jdbcTemplate.execute((ConnectionCallback<Void>) connection -> {
             if (!tryLock(connection)) {
-                log.debug("Pomijam {} — inna instancja trzyma lock", operation);
+                log.debug("Skipping {} — another instance holds the lock", operation);
                 return null;
             }
             try {
                 work.run();
             } catch (RuntimeException e) {
-                // Cron przeżyje wyjątek (Spring loguje i planuje ponownie), ale cicha porażka
-                // rotacji to dokładnie ten rodzaj awarii, który zauważa się dopiero wtedy, gdy
-                // wygasną wszystkie klucze.
-                log.error("Operacja na kluczach podpisujących nie powiodła się: {}", operation, e);
+                // The cron survives the exception (Spring logs it and reschedules), but a silent
+                // rotation failure is exactly the kind of outage that only gets noticed once
+                // every key has expired.
+                log.error("Signing key operation failed: {}", operation, e);
                 throw e;
             } finally {
                 unlock(connection);
@@ -103,8 +103,8 @@ public class KeyRotationScheduler implements InitializingBean {
             statement.setLong(1, ROTATION_LOCK_ID);
             statement.execute();
         } catch (SQLException e) {
-            // Lock i tak zniknie wraz z sesją — nie ma powodu wywracać operacji, która się udała.
-            log.warn("Nie udało się zwolnić advisory locka rotacji kluczy", e);
+            // The lock disappears with the session anyway — no reason to fail an operation that succeeded.
+            log.warn("Failed to release the key-rotation advisory lock", e);
         }
     }
 }

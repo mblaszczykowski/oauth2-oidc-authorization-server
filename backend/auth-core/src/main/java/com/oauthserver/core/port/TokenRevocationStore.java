@@ -3,9 +3,9 @@ package com.oauthserver.core.port;
 import java.time.Duration;
 
 /**
- * Blacklista {@code jti} w Valkey do wczesnej rewokacji access tokenów mimo że to JWT
- * (ADR-0002). TTL wpisu = pozostały czas życia tokena, żeby klucz sam zniknął po
- * naturalnym wygaśnięciu zamiast rosnąć w nieskończoność.
+ * A {@code jti} blacklist in Valkey for early revocation of access tokens despite them
+ * being JWTs (ADR-0002). Entry TTL = the token's remaining lifetime, so the key disappears
+ * on its own at natural expiry instead of growing without bound.
  */
 public interface TokenRevocationStore {
     void revoke(String jti, Duration ttl);

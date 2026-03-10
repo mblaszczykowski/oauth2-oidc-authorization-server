@@ -1,6 +1,6 @@
 package com.oauthserver.core.port;
 
-/** Podstawowa ochrona przed brute-force na /login (ochrona przed brute-force): 5 nieudanych prób / 15 min. */
+/** Basic brute-force protection on /login: 5 failed attempts / 15 min. */
 public interface LoginAttemptStore {
     void recordFailure(String username);
 

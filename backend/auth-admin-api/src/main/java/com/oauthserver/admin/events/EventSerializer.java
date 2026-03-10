@@ -47,6 +47,7 @@ final class EventSerializer {
                 payload.put("newKid", e.newKid());
                 payload.put("previousKid", e.previousKid());
             }
+            case AuthEvent.KeyRetired e -> payload.put("kid", e.kid());
         }
         return payload;
     }

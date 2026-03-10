@@ -3,8 +3,8 @@ package com.oauthserver.admin.events;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-/** Emittery SSE nie mają timeoutu, więc bez ruchu martwe połączenia byłyby wykrywane dopiero
- *  przy następnym realnym zdarzeniu — co przy cichym systemie oznacza "nigdy". */
+/** SSE emitters have no timeout, so without traffic, dead connections would only be detected
+ *  at the next real event — which on a quiet system means "never". */
 @Component
 class SseHeartbeatScheduler {
 

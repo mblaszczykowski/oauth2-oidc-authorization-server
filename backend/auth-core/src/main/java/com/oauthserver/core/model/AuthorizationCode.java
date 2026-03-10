@@ -5,9 +5,10 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Reprezentacja authorization code w bazie. {@code codeHash} = SHA-256(rawCode) — surowa
- * wartość kodu nigdy nie trafia do bazy, dokładnie jak hasło (ADR-0005). {@code used}
- * jest ustawiane atomowo przez repozytorium przy wymianie na token (UPDATE ... RETURNING).
+ * Representation of an authorization code in the database. {@code codeHash} = SHA-256(rawCode)
+ * — the raw code value never reaches the database, exactly like a password (ADR-0005).
+ * {@code used} is set atomically by the repository when exchanging for a token
+ * (UPDATE ... RETURNING).
  */
 public record AuthorizationCode(
         UUID id,
@@ -19,7 +20,7 @@ public record AuthorizationCode(
         String codeChallenge,
         CodeChallengeMethod codeChallengeMethod,
         String nonce,
-        /** Przepisany z sesji autoryzacji — patrz OIDC Core §2 (auth_time). */
+        /** Copied from the authorization session — see OIDC Core §2 (auth_time). */
         Instant authTime,
         boolean used,
         Instant expiresAt,
@@ -28,9 +29,5 @@ public record AuthorizationCode(
 
     public AuthorizationCode {
         scope = Set.copyOf(scope);
-    }
-
-    public boolean isExpired(Instant now) {
-        return now.isAfter(expiresAt);
     }
 }

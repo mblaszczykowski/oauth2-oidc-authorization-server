@@ -9,10 +9,10 @@ import io.github.bucket4j.ConsumptionProbe;
 import java.time.Duration;
 
 /**
- * Caffeine, NIE goły ConcurrentHashMap: klucz kubełka dla /token pochodzi z parametru
- * {@code client_id}, który wołający w pełni kontroluje i który na tym etapie NIE jest
- * uwierzytelniony. Bez wygasania atakujący spamujący losowym client_id rósłby tę mapę
- * bez ograniczeń (OOM).
+ * Caffeine, NOT a bare ConcurrentHashMap: the bucket key for /token comes from the
+ * {@code client_id} parameter, which the caller fully controls and which at this point is
+ * NOT authenticated. Without expiry, an attacker spamming random client_id values would grow
+ * this map without bound (OOM).
  */
 public final class InMemoryBucketStore implements BucketStore {
 

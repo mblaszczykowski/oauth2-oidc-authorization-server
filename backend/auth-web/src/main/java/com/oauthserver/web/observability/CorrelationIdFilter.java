@@ -14,12 +14,13 @@ import java.io.IOException;
 import java.util.UUID;
 
 /**
- * Nadaje każdemu żądaniu identyfikator korelacji i wystawia go w MDC oraz w nagłówku
- * odpowiedzi. Bez tego log z jednego flow OAuth (/authorize → /login → /consent → /token)
- * był nie do posklejania, bo to cztery osobne żądania z czterech różnych źródeł.
+ * Assigns every request a correlation id and exposes it via MDC and a response header.
+ * Without this, the log for a single OAuth flow (/authorize → /login → /consent → /token) was
+ * impossible to stitch back together, because it's four separate requests from four different
+ * sources.
  * <p>
- * Nagłówek przychodzący jest akceptowany, ale sanityzowany — trafia do logów, więc nie może
- * nieść znaków sterujących (log injection / forging).
+ * An incoming header is accepted but sanitized — it ends up in logs, so it must not carry
+ * control characters (log injection / forging).
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 10)

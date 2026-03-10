@@ -5,7 +5,7 @@ import com.oauthserver.core.model.AuthorizationSession;
 import java.time.Duration;
 import java.util.Optional;
 
-/** Backed by Valkey — TTL wymuszany przez samą implementację (klucz {@code authz_session:{id}}). */
+/** Backed by Valkey — TTL is enforced by the implementation itself (key {@code authz_session:{id}}). */
 public interface AuthorizationSessionStore {
     void save(AuthorizationSession session, Duration ttl);
 

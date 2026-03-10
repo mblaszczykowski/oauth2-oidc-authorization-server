@@ -17,7 +17,7 @@ export function clearTokens(): void {
   sessionStorage.removeItem(PREVIOUS_REFRESH_KEY)
 }
 
-/** Trzymane osobno wyłącznie do demo "symuluj kradzież tokena" — realny klient by tego nie robił. */
+/** Kept separately purely for the "simulate token theft" demo — a real client wouldn't do this. */
 export function stashPreviousRefreshToken(token: string): void {
   sessionStorage.setItem(PREVIOUS_REFRESH_KEY, token)
 }

@@ -22,16 +22,15 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Test dymny całego kontekstu aplikacji.
+ * Smoke test for the whole application context.
  * <p>
- * Do tej pory NIC nie sprawdzało, że graf beanów w ogóle się składa: pięć klas
- * konfiguracyjnych ręcznie okablowanych, jawny component-scan, {@code @EntityScan} — i żadnego
- * testu, który by to uruchomił. {@code mvn verify} przechodził na aplikacji, w której
- * {@code DELETE /admin/clients} nie działał wcale.
+ * Until now, NOTHING verified that the bean graph even wired up: five hand-wired configuration
+ * classes, an explicit component scan, {@code @EntityScan} — and no test that ever ran any of
+ * it. {@code mvn verify} passed on a build where {@code DELETE /admin/clients} didn't work at all.
  * <p>
- * Ten jeden test pokrywa: wystartowanie kontekstu, migracje Flyway (V1–V4), autokonfigurację
- * datasource'a i Redisa, oraz — najważniejsze — że po starcie ISTNIEJE klucz podpisujący,
- * bo bootstrap odpala się przed otwarciem portu HTTP.
+ * This one test covers: the context starting up, the Flyway migrations (V1-V4), datasource and
+ * Redis autoconfiguration, and — most importantly — that a signing key EXISTS right after
+ * startup, because the bootstrap runs before the HTTP port opens.
  */
 @Testcontainers
 @ActiveProfiles("demo")
@@ -79,7 +78,7 @@ class ApplicationContextIT {
     @Test
     void startupProducesExactlyOneActiveSigningKey() {
         assertThat(signingKeyRepository.findActiveSigningKey())
-                .as("bootstrap musi zdążyć przed otwarciem portu HTTP")
+                .as("bootstrap must complete before the HTTP port opens")
                 .isPresent();
         assertThat(signingKeyResolver.resolveActiveSigningKey()).isNotNull();
 

@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 
 /**
- * Zwraca aktualny czas, odświeżany co `intervalMs`.
+ * Returns the current time, refreshed every `intervalMs`.
  * <p>
- * Wołanie `Date.now()` wprost w renderze jest nieczyste (oxlint react/purity to zgłasza) i —
- * co ważniejsze — nie odświeża się: odznaka "token wygasł" była zamrożona na wartości z
- * pierwszego renderu, więc token wygasający przy otwartej stronie nadal pokazywał się jako ważny.
+ * Calling `Date.now()` directly during render is impure (oxlint's react/purity flags it)
+ * and — more importantly — never updates: the "token expired" badge was frozen at the
+ * value from the first render, so a token expiring while the page stayed open still
+ * showed as valid.
  */
 export function useTickingClock(intervalMs = 1000): number {
   const [now, setNow] = useState(() => Date.now())

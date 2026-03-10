@@ -27,9 +27,9 @@ import java.time.Duration;
 import java.util.Optional;
 
 /**
- * RFC 7009 — zawsze 200, nawet dla nieznanego tokena (nie zdradzamy jego istnienia). Refresh
- * token: unieważnia całą rodzinę (spójne z §6.4). Access token (JWT): jti trafia na blacklistę
- * w Valkey z TTL = pozostały czas życia (ADR-0002).
+ * RFC 7009 — always 200, even for an unknown token (we don't reveal its existence). Refresh
+ * token: revokes the whole family (consistent with §6.4). Access token (JWT): the jti goes onto
+ * a Valkey blacklist with a TTL equal to its remaining lifetime (ADR-0002).
  */
 @RestController
 public class RevocationController {
@@ -66,17 +66,17 @@ public class RevocationController {
         ClientCredentials credentials = ClientCredentials.resolve(authorizationHeader, clientIdParam, clientSecretParam);
         Client caller = clientAuthenticator.authenticateConfidential(credentials.clientId(), credentials.clientSecret());
 
-        // Świadomie findByTokenHash (BEZ FOR UPDATE) — revokeFamily() poniżej działa w swojej
-        // własnej transakcji (REQUIRES_NEW); trzymanie tu locka na tym samym wierszu
-        // spowodowałoby zakleszczenie (ta metoda wcześniej używała findByTokenHashForUpdate
-        // i request wisiał w nieskończoność — patrz ADR-0005).
+        // Deliberately findByTokenHash (WITHOUT FOR UPDATE) — revokeFamily() below runs in its
+        // own transaction (REQUIRES_NEW); holding a lock here on the same row would deadlock
+        // (this method used to call findByTokenHashForUpdate and the request would hang
+        // forever — see ADR-0005).
         Optional<RefreshToken> asRefreshToken = refreshTokenRepository
                 .findByTokenHash(Hashes.hmacSha256Hex(tokenPepper, token));
         if (asRefreshToken.isPresent()) {
             RefreshToken refreshToken = asRefreshToken.get();
-            // RFC 7009 §2.1: serwer MUSI sprawdzić, że token został wydany TEMU klientowi.
-            // Bez tego dowolny zarejestrowany klient mógł zniszczyć całą rodzinę refresh tokenów
-            // cudzego użytkownika — cross-client DoS. Cicho 200, żeby nie zdradzać istnienia.
+            // RFC 7009 §2.1: the server MUST verify the token was issued to THIS client.
+            // Without this, any registered client could destroy another user's entire refresh
+            // token family — a cross-client DoS. Silently 200, so as not to reveal its existence.
             if (!refreshToken.clientId().equals(caller.clientId())) {
                 return;
             }
@@ -96,7 +96,7 @@ public class RevocationController {
             eventPublisher.publish(new AuthEvent.TokenRevoked(caller.clientId(), claims.getSubject(),
                     "access_token", RevocationReason.ADMIN.name(), clock.instant()));
         } catch (JwtVerificationException | ParseException ignored) {
-            // Nieznany/niepoprawny token -> mimo to 200, RFC 7009 §2.2.
+            // Unknown/malformed token -> still 200, RFC 7009 §2.2.
         }
     }
 }

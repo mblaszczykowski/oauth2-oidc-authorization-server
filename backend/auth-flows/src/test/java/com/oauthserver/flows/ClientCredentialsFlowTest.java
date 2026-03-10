@@ -1,5 +1,6 @@
 package com.oauthserver.flows;
 
+import com.oauthserver.core.event.AuthEvent;
 import com.oauthserver.core.event.AuthEventPublisher;
 import com.oauthserver.core.exception.OAuthErrorCode;
 import com.oauthserver.core.exception.OAuthException;
@@ -19,6 +20,8 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -28,6 +31,7 @@ class ClientCredentialsFlowTest {
 
     private InMemoryClientRepository clientRepository;
     private ClientCredentialsFlow flow;
+    private List<AuthEvent> publishedEvents;
 
     @BeforeEach
     void setUp() {
@@ -43,8 +47,9 @@ class ClientCredentialsFlowTest {
                 new SigningKeyResolver(keyRepository, encryptionService), "https://auth.test", Duration.ofMinutes(10), clock);
 
         ClientAuthenticator clientAuthenticator = new ClientAuthenticator(clientRepository, new PlainSecretVerifier());
-        AuthEventPublisher noOpPublisher = event -> { };
-        flow = new ClientCredentialsFlow(clientAuthenticator, accessTokenIssuer, noOpPublisher, clock);
+        publishedEvents = new ArrayList<>();
+        AuthEventPublisher eventPublisher = publishedEvents::add;
+        flow = new ClientCredentialsFlow(clientAuthenticator, accessTokenIssuer, eventPublisher, clock);
     }
 
     @Test
@@ -60,6 +65,12 @@ class ClientCredentialsFlowTest {
         assertThat(response.refreshToken()).isNull();
         assertThat(response.userId()).isNull();
         assertThat(response.scope()).containsExactly("reports:read");
+        assertThat(publishedEvents).singleElement().isInstanceOfSatisfying(AuthEvent.TokenIssued.class, e -> {
+            assertThat(e.clientId()).isEqualTo("service-client");
+            assertThat(e.userId()).isNull();
+            assertThat(e.grantType()).isEqualTo("client_credentials");
+            assertThat(e.jti()).isNotBlank();
+        });
     }
 
     @Test

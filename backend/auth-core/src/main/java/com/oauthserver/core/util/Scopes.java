@@ -4,7 +4,7 @@ import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
-/** RFC 6749 §3.3: scope to lista wartości rozdzielonych spacją. */
+/** RFC 6749 §3.3: scope is a space-delimited list of values. */
 public final class Scopes {
 
     private Scopes() {

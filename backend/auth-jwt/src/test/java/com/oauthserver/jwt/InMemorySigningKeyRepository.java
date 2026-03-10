@@ -42,7 +42,7 @@ final public class InMemorySigningKeyRepository implements SigningKeyRepository 
                 existing.privateKeyEncrypted(), status, existing.activeFrom(), activeUntil, existing.createdAt()));
     }
 
-    /** Do testów negatywnych: symuluje klucz, którego serwer już nie zna. */
+    /** For negative-path tests: simulates a key the server no longer knows about. */
     public void clear() {
         keys.clear();
     }

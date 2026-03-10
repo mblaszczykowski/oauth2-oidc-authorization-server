@@ -11,12 +11,12 @@ interface ClientJpaRepository extends JpaRepository<ClientEntity, UUID> {
     Optional<ClientEntity> findByClientId(String clientId);
 
     /**
-     * Jawne {@code @Transactional @Modifying} — derived delete NIE jest metodą
-     * {@code SimpleJpaRepository}, więc dziedziczy jedynie jego klasowe
-     * {@code @Transactional(readOnly = true)}. Spring ustawia wtedy sesji Hibernate
-     * {@code FlushMode.MANUAL}, a {@code em.remove()} rzuca
-     * "No EntityManager with actual transaction available" — endpoint DELETE /admin/clients
-     * był przez to w 100% niedziałający (znalezione przy audycie, patrz ADR-0005).
+     * Explicit {@code @Transactional @Modifying} — a derived delete is NOT a
+     * {@code SimpleJpaRepository} method, so it only inherits that class's
+     * {@code @Transactional(readOnly = true)}. Spring then sets the Hibernate session to
+     * {@code FlushMode.MANUAL}, and {@code em.remove()} throws
+     * "No EntityManager with actual transaction available" — the DELETE /admin/clients
+     * endpoint was 100% broken because of this (found during audit, see ADR-0005).
      */
     @Transactional
     @Modifying

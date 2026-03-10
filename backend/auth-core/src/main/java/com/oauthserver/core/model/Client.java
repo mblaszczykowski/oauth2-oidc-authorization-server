@@ -4,9 +4,9 @@ import java.time.Instant;
 import java.util.Set;
 
 /**
- * Zarejestrowany klient OAuth. {@code clientSecretHash} jest {@code null} dla public clients
- * (SPA/mobile) — te zawsze polegają na PKCE zamiast sekretu, którego i tak nie dałoby się
- * bezpiecznie przechować po stronie klienta.
+ * A registered OAuth client. {@code clientSecretHash} is {@code null} for public clients
+ * (SPA/mobile) — those always rely on PKCE instead of a secret, which couldn't be stored
+ * safely on the client side anyway.
  */
 public record Client(
         String clientId,
@@ -26,10 +26,10 @@ public record Client(
         allowedGrantTypes = Set.copyOf(allowedGrantTypes);
         allowedScopes = Set.copyOf(allowedScopes);
         if (!confidential && clientSecretHash != null) {
-            throw new IllegalArgumentException("Public client nie może mieć client_secret");
+            throw new IllegalArgumentException("A public client cannot have a client_secret");
         }
         if (confidential && clientSecretHash == null && tokenEndpointAuthMethod != TokenEndpointAuthMethod.NONE) {
-            throw new IllegalArgumentException("Confidential client musi mieć client_secret_hash");
+            throw new IllegalArgumentException("A confidential client must have a client_secret_hash");
         }
     }
 
@@ -37,8 +37,8 @@ public record Client(
         return allowedGrantTypes.contains(grantType);
     }
 
-    /** Dokładne dopasowanie string-to-string, bez normalizacji ścieżki ani prefix/wildcard match —
-     *  patrz ADR-0004 / ADR-0004, to jest obrona przed open redirect. */
+    /** Exact string-to-string match, with no path normalization or prefix/wildcard matching —
+     *  see ADR-0004, this is the open redirect defense. */
     public boolean hasExactRedirectUri(String candidate) {
         return redirectUris.contains(candidate);
     }

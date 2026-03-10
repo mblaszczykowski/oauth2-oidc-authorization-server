@@ -20,7 +20,7 @@ public class RedisTokenRevocationStoreAdapter implements TokenRevocationStore {
     @Override
     public void revoke(String jti, Duration ttl) {
         if (ttl.isNegative() || ttl.isZero()) {
-            return; // token i tak już wygasł naturalnie — nic do zablokowania
+            return; // token already expired naturally — nothing to block
         }
         redisTemplate.opsForValue().set(KEY_PREFIX + jti, "1", ttl);
     }

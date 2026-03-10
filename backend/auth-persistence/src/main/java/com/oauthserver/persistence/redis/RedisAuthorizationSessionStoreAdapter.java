@@ -17,9 +17,9 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Stan {@code /authorize -> /login -> /consent} jako Redis Hash (nie JSON blob) — pola są
- * płaskie, więc HSET/HGETALL jest naturalniejsze niż dociąganie Jacksona tylko dla tego
- * jednego, prostego rekordu.
+ * {@code /authorize -> /login -> /consent} state stored as a Redis Hash (not a JSON blob) —
+ * the fields are flat, so HSET/HGETALL is more natural than pulling in Jackson for just this
+ * one simple record.
  */
 @Component
 public class RedisAuthorizationSessionStoreAdapter implements AuthorizationSessionStore {
@@ -49,10 +49,10 @@ public class RedisAuthorizationSessionStoreAdapter implements AuthorizationSessi
         fields.put("createdAt", session.createdAt().toString());
         fields.put("expiresAt", session.expiresAt().toString());
 
-        // DELETE + HSET + EXPIRE w jednej transakcji Redis. putAll samo w sobie MERGUJE, więc
-        // pole przechodzące z wartości na null zachowywało starą wartość mimo semantyki
-        // "zapisz ten stan"; a putAll + expire jako dwa round-tripy zostawiały klucz BEZ TTL,
-        // gdyby połączenie padło pomiędzy nimi — czyli nieśmiertelną sesję.
+        // DELETE + HSET + EXPIRE in one Redis transaction. putAll on its own MERGES, so a
+        // field transitioning from a value to null kept its old value despite the "save this
+        // state" semantics; and putAll + expire as two round-trips left the key with NO TTL
+        // if the connection died between them — i.e. an immortal session.
         redisTemplate.executePipelined(new SessionCallback<Object>() {
             @Override
             @SuppressWarnings("unchecked")

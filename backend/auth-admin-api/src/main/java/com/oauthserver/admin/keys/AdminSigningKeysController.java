@@ -8,10 +8,11 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * Zasila wizualizator rotacji kluczy w konsoli: oś czasu ACTIVE -> RETIRING -> RETIRED.
+ * Feeds the key rotation visualizer in the console: an ACTIVE -> RETIRING -> RETIRED timeline.
  * <p>
- * Backend wspierał rotację bez przestoju od początku, ale jedynym sposobem, żeby ją zobaczyć,
- * było zaglądanie do tabeli `signing_keys` — a to najciekawsza mechanika w całym projekcie.
+ * The backend has supported zero-downtime rotation from the start, but the only way to see it
+ * was to look directly at the `signing_keys` table — and this is the most interesting mechanic
+ * in the whole project.
  */
 @RestController
 public class AdminSigningKeysController {
@@ -24,9 +25,9 @@ public class AdminSigningKeysController {
 
     @GetMapping("/admin/signing-keys")
     public List<SigningKeyView> list() {
-        // findAllValidForVerification zwraca ACTIVE + RETIRING — czyli dokładnie to, co jest
-        // w JWKS. RETIRED celowo nie wracają: zniknięcie klucza z tej listy JEST tym, co
-        // wizualizator ma pokazać.
+        // findAllValidForVerification returns ACTIVE + RETIRING — i.e. exactly what's in the
+        // JWKS. RETIRED keys deliberately aren't returned: a key disappearing from this list
+        // IS what the visualizer is meant to show.
         return signingKeyRepository.findAllValidForVerification().stream()
                 .sorted((a, b) -> b.activeFrom().compareTo(a.activeFrom()))
                 .map(SigningKeyView::from)
@@ -42,8 +43,8 @@ public class AdminSigningKeysController {
                 keys.size());
     }
 
-    /** {@code activeCount} != 1 oznacza, że coś jest nie tak — niezmiennik wymusza częściowy
-     *  indeks unikalny w migracji V2, więc w praktyce zawsze powinno być 1. */
+    /** {@code activeCount} != 1 means something is wrong — a partial unique index in the V2
+     *  migration enforces this invariant, so in practice it should always be 1. */
     public record KeyRotationSummary(long activeCount, long retiringCount, int inJwks) {
     }
 }

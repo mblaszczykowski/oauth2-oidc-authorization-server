@@ -14,7 +14,7 @@
     <artifactId>auth-admin-api</artifactId>
     <packaging>jar</packaging>
     <name>auth-admin-api</name>
-    <description>REST + SSE dla panelu administracyjnego i live wizualizacji (Observer -&gt; SseEmitter).</description>
+    <description>REST + SSE for the admin panel and live visualization (Observer -&gt; SseEmitter).</description>
 
     <dependencies>
         <dependency>
@@ -26,13 +26,13 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
         </dependency>
-        <!-- @TransactionalEventListener: audyt i SSE mają różne wymagania co do commitu,
-             patrz ADR-0005. -->
+        <!-- @TransactionalEventListener: audit and SSE have different commit requirements,
+             see ADR-0005. -->
         <dependency>
             <groupId>org.springframework</groupId>
             <artifactId>spring-tx</artifactId>
         </dependency>
-        <!-- Liczniki zdarzeń bezpieczeństwa; wystawiane przez actuator z auth-app. -->
+        <!-- Security event counters; exposed via the actuator from auth-app. -->
         <dependency>
             <groupId>io.micrometer</groupId>
             <artifactId>micrometer-core</artifactId>

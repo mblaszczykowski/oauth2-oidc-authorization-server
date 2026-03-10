@@ -1,31 +1,31 @@
-# ADR-0002: Refresh token jako opaque losowy token, nie JWT
+# ADR-0002: Refresh token as an opaque random token, not a JWT
 
 ## Status
-Zaakceptowane
+Accepted
 
-## Kontekst
-Access tokeny są JWT (samopodpisujące się, resource server weryfikuje bez roundtripu do bazy).
-Refresh tokeny mogłyby być zrobione tak samo — ale mają zupełnie inne wymagania.
+## Context
+Access tokens are JWTs (self-signed, the resource server verifies them without a round trip to
+the database). Refresh tokens could be built the same way — but they have entirely different
+requirements.
 
-## Decyzja
-Refresh token to losowy, 256-bitowy opaque string (`Hashes.randomToken()`), przechowywany w
-Postgresie jako hash (HMAC-SHA256) — nigdy jako JWT.
+## Decision
+A refresh token is a random, 256-bit opaque string (`Hashes.randomToken()`), stored in Postgres
+as a hash (HMAC-SHA256) — never as a JWT.
 
-Powody:
-1. **Reuse detection wymaga stanu.** Żeby wykryć, że zrotowany token został użyty ponownie
-   (ADR-0002), serwer i tak musi trzymać w bazie cały łańcuch (`family_id`, `parent_token_id`,
-   `revoked`). Samopodpisujący się JWT nie daje niczego w zamian za tę złożoność — trzeba by i tak
-   sprawdzać stan w bazie przy każdym użyciu.
-2. **Refresh tokeny żyją długo** (dni/tygodnie) — zbyt długo, żeby polegać na samej kryptografii
-   bez możliwości natychmiastowego unieważnienia. Opaque token + baza = unieważnienie jest
-   natychmiastowe i tanie (jeden UPDATE), bez czekania na wygaśnięcie jak przy JWT blacklist.
-3. Refresh token nigdy nie jest odczytywany poza serwerem (w przeciwieństwie do access tokena,
-   który resource server musi zweryfikować samodzielnie) — więc nie ma żadnej korzyści z tego, że
-   niósłby ze sobą czytelne claimy.
+Reasons:
+1. **Reuse detection requires state.** To detect that a rotated token was used again, the server
+   has to keep the entire rotation chain in the database anyway (`family_id`, `parent_token_id`,
+   `revoked`). A self-signed JWT buys nothing in exchange for this complexity — the database would
+   still have to be checked on every use.
+2. **Refresh tokens live a long time** (days/weeks) — too long to rely on cryptography alone
+   without the ability to revoke immediately. Opaque token + database = revocation is instant and
+   cheap (a single UPDATE), with no need to wait for expiry like a JWT blacklist.
+3. A refresh token is never read outside the server (unlike an access token, which a resource
+   server must verify independently) — so there's no benefit to it carrying readable claims.
 
-## Konsekwencje
-- Każde użycie refresh tokena to zapytanie do Postgresa (`SELECT ... FOR UPDATE`) — nieunikniony
-  koszt w zamian za reuse detection. Akceptowalne: refresh happens rzadko (raz na ~10 min per
-  access token TTL), nie na każdym requeście.
-- Brak samodzielnej weryfikowalności — ale to nie jest potrzebne, bo jedynym konsumentem refresh
-  tokena jest ten sam serwer, który go wydał.
+## Consequences
+- Every use of a refresh token means a query to Postgres (`SELECT ... FOR UPDATE`) — an
+  unavoidable cost in exchange for reuse detection. Acceptable: refreshing happens rarely (about
+  once per ~10-minute access-token TTL), not on every request.
+- No self-verifiability — but that's not needed, since the only consumer of a refresh token is
+  the same server that issued it.

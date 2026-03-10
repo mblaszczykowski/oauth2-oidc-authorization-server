@@ -5,8 +5,8 @@ import com.oauthserver.core.port.AuditEventRepository;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
-/** Pierwszy z dwóch niezależnych słuchaczy {@link AuthEvent} (Observer, ADR-0006) —
- *  trwały zapis do audit_events, całkowicie nieświadomy istnienia {@link SseBroadcastListener}. */
+/** The first of two independent {@link AuthEvent} listeners (Observer, ADR-0006) — durable
+ *  write to audit_events, entirely unaware of {@link SseBroadcastListener}'s existence. */
 @Component
 public class AuditPersistenceListener {
 

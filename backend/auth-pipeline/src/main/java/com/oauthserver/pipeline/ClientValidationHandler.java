@@ -6,9 +6,9 @@ import com.oauthserver.core.model.Client;
 import com.oauthserver.core.port.ClientRepository;
 
 /**
- * Pierwszy handler w łańcuchu. Błąd tutaj (nieznany client_id) NIE MOŻE zostać zwrócony przez
- * redirect — nie mamy jeszcze zaufanego redirect_uri (obrona przed open redirect, ADR-0004) — dlatego
- * {@code redirectable=false}.
+ * First handler in the chain. An error here (unknown client_id) MUST NOT be returned via
+ * redirect — we don't have a trusted redirect_uri yet (defense against open redirect,
+ * ADR-0004) — hence {@code redirectable=false}.
  */
 public final class ClientValidationHandler extends AbstractAuthorizeRequestHandler {
 
@@ -22,7 +22,7 @@ public final class ClientValidationHandler extends AbstractAuthorizeRequestHandl
     protected void doHandle(AuthorizeRequestContext context) {
         Client client = clientRepository.findByClientId(context.clientId())
                 .orElseThrow(() -> new OAuthException(OAuthErrorCode.INVALID_REQUEST,
-                        "Nieznany client_id", false));
+                        "Unknown client_id", false));
         context.setResolvedClient(client);
     }
 }

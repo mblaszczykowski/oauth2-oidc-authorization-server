@@ -2,7 +2,7 @@ package com.oauthserver.flows;
 
 import com.oauthserver.core.port.SecretVerifier;
 
-/** Testowy zamiennik Argon2id — porównanie 1:1, wystarczające do testów logiki flow. */
+/** Test stand-in for Argon2id — a 1:1 comparison, sufficient for testing flow logic. */
 final class PlainSecretVerifier implements SecretVerifier {
     @Override
     public boolean matches(String rawSecret, String encodedHash) {

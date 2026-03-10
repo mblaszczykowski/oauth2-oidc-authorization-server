@@ -14,9 +14,9 @@ import { decodeJwt } from '../lib/jwt'
 
 type LogEntry = { at: string; kind: 'info' | 'success' | 'error' | 'danger'; text: string }
 
-/** `Date.now()` w renderze jest impure (złapane przez lint: react/purity) — trzyma się stan
- *  w useState i odświeża przez interval, więc odliczanie do wygaśnięcia tokena faktycznie
- *  tyka na żywo zamiast zamrozić się na wartości z pierwszego renderu. */
+/** `Date.now()` during render is impure (flagged by lint: react/purity) — state is kept
+ *  in useState and refreshed via interval, so the countdown to token expiry actually
+ *  ticks live instead of freezing at the value from the first render. */
 function useTickingClock(intervalMs: number): number {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
@@ -34,14 +34,14 @@ export function HomePage() {
   const [log, setLog] = useState<LogEntry[]>([])
 
   const appendLog = (kind: LogEntry['kind'], text: string) =>
-    setLog((prev) => [{ at: new Date().toLocaleTimeString('pl-PL'), kind, text }, ...prev].slice(0, 12))
+    setLog((prev) => [{ at: new Date().toLocaleTimeString('en-US'), kind, text }, ...prev].slice(0, 12))
 
   useEffect(() => {
     if (!tokens) return
     let cancelled = false
-    // Ten efekt synchronizuje z systemem ZEWNĘTRZNYM (endpoint /userinfo), czyli dokładnie
-    // przypadek, który reguła wyłącza w swoim opisie: czyścimy poprzedni błąd, bo zmiana
-    // tokena unieważnia wynik poprzedniego żądania.
+    // This effect synchronizes with an EXTERNAL system (the /userinfo endpoint), which is
+    // exactly the case the rule excludes in its own description: we clear the previous
+    // error because a token change invalidates the result of the previous request.
     // oxlint-disable-next-line react/set-state-in-effect
     setUserInfoError(null)
     fetchUserInfo(tokens.access_token)
@@ -49,9 +49,10 @@ export function HomePage() {
         if (!cancelled) setUserInfo(info)
       })
       .catch((e: unknown) => {
-        // Bez osobnego stanu błędu porażka była NIEODRÓŻNIALNA od trwającego żądania, więc
-        // "Ładowanie /userinfo…" zostawało na ekranie na zawsze — łatwe do trafienia, bo
-        // access token żyje 10 minut, a symulacja kradzieży go unieważnia.
+        // Without a separate error state, a failure was INDISTINGUISHABLE from a request
+        // still in flight, so "Loading /userinfo…" stayed on screen forever — easy to
+        // hit, since the access token lives 10 minutes and the theft simulation
+        // invalidates it.
         if (!cancelled) {
           setUserInfo(null)
           setUserInfoError(e instanceof OAuthApiError ? `${e.code}: ${e.message}` : String(e))
@@ -64,12 +65,12 @@ export function HomePage() {
 
   async function handleLogin() {
     try {
-      appendLog('info', 'Przekierowanie do /authorize (z code_challenge wygenerowanym w przeglądarce)…')
+      appendLog('info', 'Redirecting to /authorize (with a code_challenge generated in the browser)…')
       window.location.href = await buildAuthorizeUrl()
     } catch (e) {
-      // crypto.subtle jest undefined poza secure context — na localhoście działa, ale przy
-      // demonstracji po HTTP z adresu w LAN przycisk byłby cichym no-opem.
-      appendLog('error', `Nie udało się zbudować żądania PKCE: ${String(e)}`)
+      // crypto.subtle is undefined outside a secure context — it works on localhost, but
+      // demoing over plain HTTP from a LAN address would make the button a silent no-op.
+      appendLog('error', `Failed to build the PKCE request: ${String(e)}`)
     }
   }
 
@@ -77,17 +78,17 @@ export function HomePage() {
     if (!tokens?.refresh_token) return
     setBusy(true)
     try {
-      appendLog('info', 'POST /token (grant_type=refresh_token) — rotacja…')
+      appendLog('info', 'POST /token (grant_type=refresh_token) — rotating…')
       const previous = tokens.refresh_token
       const next = await refreshTokens(previous)
-      // Odkładamy stary token DOPIERO po udanej rotacji. Wcześniej działo się to przed
-      // wywołaniem, więc nieudane odświeżenie zostawiało w schowku token WCIĄŻ WAŻNY —
-      // a wtedy "symulacja kradzieży" kończyła się sukcesem i aplikacja oskarżała działający
-      // backend o błąd implementacji.
+      // We stash the old token ONLY after a successful rotation. Previously this
+      // happened before the call, so a failed refresh left a token in storage that was
+      // STILL VALID — which meant the "theft simulation" would succeed and the app
+      // would wrongly accuse a working backend of an implementation bug.
       stashPreviousRefreshToken(previous)
       saveTokens(next)
       setTokens(next)
-      appendLog('success', 'Nowy access_token + nowy refresh_token. Stary refresh_token jest teraz ROTATED.')
+      appendLog('success', 'New access_token + new refresh_token. The old refresh_token is now ROTATED.')
     } catch (e) {
       appendLog('error', e instanceof OAuthApiError ? `${e.code}: ${e.message}` : String(e))
     } finally {
@@ -98,25 +99,26 @@ export function HomePage() {
   async function handleSimulateTheft() {
     const stale = loadPreviousRefreshToken()
     if (!stale) {
-      appendLog('info', 'Brak jeszcze "starego" refresh tokena — najpierw kliknij "Odśwież token".')
+      appendLog('info', 'No "old" refresh token yet — click "Refresh token" first.')
       return
     }
     setBusy(true)
     try {
-      appendLog('danger', 'Ponowne użycie JUŻ ZROTOWANEGO refresh tokena (symulacja ataku)…')
+      appendLog('danger', 'Reusing an ALREADY-ROTATED refresh token (attack simulation)…')
       const result = await refreshTokens(stale)
       saveTokens(result)
       setTokens(result)
-      appendLog('error', 'To nie powinno się udać! Zgłoś błąd w implementacji.')
+      appendLog('error', 'This should never succeed! Report an implementation bug.')
     } catch (e) {
       if (e instanceof OAuthApiError) {
-        // Serwer CELOWO zwraca tę samą odpowiedź dla "wykryto reuse" i "nieznany token"
-        // (RefreshTokenFlow: nie zdradzamy atakującemu, że wykryliśmy reuse) — więc klient
-        // nie może twierdzić, że to na pewno reuse detection. Potwierdzenie jest w konsoli
-        // admina, gdzie zdarzenie REUSE_DETECTED pojawia się TYLKO na tej ścieżce.
-        appendLog('danger', `Serwer odrzucił zrotowany token: ${e.code} — odpowiedź jest nieodróżnialna od "nieznany token".`)
-        appendLog('info', 'Potwierdzenie REUSE_DETECTED zobaczysz w konsoli admina (:5173).')
-        appendLog('info', 'Twój bieżący (legalny) refresh_token też już nie działa — spróbuj "Odśwież token".')
+        // The server DELIBERATELY returns the same response for "reuse detected" and
+        // "unknown token" (RefreshTokenFlow: we don't tip off an attacker that we
+        // detected reuse) — so the client can't claim with certainty that this was
+        // reuse detection. Confirmation lives in the admin console, where the
+        // REUSE_DETECTED event appears ONLY on this path.
+        appendLog('danger', `Server rejected the rotated token: ${e.code} — the response is indistinguishable from "unknown token".`)
+        appendLog('info', "You'll see the REUSE_DETECTED confirmation in the admin console (:5173).")
+        appendLog('info', 'Your current (legitimate) refresh_token no longer works either — try "Refresh token".')
       } else {
         appendLog('error', String(e))
       }
@@ -126,17 +128,25 @@ export function HomePage() {
   }
 
   async function handleLogout() {
+    let revoked = true
     if (tokens) {
-      appendLog('info', 'POST /token/revoke — unieważniam refresh token ORAZ access token…')
-      // Oba tokeny: sam refresh nie wystarczy, bo access token JWT działałby dalej przez
-      // pełne 10 minut TTL, mimo komunikatu "wylogowano po stronie serwera".
-      await revokeSession(tokens)
+      appendLog('info', 'POST /token/revoke — revoking the refresh token AND the access token…')
+      // Both tokens: revoking just the refresh token isn't enough, since the access
+      // token JWT would keep working for its full 10-minute TTL, despite the "logged
+      // out server-side" message.
+      const results = await revokeSession(tokens)
+      revoked = results.every((r) => r.status === 'fulfilled')
     }
     clearTokens()
     setTokens(null)
     setUserInfo(null)
     setUserInfoError(null)
-    appendLog('success', 'Wylogowano lokalnie i po stronie serwera (oba tokeny odwołane).')
+    appendLog(
+      revoked ? 'success' : 'error',
+      revoked
+        ? 'Logged out locally and server-side (both tokens revoked).'
+        : 'Logged out locally, but server-side revocation of at least one token failed — it remains valid until it expires naturally.',
+    )
   }
 
   if (!tokens) {
@@ -167,16 +177,16 @@ function LoggedOutView({ onLogin }: { onLogin: () => void }) {
         <span className="text-xl font-semibold">Acme Notes</span>
       </div>
       <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <h1 className="mb-2 text-lg font-semibold">Zaloguj się do Acme Notes</h1>
+        <h1 className="mb-2 text-lg font-semibold">Log in to Acme Notes</h1>
         <p className="mb-6 text-sm text-slate-500 dark:text-slate-400">
-          Ta aplikacja to fikcyjny klient trzeciej strony — demonstruje Authorization Code Flow + PKCE jako{' '}
-          <strong>public client</strong>, bez żadnego client_secret w kodzie.
+          This app is a fictional third-party client — it demonstrates the Authorization Code Flow + PKCE as a{' '}
+          <strong>public client</strong>, with no client_secret anywhere in the code.
         </p>
         <button
           onClick={onLogin}
           className="w-full rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-slate-700 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200"
         >
-          Zaloguj się przez MyAuth
+          Log in with MyAuth
         </button>
       </div>
       <a
@@ -185,7 +195,7 @@ function LoggedOutView({ onLogin }: { onLogin: () => void }) {
         rel="noreferrer"
         className="text-xs text-slate-400 underline underline-offset-2 hover:text-slate-600 dark:hover:text-slate-300"
       >
-        zobacz discovery document serwera →
+        view the server's discovery document →
       </a>
     </div>
   )
@@ -227,12 +237,12 @@ function LoggedInView({
           onClick={onLogout}
           className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
         >
-          Wyloguj
+          Log out
         </button>
       </header>
 
       <section className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
-        <h2 className="mb-3 text-sm font-medium text-slate-500 dark:text-slate-400">Zalogowano jako</h2>
+        <h2 className="mb-3 text-sm font-medium text-slate-500 dark:text-slate-400">Logged in as</h2>
         {userInfo ? (
           <div className="flex items-center gap-4">
             <div className="flex h-12 w-12 items-center justify-center rounded-full bg-indigo-100 text-lg font-semibold text-indigo-700 dark:bg-indigo-900 dark:text-indigo-200">
@@ -246,41 +256,41 @@ function LoggedInView({
         ) : userInfoError ? (
           <p className="text-sm text-red-600 dark:text-red-400">/userinfo: {userInfoError}</p>
         ) : (
-          <p className="text-sm text-slate-400">Ładowanie /userinfo…</p>
+          <p className="text-sm text-slate-400">Loading /userinfo…</p>
         )}
         <p className="mt-4 text-xs text-slate-400">
-          access_token wygasa za <strong>{secondsLeft}s</strong> · scope: <code>{tokens.scope}</code>
+          access_token expires in <strong>{secondsLeft}s</strong> · scope: <code>{tokens.scope}</code>
         </p>
       </section>
 
       <section className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
-        <h2 className="mb-3 text-sm font-medium text-slate-500 dark:text-slate-400">Cykl życia tokenów</h2>
+        <h2 className="mb-3 text-sm font-medium text-slate-500 dark:text-slate-400">Token lifecycle</h2>
         <div className="flex flex-wrap gap-3">
           <button
             disabled={busy}
             onClick={onRefresh}
             className="rounded-lg bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
           >
-            Odśwież token
+            Refresh token
           </button>
           <button
             disabled={busy}
             onClick={onSimulateTheft}
             className="rounded-lg bg-red-600 px-3 py-2 text-sm font-medium text-white hover:bg-red-500 disabled:opacity-50"
           >
-            🚨 Symuluj kradzież tokena
+            🚨 Simulate token theft
           </button>
         </div>
         <p className="mt-3 text-xs text-slate-400">
-          "Symuluj kradzież" ponownie używa poprzedniego (już zrotowanego) refresh tokena — dokładnie to zrobiłby
-          atakujący, który przechwycił token przed rotacją.
+          "Simulate theft" reuses the previous (already-rotated) refresh token — exactly what an attacker who
+          intercepted the token before rotation would do.
         </p>
       </section>
 
       <section className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
-        <h2 className="mb-3 text-sm font-medium text-slate-500 dark:text-slate-400">Log zdarzeń</h2>
+        <h2 className="mb-3 text-sm font-medium text-slate-500 dark:text-slate-400">Event log</h2>
         <ul className="space-y-1.5 font-mono text-xs">
-          {log.length === 0 && <li className="text-slate-400">Brak zdarzeń jeszcze.</li>}
+          {log.length === 0 && <li className="text-slate-400">No events yet.</li>}
           {log.map((entry, i) => (
             <li
               key={i}
@@ -310,14 +320,14 @@ function TokenInspectorSection({ tokens }: { tokens: TokenSet }) {
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
       <button onClick={() => setOpen((o) => !o)} className="flex w-full items-center justify-between text-left">
-        <h2 className="text-sm font-medium text-slate-500 dark:text-slate-400">Surowe tokeny (do wklejenia w JWT Inspector)</h2>
+        <h2 className="text-sm font-medium text-slate-500 dark:text-slate-400">Raw tokens (paste into the JWT Inspector)</h2>
         <span className="text-slate-400">{open ? '−' : '+'}</span>
       </button>
       {open && (
         <div className="mt-4 space-y-3">
           <TokenBlock label="access_token" value={tokens.access_token} />
           {tokens.id_token && <TokenBlock label="id_token" value={tokens.id_token} />}
-          {tokens.refresh_token && <TokenBlock label="refresh_token (opaque, nie JWT)" value={tokens.refresh_token} />}
+          {tokens.refresh_token && <TokenBlock label="refresh_token (opaque, not a JWT)" value={tokens.refresh_token} />}
         </div>
       )}
     </section>
@@ -333,13 +343,17 @@ function TokenBlock({ label, value }: { label: string; value: string }) {
         <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{label}</span>
         <button
           onClick={() => {
-            navigator.clipboard.writeText(value).catch(() => undefined)
-            setCopied(true)
-            setTimeout(() => setCopied(false), 1200)
+            navigator.clipboard
+              .writeText(value)
+              .then(() => {
+                setCopied(true)
+                setTimeout(() => setCopied(false), 1200)
+              })
+              .catch(() => undefined)
           }}
           className="text-xs text-indigo-600 hover:underline dark:text-indigo-400"
         >
-          {copied ? 'skopiowano ✓' : 'kopiuj'}
+          {copied ? 'copied ✓' : 'copy'}
         </button>
       </div>
       <code className="block max-h-16 overflow-y-auto break-all rounded-lg bg-slate-100 p-2 text-[10px] leading-relaxed dark:bg-slate-800">

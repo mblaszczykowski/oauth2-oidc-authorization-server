@@ -15,8 +15,8 @@ public class CoreBeansConfig {
         return Clock.systemUTC();
     }
 
-    /** Adapter portu z auth-core na mechanizm eventów Springa — jedyne miejsce, gdzie
-     *  auth-flows/auth-jwt "dotykają" Springa pośrednio, przez interfejs, nie wprost. */
+    /** Adapts the auth-core port onto Spring's event mechanism — the only place where
+     *  auth-flows/auth-jwt "touch" Spring indirectly, through an interface, not directly. */
     @Bean
     public AuthEventPublisher authEventPublisher(ApplicationEventPublisher springPublisher) {
         return springPublisher::publishEvent;

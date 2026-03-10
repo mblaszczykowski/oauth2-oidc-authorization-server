@@ -18,13 +18,13 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 
-/** Weryfikacja podpisu + standardowych claimów (exp/iss/aud). Klucz wybierany po {@code kid}
- *  z nagłówka JWT — działa poprawnie także w oknie overlapu rotacji (rotacja kluczy bez przestoju), bo
- *  RETIRING klucze są nadal {@code isValidForVerification()}. */
+/** Verifies the signature plus standard claims (exp/iss/aud). The key is selected by the
+ *  {@code kid} from the JWT header — this also works correctly during the rotation overlap
+ *  window (zero-downtime key rotation), since RETIRING keys are still isValidForVerification(). */
 public final class JwtVerifier {
 
-    /** Tolerancja rozjazdu zegarów między instancjami — bez niej token wystawiony przez
-     *  instancję A bywa odrzucany przez instancję B mikrosekundy przed faktycznym wygaśnięciem. */
+    /** Tolerance for clock drift between instances — without it, a token issued by instance A
+     *  can be rejected by instance B microseconds before it actually expires. */
     private static final Duration CLOCK_SKEW = Duration.ofSeconds(30);
 
     private final SigningKeyRepository repository;
@@ -35,27 +35,28 @@ public final class JwtVerifier {
         this.clock = clock;
     }
 
-    /** @param expectedType wymagany nagłówek {@code typ}; {@code null} = nie sprawdzaj
-     *                      (zachowanie zgodne wstecz dla wywołań spoza endpointów zasobowych) */
+    /** @param expectedType the required {@code typ} header; {@code null} = don't check
+     *                      (backward-compatible behavior for callers outside resource endpoints) */
     public JWTClaimsSet verify(String compactJwt, String expectedIssuer, String expectedAudience, JwtType expectedType) {
         SignedJWT jwt = parse(compactJwt);
 
         if (expectedType != null && !expectedType.headerType().equals(jwt.getHeader().getType())) {
-            // RFC 9068: bez tego ID token przechodził jako access token na /userinfo
-            // i /token/introspect — ten sam iss, aud i klucz podpisujący.
-            throw new JwtVerificationException("Nieoczekiwany typ tokenu");
+            // RFC 9068: without this, an ID token would pass as an access token at /userinfo
+            // and /token/introspect — same iss, aud, and signing key.
+            throw new JwtVerificationException("Unexpected token type");
         }
 
         String kid = jwt.getHeader().getKeyID();
         if (kid == null) {
-            throw new JwtVerificationException("JWT nie ma nagłówka kid");
+            throw new JwtVerificationException("JWT has no kid header");
         }
 
         SigningKey key = repository.findByKid(kid)
                 .filter(SigningKey::isValidForVerification)
-                // Komunikat bez odbicia kid: ten tekst trafia wprost do error_description,
-                // a echo wejścia atakującego do odpowiedzi to zbędna powierzchnia.
-                .orElseThrow(() -> new JwtVerificationException("Nieznany lub wygasły klucz podpisujący"));
+                // Message deliberately omits the kid: this text goes straight into
+                // error_description, and echoing attacker input back in the response is
+                // unnecessary attack surface.
+                .orElseThrow(() -> new JwtVerificationException("Unknown or expired signing key"));
 
         verifySignature(jwt, key);
 
@@ -64,17 +65,17 @@ public final class JwtVerifier {
 
         if (claims.getExpirationTime() == null
                 || claims.getExpirationTime().toInstant().plus(CLOCK_SKEW).isBefore(now)) {
-            throw new JwtVerificationException("Token wygasł");
+            throw new JwtVerificationException("Token has expired");
         }
         if (claims.getNotBeforeTime() != null
                 && now.plus(CLOCK_SKEW).isBefore(claims.getNotBeforeTime().toInstant())) {
-            throw new JwtVerificationException("Token jeszcze nieaktywny");
+            throw new JwtVerificationException("Token not yet active");
         }
         if (expectedIssuer != null && !expectedIssuer.equals(claims.getIssuer())) {
-            throw new JwtVerificationException("Nieoczekiwany issuer");
+            throw new JwtVerificationException("Unexpected issuer");
         }
         if (expectedAudience != null && !claims.getAudience().contains(expectedAudience)) {
-            throw new JwtVerificationException("Nieoczekiwany audience");
+            throw new JwtVerificationException("Unexpected audience");
         }
         return claims;
     }
@@ -83,7 +84,7 @@ public final class JwtVerifier {
         try {
             return SignedJWT.parse(compactJwt);
         } catch (ParseException e) {
-            throw new JwtVerificationException("Niepoprawny format JWT", e);
+            throw new JwtVerificationException("Malformed JWT", e);
         }
     }
 
@@ -92,19 +93,20 @@ public final class JwtVerifier {
             JWK publicJwk = JWK.parse(key.publicKeyJwk());
             JWSAlgorithm expectedAlg = SigningKeyMaterial.jwsAlgorithmFor(key.algorithm());
             if (!expectedAlg.equals(jwt.getHeader().getAlgorithm())) {
-                // Weryfikator i tak wybierany jest po kluczu z bazy, nie po nagłówku, więc to
-                // nie jest luka — ale przypięcie alg zamyka całą klasę przyszłych regresji.
-                throw new JwtVerificationException("Algorytm nagłówka nie pasuje do klucza");
+                // The verifier is already selected by the key from the store, not by the
+                // header, so this isn't a vulnerability — but pinning alg closes off a whole
+                // class of future regressions.
+                throw new JwtVerificationException("Header algorithm does not match the key");
             }
             JWSVerifier verifier = switch (key.algorithm()) {
                 case RS256 -> new RSASSAVerifier((RSAKey) publicJwk);
                 case ES256 -> new ECDSAVerifier((ECKey) publicJwk);
             };
             if (!jwt.verify(verifier)) {
-                throw new JwtVerificationException("Niepoprawny podpis JWT");
+                throw new JwtVerificationException("Invalid JWT signature");
             }
         } catch (ParseException | JOSEException | ClassCastException e) {
-            throw new JwtVerificationException("Weryfikacja podpisu JWT nie powiodła się", e);
+            throw new JwtVerificationException("JWT signature verification failed", e);
         }
     }
 
@@ -112,7 +114,7 @@ public final class JwtVerifier {
         try {
             return jwt.getJWTClaimsSet();
         } catch (ParseException e) {
-            throw new JwtVerificationException("Niepoprawne claimy JWT", e);
+            throw new JwtVerificationException("Malformed JWT claims", e);
         }
     }
 }

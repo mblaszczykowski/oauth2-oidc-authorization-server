@@ -1,8 +1,8 @@
 version: 2
 updates:
-  # Projekt o profilu bezpieczeństwa bez żadnego skanowania zależności to najbardziej rzucająca
-  # się w oczy luka w CI. Dependabot wystarcza; OWASP Dependency-Check / Snyk byłyby przy tej
-  # skali nieproporcjonalne (wolny feed NVD, dużo szumu).
+  # A security-focused project with no dependency scanning at all would be the most glaring
+  # gap in CI. Dependabot is enough here; OWASP Dependency-Check / Snyk would be disproportionate
+  # at this scale (slow NVD feed, a lot of noise).
   - package-ecosystem: maven
     directory: /
     schedule:

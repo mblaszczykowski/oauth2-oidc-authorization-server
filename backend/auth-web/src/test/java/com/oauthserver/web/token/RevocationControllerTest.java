@@ -31,7 +31,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** RFC 7009. Ten endpoint nie miał ŻADNEGO testu, mimo że README oznaczał RFC 7009 jako ✅. */
+/** RFC 7009. This endpoint had NO test at all, despite the README marking RFC 7009 as ✅. */
 class RevocationControllerTest {
 
     private static final String PEPPER = "pepper";
@@ -80,8 +80,8 @@ class RevocationControllerTest {
 
     @Test
     void refusesToRevokeARefreshTokenBelongingToAnotherClient() {
-        // RFC 7009 §2.1: serwer MUSI sprawdzić, że token wydano TEMU klientowi. Bez tego dowolny
-        // zarejestrowany klient niszczył cudzą rodzinę tokenów — cross-client DoS.
+        // RFC 7009 §2.1: the server MUST verify the token was issued to THIS client. Without
+        // this, any registered client could destroy another user's token family — cross-client DoS.
         when(clientAuthenticator.authenticateConfidential(any(), any())).thenReturn(confidentialClient("other-client"));
         RefreshToken victim = tokenOwnedBy("owner-client", "raw-token");
         when(refreshTokenRepository.findByTokenHash(victim.tokenHash())).thenReturn(Optional.of(victim));
@@ -121,11 +121,12 @@ class RevocationControllerTest {
 
     @Test
     void returnsSuccessfullyForAnUnknownToken() {
-        // RFC 7009 §2.2: nieznany token to nadal 200 — inaczej endpoint zdradzałby istnienie tokenów.
+        // RFC 7009 §2.2: an unknown token is still a 200 — otherwise the endpoint would reveal
+        // whether tokens exist.
         when(clientAuthenticator.authenticateConfidential(any(), any())).thenReturn(confidentialClient("owner-client"));
         when(refreshTokenRepository.findByTokenHash(any())).thenReturn(Optional.empty());
         when(jwtVerifier.verify(any(), any(), any(), any()))
-                .thenThrow(new com.oauthserver.jwt.JwtVerificationException("nieczytelny"));
+                .thenThrow(new com.oauthserver.jwt.JwtVerificationException("unreadable"));
 
         controller.revoke("garbage", "owner-client", "secret", null);
 

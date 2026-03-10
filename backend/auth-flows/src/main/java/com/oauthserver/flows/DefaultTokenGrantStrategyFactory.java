@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-/** Factory pattern (ADR-0006): wybiera {@link TokenGrantStrategy} na podstawie grant_type. */
+/** Factory pattern (ADR-0006): selects a {@link TokenGrantStrategy} based on grant_type. */
 public final class DefaultTokenGrantStrategyFactory implements TokenGrantStrategyFactory {
 
     private final Map<GrantType, TokenGrantStrategy> strategies;
@@ -25,11 +25,11 @@ public final class DefaultTokenGrantStrategyFactory implements TokenGrantStrateg
         try {
             grantType = GrantType.fromWireValue(rawGrantType);
         } catch (IllegalArgumentException e) {
-            throw new OAuthException(OAuthErrorCode.UNSUPPORTED_GRANT_TYPE, "Nieznany grant_type: " + rawGrantType);
+            throw new OAuthException(OAuthErrorCode.UNSUPPORTED_GRANT_TYPE, "Unknown grant_type: " + rawGrantType);
         }
         TokenGrantStrategy strategy = strategies.get(grantType);
         if (strategy == null) {
-            throw new OAuthException(OAuthErrorCode.UNSUPPORTED_GRANT_TYPE, "grant_type nieobsługiwany: " + rawGrantType);
+            throw new OAuthException(OAuthErrorCode.UNSUPPORTED_GRANT_TYPE, "Unsupported grant_type: " + rawGrantType);
         }
         return strategy;
     }

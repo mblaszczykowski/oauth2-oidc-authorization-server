@@ -15,7 +15,7 @@ import java.io.IOException;
 import java.time.Duration;
 import java.util.List;
 
-/** Token-bucket na endpointach uwierzytelniających (ochrona przed brute-force). */
+/** Token-bucket rate limiting on the authentication-facing endpoints (brute-force protection). */
 @Component
 public class RateLimitFilter extends OncePerRequestFilter {
 
@@ -28,16 +28,15 @@ public class RateLimitFilter extends OncePerRequestFilter {
         }
     }
 
-    // Dopasowanie DOKŁADNE, nie prefiksowe: przy startsWith("/token") endpointy
-    // /token/introspect i /token/revoke wpadały do kubełka /token i dzieliły z nim budżet
-    // (a /tokenfoo też pasowało).
+    // EXACT match, not prefix: with startsWith("/token"), /token/introspect and /token/revoke
+    // used to fall into the /token bucket and share its budget (and so would /tokenfoo).
     private static final List<Rule> RULES = List.of(
             new Rule("/token", 30, Duration.ofMinutes(1)),
             new Rule("/token/introspect", 60, Duration.ofMinutes(1)),
             new Rule("/token/revoke", 60, Duration.ofMinutes(1)),
             new Rule("/authorize", 60, Duration.ofMinutes(1)),
-            // /login nie było limitowane wcale: lockout jest per-username, więc jedno hasło
-            // rozsiewane po tysiącach loginów przechodziło bez żadnego dławienia.
+            // /login wasn't rate-limited at all: lockout is per-username, so one password
+            // sprayed across thousands of logins sailed through with zero throttling.
             new Rule("/login", 20, Duration.ofMinutes(1)));
 
     private final BucketStore bucketStore;
@@ -58,10 +57,10 @@ public class RateLimitFilter extends OncePerRequestFilter {
             return;
         }
 
-        // Oba wymiary, nie "albo-albo": client_id jest w tym momencie NIEUWIERZYTELNIONY
-        // i w pełni kontrolowany przez wołającego, więc losowy client_id per żądanie dawał
-        // świeży kubełek za każdym razem — limit na /token był w praktyce nieograniczony.
-        // Kubełek per IP pobierany jest ZAWSZE; kubełek per client tylko dodatkowo zawęża.
+        // Both dimensions, not either/or: client_id is UNAUTHENTICATED at this point and fully
+        // controlled by the caller, so a random client_id per request produced a fresh bucket
+        // every time — the limit on /token was effectively unbounded. The per-IP bucket is
+        // ALWAYS consulted; the per-client bucket only narrows it further.
         ConsumptionProbe byIp = bucketStore.tryConsume(key(rule, "ip", clientIp(request)), rule.configuration());
         if (!byIp.isConsumed()) {
             tooManyRequests(response, byIp);
@@ -84,13 +83,13 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     private static void tooManyRequests(HttpServletResponse response, ConsumptionProbe probe) throws IOException {
         response.setStatus(429);
-        // Rzeczywisty czas do uzupełnienia kubełka, nie całe okno — klient ponawiający
-        // po Retry-After ma trafić w moment, w którym faktycznie ma szansę przejść.
+        // The actual time until refill, not the whole window — a client retrying after
+        // Retry-After should land on a moment where it actually has a chance to get through.
         response.setHeader("Retry-After",
                 String.valueOf(Math.max(1, Duration.ofNanos(probe.getNanosToWaitForRefill()).toSeconds())));
         response.setContentType("application/json;charset=UTF-8");
         response.getWriter().write("""
-                {"error":"temporarily_unavailable","error_description":"Przekroczono limit żądań"}""");
+                {"error":"temporarily_unavailable","error_description":"Rate limit exceeded"}""");
     }
 
     private static String clientIdOf(HttpServletRequest request) {
@@ -99,12 +98,12 @@ public class RateLimitFilter extends OncePerRequestFilter {
     }
 
     /**
-     * Wyłącznie {@code request.getRemoteAddr()} — CELOWO bez X-Forwarded-For. Ten nagłówek
-     * ustawia klient żądania, więc bez wdrożenia za zaufanym reverse proxy (które by go
-     * nadpisywało) każdy wołający mógłby ustawić dowolną wartość, omijając rate limit
-     * i jednocześnie napędzając wzrost cache'a kluczami-widmo. Wdrożenie za load balancerem
-     * wymaga jawnej konfiguracji zaufanych proxy (`server.forward-headers-strategy`), nie
-     * bezwarunkowego zaufania.
+     * Exclusively {@code request.getRemoteAddr()} — DELIBERATELY without X-Forwarded-For. That
+     * header is set by the calling client, so without deploying behind a trusted reverse proxy
+     * (which would overwrite it) any caller could set an arbitrary value, bypassing the rate
+     * limit while also growing the cache with phantom keys. Deploying behind a load balancer
+     * requires explicit trusted-proxy configuration (`server.forward-headers-strategy`), not
+     * unconditional trust.
      */
     private static String clientIp(HttpServletRequest request) {
         return request.getRemoteAddr();

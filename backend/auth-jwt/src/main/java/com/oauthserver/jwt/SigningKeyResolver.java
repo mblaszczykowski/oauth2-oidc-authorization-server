@@ -15,26 +15,27 @@ import java.text.ParseException;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** Odtwarza pełny (z materiałem prywatnym) {@link SigningKeyMaterial} z zaszyfrowanego
- *  {@link SigningKey} z bazy — jedyne miejsce w systemie, gdzie prywatny klucz istnieje
- *  w pamięci jako obiekt gotowy do podpisywania. */
+/** Reconstructs a full (with private key material) {@link SigningKeyMaterial} from an
+ *  encrypted {@link SigningKey} from the store — the only place in the system where a private
+ *  key exists in memory as an object ready for signing. */
 public final class SigningKeyResolver {
 
     private final SigningKeyRepository repository;
     private final KeyEncryptionService encryptionService;
 
     /**
-     * Cache po {@code kid}. Bez niego KAŻDE wydanie tokena robiło round-trip do bazy,
-     * odszyfrowanie AES-GCM i {@code KeyFactory.generatePrivate()} (parsowanie PKCS#8 z
-     * parametrami CRT) — najdroższa ścieżka w całym module, wykonywana na każdy token.
+     * Cache keyed by {@code kid}. Without it, EVERY token issuance did a round trip to the
+     * store, an AES-GCM decryption, and {@code KeyFactory.generatePrivate()} (parsing PKCS#8
+     * with CRT parameters) — the most expensive path in the whole module, run on every single
+     * token.
      * <p>
-     * Efekt uboczny równie ważny: surowy klucz prywatny materializował się na stercie przy
-     * każdym żądaniu, więc w danym momencie leżało tam wiele jego kopii w różnych generacjach
-     * GC. Teraz istnieje dokładnie jedna instancja na kid.
+     * An equally important side effect: the raw private key materialized on the heap on every
+     * request, so at any given moment there were multiple copies of it sitting across
+     * different GC generations. Now there's exactly one instance per kid.
      */
     private final Map<String, SigningKeyMaterial> materialByKid = new ConcurrentHashMap<>();
 
-    /** Kid aktualnie aktywnego klucza; unieważniany zdarzeniem rotacji. */
+    /** Kid of the currently active key; invalidated by the rotation event. */
     private volatile String activeKid;
 
     public SigningKeyResolver(SigningKeyRepository repository, KeyEncryptionService encryptionService) {
@@ -51,24 +52,13 @@ public final class SigningKeyResolver {
             }
         }
         SigningKey key = repository.findActiveSigningKey()
-                .orElseThrow(() -> new IllegalStateException("Brak aktywnego klucza podpisującego — uruchom inicjalną rotację kluczy"));
+                .orElseThrow(() -> new IllegalStateException("No active signing key — run the initial key rotation"));
         SigningKeyMaterial material = materialByKid.computeIfAbsent(key.kid(), ignored -> toMaterial(key));
         activeKid = key.kid();
         return material;
     }
 
-    public SigningKeyMaterial resolveByKid(String kid) {
-        SigningKeyMaterial cached = materialByKid.get(kid);
-        if (cached != null) {
-            return cached;
-        }
-        SigningKey key = repository.findByKid(kid)
-                .filter(SigningKey::isValidForVerification)
-                .orElseThrow(() -> new IllegalStateException("Nieznany lub wygasły klucz podpisujący"));
-        return materialByKid.computeIfAbsent(kid, ignored -> toMaterial(key));
-    }
-
-    /** Wołane po rotacji — patrz {@code KeyCacheInvalidator} w auth-app. */
+    /** Called after rotation — see {@code SigningKeyCacheInvalidator} in auth-app. */
     public void invalidate() {
         activeKid = null;
         materialByKid.clear();
@@ -98,10 +88,10 @@ public final class SigningKeyResolver {
             };
             return new SigningKeyMaterial(key.kid(), key.algorithm(), fullJwk);
         } catch (ParseException | java.security.GeneralSecurityException | ClassCastException e) {
-            throw new IllegalStateException("Nie udało się odtworzyć klucza podpisującego " + key.kid(), e);
+            throw new IllegalStateException("Failed to reconstruct the signing key " + key.kid(), e);
         } finally {
-            // Zerowanie odszyfrowanego PKCS#8: kopia w JWK i tak zostaje, ale nie ma powodu
-            // zostawiać dodatkowej surowej tablicy do zebrania przez GC.
+            // Zeroing the decrypted PKCS#8 bytes: the copy inside the JWK still remains, but
+            // there's no reason to leave an extra raw array around for the GC to collect.
             if (pkcs8 != null) {
                 java.util.Arrays.fill(pkcs8, (byte) 0);
             }

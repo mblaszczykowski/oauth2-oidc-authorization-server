@@ -3,16 +3,27 @@ package com.oauthserver.persistence.jpa;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
+import jakarta.persistence.PostLoad;
+import jakarta.persistence.PostPersist;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
+import org.springframework.data.domain.Persistable;
 
 import java.time.Instant;
 import java.util.UUID;
 
+// Persistable<UUID>: the id is assigned by the application, not @GeneratedValue, so Spring
+// Data's default isNew() check (id == null) is always false here and every save() routed
+// through entityManager.merge() — an extra existence-check SELECT before every INSERT, on the
+// hottest write path in the system (every code exchange, every refresh rotation). The isNew
+// flag defaults true for a freshly-constructed entity (the only way save() is used — insert
+// only, updates go through the separate markRevoked/revokeFamily/revokeIndependently queries)
+// and flips false once the entity has been loaded or persisted.
 @Entity
 @Table(name = "refresh_tokens")
-public class RefreshTokenEntity {
+public class RefreshTokenEntity implements Persistable<UUID> {
 
     @Id
     private UUID id;
@@ -54,6 +65,9 @@ public class RefreshTokenEntity {
     @Column(name = "revoked_reason")
     private String revokedReason;
 
+    @Transient
+    private boolean isNew = true;
+
     protected RefreshTokenEntity() {
         // JPA
     }
@@ -76,8 +90,20 @@ public class RefreshTokenEntity {
         this.revokedReason = revokedReason;
     }
 
+    @Override
     public UUID getId() {
         return id;
+    }
+
+    @Override
+    public boolean isNew() {
+        return isNew;
+    }
+
+    @PostLoad
+    @PostPersist
+    void markNotNew() {
+        isNew = false;
     }
 
     public String getTokenHash() {

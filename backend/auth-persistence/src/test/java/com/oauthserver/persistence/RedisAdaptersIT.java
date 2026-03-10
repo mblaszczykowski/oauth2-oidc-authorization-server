@@ -24,9 +24,9 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Testy integracyjne adapterów Valkey (Redis-compatible) — sesja /authorize, blacklista jti,
- * lockout logowania. Generyczny kontener + @DynamicPropertySource
- * zamiast @ServiceConnection, żeby nie zależeć od konkretnego modułu Testcontainers-Redis.
+ * Integration tests for the Valkey (Redis-compatible) adapters — /authorize session, jti
+ * blacklist, login lockout. Generic container + @DynamicPropertySource instead of
+ * @ServiceConnection, to avoid depending on a specific Testcontainers-Redis module.
  */
 @Testcontainers
 @SpringBootTest(classes = TestApplication.class)
@@ -89,9 +89,9 @@ class RedisAdaptersIT {
 
         assertThat(sessionStore.findById(sessionId)).get().satisfies(reloaded -> {
             assertThat(reloaded.userId()).isEqualTo(userId);
-            // auth_time musi przetrwać round-trip: to źródło claimu auth_time w ID Tokenie.
+            // auth_time must survive the round-trip: it's the source of the auth_time claim in the ID Token.
             assertThat(reloaded.authenticatedAt()).isNotNull();
-            // Zapis MA semantykę zastąpienia — pola z pierwotnej sesji nie mogą przepaść.
+            // Save MUST have replace semantics — fields from the original session must not be lost.
             assertThat(reloaded.codeChallenge()).isEqualTo("challenge");
         });
 

@@ -27,9 +27,9 @@ import org.springframework.context.annotation.Configuration;
 import java.time.Clock;
 import java.util.List;
 
-/** Składa flow'y (Strategy) ze wspólnych helperów (AccessTokenIssuer/RefreshTokenIssuer) i
- *  rejestruje je w {@link DefaultTokenGrantStrategyFactory} (Factory) — jedyne miejsce, gdzie
- *  auth-flows "wie", że istnieje Spring (przez to, że tu je konstruujemy jako beany). */
+/** Assembles the flows (Strategy) from shared helpers (AccessTokenIssuer/RefreshTokenIssuer) and
+ *  registers them in {@link DefaultTokenGrantStrategyFactory} (Factory) — the only place where
+ *  auth-flows "knows" Spring exists, by virtue of being constructed here as beans. */
 @Configuration
 public class FlowsConfig {
 
@@ -85,7 +85,7 @@ public class FlowsConfig {
         return new AuthorizationCodeIssuer(codeRepository, properties.authorizationCodeTtl(), clock);
     }
 
-    /** Strona /authorize odpowiednika TokenGrantStrategyFactory — patrz ADR-0006. */
+    /** The /authorize-side counterpart to TokenGrantStrategyFactory — see ADR-0006. */
     @Bean
     public AuthorizationRequestService authorizationRequestService(
             AuthorizationSessionStore sessionStore, ClientRepository clientRepository,

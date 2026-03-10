@@ -16,11 +16,12 @@ import org.springframework.context.annotation.Configuration;
 import java.time.Duration;
 
 /**
- * Wybór magazynu kubełków rate limitu.
+ * Choice of rate-limit bucket store.
  * <p>
- * Domyślnie rozproszony (Valkey), bo limit in-memory przy N replikach daje N-krotność
- * limitu — a to jest ochrona przed brute-force, więc różnica jest jakościowa. Tryb in-memory
- * zostaje jako świadomy wybór dla pojedynczej instancji i dla testów.
+ * Distributed (Valkey) by default, because an in-memory limit across N replicas gives N times
+ * the limit — and this is brute-force protection, so the difference is qualitative, not just
+ * quantitative. In-memory mode remains available as a deliberate choice for a single instance
+ * and for tests.
  */
 @Configuration
 public class RateLimitConfig {
@@ -42,7 +43,7 @@ public class RateLimitConfig {
                                 io.github.bucket4j.distributed.ExpirationAfterWriteStrategy
                                         .basedOnTimeForRefillingBucketUpToMax(Duration.ofMinutes(5))))
                 .build();
-        // Fallback lokalny: awaria Valkey degraduje limit, ale NIE wywraca uwierzytelniania.
+        // Local fallback: a Valkey outage degrades the limit, but does NOT take down authentication.
         return new ValkeyBucketStore(proxyManager, new InMemoryBucketStore());
     }
 }

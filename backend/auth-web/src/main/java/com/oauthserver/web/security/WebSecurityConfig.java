@@ -10,11 +10,11 @@ import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 
 /**
- * Spring Security jest tu WYŁĄCZNIE od CSRF na własnych formularzach /login i /consent —
- * cała reszta (kto może wywołać /token, /authorize, /userinfo...) jest kontrolowana ręcznie
- * wewnątrz kontrolerów na podstawie logiki OAuth, nie adnotacji Security (ADR-0001).
- * CookieCsrfTokenRepository zamiast sesyjnego, żeby ten sam mechanizm działał later również
- * z konsolą React (odczyt ciasteczka XSRF-TOKEN po stronie JS).
+ * Spring Security is used here EXCLUSIVELY for CSRF on our own /login and /consent forms —
+ * everything else (who may call /token, /authorize, /userinfo...) is controlled by hand inside
+ * the controllers based on OAuth logic, not Security annotations (ADR-0001).
+ * CookieCsrfTokenRepository instead of the session-based one, so the same mechanism later also
+ * works with the React console (reading the XSRF-TOKEN cookie from JS).
  */
 @Configuration
 public class WebSecurityConfig {
@@ -25,31 +25,34 @@ public class WebSecurityConfig {
                 .cors(cors -> cors.configurationSource(corsSource))
                 .csrf(csrf -> csrf
                         .csrfTokenRepository(cookieCsrfTokenRepository())
-                        // Tylko endpointy z niebezpiecznymi metodami, uwierzytelniane inaczej niż
-                        // ciasteczkiem. /userinfo i /.well-known/** były tu zbędne (same GET-y,
-                        // a CsrfFilter i tak nie dotyka metod bezpiecznych).
+                        // Only endpoints with unsafe methods that are authenticated some other
+                        // way than by cookie. /userinfo and /.well-known/** were redundant here
+                        // (GET-only, and CsrfFilter doesn't touch safe methods anyway).
                         .ignoringRequestMatchers("/token", "/token/introspect", "/token/revoke", "/admin/**"))
                 .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
-                // /admin/** chroni AdminApiKeyFilter, nie reguły Spring Security — reszta API
-                // autoryzuje się logiką OAuth wewnątrz kontrolerów (ADR-0001).
+                // /admin/** is protected by AdminApiKeyFilter, not Spring Security rules — the
+                // rest of the API authorizes itself with OAuth logic inside the controllers
+                // (ADR-0001).
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .headers(headers -> headers
                         .frameOptions(HeadersConfigurer.FrameOptionsConfig::deny)
-                        // Ekrany /login i /consent renderują dane z rejestracji klienta. Escapowanie
-                        // jest podstawową obroną (SimplePage.esc), CSP jest drugą warstwą.
+                        // The /login and /consent screens render data from the client
+                        // registration. Escaping is the primary defense (SimplePage.esc), CSP
+                        // is the second layer.
                         .contentSecurityPolicy(csp -> csp.policyDirectives(
                                 "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'"))
-                        // Identyfikator sesji autoryzacji jest w URL-u, więc Referer nie może wyjść.
+                        // The authorization session id is in the URL, so the Referer must never
+                        // leave this origin.
                         .referrerPolicy(referrer -> referrer.policy(
                                 ReferrerPolicyHeaderWriter.ReferrerPolicy.SAME_ORIGIN)));
         return http.build();
     }
 
     /**
-     * {@code withHttpOnlyFalse()} jest tu konieczne, bo formularze /login i /consent są
-     * renderowane serwerowo, a token trafia do ukrytego pola — natomiast ciasteczko musi mieć
-     * SameSite i Secure, których {@code CookieCsrfTokenRepository} domyślnie NIE ustawia.
-     * Bez {@code secure} za terminatorem TLS ciasteczko szłoby otwartym tekstem.
+     * {@code withHttpOnlyFalse()} is required here because the /login and /consent forms are
+     * server-rendered and the token ends up in a hidden field — but the cookie still needs
+     * SameSite and Secure, which {@code CookieCsrfTokenRepository} does NOT set by default.
+     * Without {@code secure}, the cookie would travel in plaintext once behind a TLS terminator.
      */
     private CookieCsrfTokenRepository cookieCsrfTokenRepository() {
         CookieCsrfTokenRepository repository = CookieCsrfTokenRepository.withHttpOnlyFalse();

@@ -4,11 +4,11 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 import java.time.Duration;
 
-/** Wszystkie parametry protokołu w jednym miejscu. Wiązane z prefiksu {@code oauth.*}
- *  w application.yml — record binding (Spring Boot 3+).
+/** All protocol parameters in one place. Bound from the {@code oauth.*} prefix in
+ *  application.yml — record binding (Spring Boot 3+).
  *  <p>
- *  TTL-e sesji/kodu/zgody były wcześniej stałymi w kontrolerach web, więc czas życia
- *  authorization code — wartość istotna dla bezpieczeństwa — był niewidoczny dla operatora. */
+ *  Session/code/consent TTLs used to be constants scattered across the web controllers, so
+ *  the authorization code lifetime — a security-relevant value — was invisible to the operator. */
 @ConfigurationProperties(prefix = "oauth")
 public record OAuthProperties(
         String issuer,
@@ -19,7 +19,6 @@ public record OAuthProperties(
         String refreshTokenPepper,
         String signingKeyEncryptionSecret,
         Duration keyRotationOverlapWindow,
-        Duration keyRotationInterval,
         Duration authorizationSessionTtl,
         Duration authorizationCodeTtl,
         Duration consentTtl,
@@ -27,4 +26,14 @@ public record OAuthProperties(
         String consoleOrigin,
         String adminApiKey
 ) {
+
+    /** Strips a trailing slash from the issuer, if present: {@code DiscoveryDocumentService},
+     *  {@code IdTokenService} and {@code AccessTokenIssuer} all concatenate paths onto this
+     *  value directly, so an operator-supplied {@code OAUTH_ISSUER} ending in "/" would
+     *  otherwise produce double-slashed discovery URLs and a trailing-slash {@code iss} claim. */
+    public OAuthProperties {
+        if (issuer != null && issuer.endsWith("/")) {
+            issuer = issuer.substring(0, issuer.length() - 1);
+        }
+    }
 }

@@ -15,11 +15,11 @@ function base64UrlDecode(segment: string): string {
 }
 
 /**
- * JSON.parse zwraca `any`, więc przypisanie go do Record<string, unknown> było
- * NIESPRAWDZONYM rzutowaniem. `JSON.parse("null")` zwraca null i przechodzi przez try/catch
- * bez szwanku — a Object.entries(null) rzuca TypeError. Token `bnVsbA.bnVsbA.sig` (trzy części,
- * poprawny base64url, poprawny JSON) wywracał całą konsolę na biały ekran, bo nigdzie nie ma
- * error boundary. Zawężamy typ zamiast go deklarować.
+ * JSON.parse returns `any`, so assigning it to Record<string, unknown> was an UNCHECKED
+ * cast. `JSON.parse("null")` returns null and sails through the try/catch unharmed — and
+ * Object.entries(null) throws a TypeError. The token `bnVsbA.bnVsbA.sig` (three parts,
+ * valid base64url, valid JSON) crashed the whole console to a white screen, since there's
+ * no error boundary anywhere. We narrow the type instead of just declaring it.
  */
 function parseObject(segment: string): Record<string, unknown> | null {
   const value: unknown = JSON.parse(base64UrlDecode(segment))

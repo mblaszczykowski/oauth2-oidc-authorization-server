@@ -10,8 +10,8 @@ import com.nimbusds.jose.jwk.JWK;
 import com.nimbusds.jose.jwk.RSAKey;
 import com.oauthserver.core.model.SigningAlgorithm;
 
-/** Klucz podpisujący "gotowy do użycia" — {@code jwk} zawiera materiał prywatny (odszyfrowany
- *  przez {@link SigningKeyResolver}), więc ta klasa nigdy nie powinna trafić poza auth-jwt. */
+/** A signing key "ready to use" — {@code jwk} contains private key material (decrypted by
+ *  {@link SigningKeyResolver}), so this class should never leave auth-jwt. */
 public record SigningKeyMaterial(String kid, SigningAlgorithm algorithm, JWK jwk) {
 
     public JWSSigner signer() {
@@ -21,7 +21,7 @@ public record SigningKeyMaterial(String kid, SigningAlgorithm algorithm, JWK jwk
                 case ES256 -> new ECDSASigner((ECKey) jwk);
             };
         } catch (JOSEException e) {
-            throw new IllegalStateException("Nie udało się zbudować JWSSigner dla kid=" + kid, e);
+            throw new IllegalStateException("Failed to build a JWSSigner for kid=" + kid, e);
         }
     }
 
@@ -29,8 +29,8 @@ public record SigningKeyMaterial(String kid, SigningAlgorithm algorithm, JWK jwk
         return jwsAlgorithmFor(algorithm);
     }
 
-    /** switch, nie ternary: dodanie trzeciego algorytmu ma być błędem kompilacji, a nie
-     *  cichym podpisaniem klucza EdDSA jako ES256. */
+    /** switch, not ternary: adding a third algorithm should be a compile error, not silently
+     *  signing an EdDSA key as ES256. */
     public static JWSAlgorithm jwsAlgorithmFor(SigningAlgorithm algorithm) {
         return switch (algorithm) {
             case RS256 -> JWSAlgorithm.RS256;

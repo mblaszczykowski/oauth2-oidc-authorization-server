@@ -13,11 +13,11 @@ import java.time.Instant;
 import java.util.Optional;
 
 /**
- * Rotacja bez przestoju (rotacja kluczy bez przestoju):
- * 1) generuje nowy klucz ACTIVE,
- * 2) poprzedni ACTIVE -> RETIRING z {@code activeUntil = now + overlapWindow},
- * 3) osobno (patrz {@link #retireExpiredKeys()}) RETIRING -> RETIRED po minięciu okna.
- * Wywołujący (scheduler w auth-app) decyduje KIEDY to wołać — ta klasa nie zna Springa.
+ * Zero-downtime rotation (zero-downtime key rotation):
+ * 1) generates a new ACTIVE key,
+ * 2) the previous ACTIVE -> RETIRING with {@code activeUntil = now + overlapWindow},
+ * 3) separately (see {@link #retireExpiredKeys()}) RETIRING -> RETIRED once the window has elapsed.
+ * The caller (the scheduler in auth-app) decides WHEN to call this — this class knows nothing about Spring.
  */
 public final class KeyRotationService {
 
@@ -40,8 +40,8 @@ public final class KeyRotationService {
         Instant now = clock.instant();
         Optional<SigningKey> previousActive = repository.findActiveSigningKey();
 
-        // Jedno atomowe wywołanie zamiast save() + updateStatus() jako dwóch transakcji —
-        // patrz javadoc rotateTo() i ADR-0005.
+        // A single atomic call instead of save() + updateStatus() as two transactions —
+        // see the rotateTo() javadoc and ADR-0005.
         SigningKey newKey = repository.rotateTo(factory.generate(algorithm), now.plus(overlapWindow));
 
         eventPublisher.publish(new AuthEvent.KeyRotated(
@@ -50,7 +50,7 @@ public final class KeyRotationService {
         return newKey;
     }
 
-    /** Wołane okresowo (np. co godzinę) — usuwa z JWKS klucze, których okno overlapu minęło. */
+    /** Called periodically (e.g. hourly) — removes from the JWKS keys whose overlap window has elapsed. */
     public void retireExpiredKeys() {
         Instant now = clock.instant();
         for (SigningKey key : repository.findAllValidForVerification()) {
@@ -58,6 +58,10 @@ public final class KeyRotationService {
                     && key.activeUntil() != null
                     && now.isAfter(key.activeUntil())) {
                 repository.updateStatus(key.kid(), SigningKeyStatus.RETIRED, key.activeUntil());
+                // Without this, JwksService/SigningKeyResolver's caches only get invalidated on
+                // the next KeyRotated (up to a month away) — until then JWKS keeps advertising a
+                // key the server itself no longer considers valid.
+                eventPublisher.publish(new AuthEvent.KeyRetired(key.kid(), now));
             }
         }
     }

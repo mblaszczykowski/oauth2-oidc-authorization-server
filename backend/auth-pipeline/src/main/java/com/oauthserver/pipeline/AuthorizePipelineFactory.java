@@ -2,9 +2,9 @@ package com.oauthserver.pipeline;
 
 import com.oauthserver.core.port.ClientRepository;
 
-/** Składa łańcuch w ustalonej kolejności (ADR-0006): Client -> RedirectUri -> ResponseType
- *  -> Scope -> Pkce. Kolejność ma znaczenie — RedirectUri musi wykonać się zanim jakikolwiek
- *  handler mógłby zwrócić błąd przez redirect. */
+/** Assembles the chain in a fixed order (ADR-0006): Client -> RedirectUri -> ResponseType
+ *  -> Scope -> Pkce. Order matters — RedirectUri must run before any handler could return
+ *  an error via redirect. */
 public final class AuthorizePipelineFactory {
 
     private final ClientRepository clientRepository;

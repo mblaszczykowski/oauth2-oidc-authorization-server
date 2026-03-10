@@ -37,12 +37,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Testy dla ADR-0005: które zapisy MUSZĄ przeżyć rollback wołającego, a które nie.
+ * Tests for ADR-0005: which writes MUST survive the caller's rollback, and which shouldn't.
  * <p>
- * Każdy z tych testów odtwarza kształt transakcji z PRODUKCJI — czyli wywołanie repozytorium
- * wewnątrz szerszej transakcji, która następnie robi rollback. Poprzednia wersja testów wołała
- * repozytoria bez otaczającej transakcji (autocommit), więc certyfikowała ścieżkę, którą
- * produkcja nigdy nie chodzi, i wszystkie błędy z tej rodziny przez nią przeszły.
+ * Each of these tests reproduces the PRODUCTION transaction shape — i.e. a repository call
+ * inside a wider transaction that then rolls back. The previous version of these tests called
+ * repositories with no surrounding transaction (autocommit), so it certified a path production
+ * never takes, and every bug in this family slipped through it.
  */
 @Testcontainers
 @SpringBootTest(classes = TestApplication.class)
@@ -70,7 +70,7 @@ class TransactionalDurabilityIT {
     private static final class Rejected extends RuntimeException {
     }
 
-    /** Odtwarza produkcyjny kształt: praca wewnątrz transakcji, która potem zostaje odrzucona. */
+    /** Reproduces the production shape: work inside a transaction that then gets rejected. */
     private void inRolledBackTransaction(Runnable work) {
         TransactionTemplate tx = new TransactionTemplate(transactionManager);
         try {
@@ -79,7 +79,7 @@ class TransactionalDurabilityIT {
                 throw new Rejected();
             });
         } catch (Rejected expected) {
-            // rollback nastąpił — o to chodzi
+            // the rollback happened — that's the point
         }
     }
 
@@ -91,12 +91,13 @@ class TransactionalDurabilityIT {
         String codeHash = Hashes.sha256Hex(rawCode);
         seedCode(codeHash, client, user);
 
-        // Produkcja: AuthorizationCodeFlow zużywa kod, a POTEM odrzuca żądanie (zły PKCE,
-        // niezgodny redirect_uri, inny client_id). Zużycie musi być trwałe mimo rollbacku.
+        // Production: AuthorizationCodeFlow consumes the code, and THEN rejects the request
+        // (bad PKCE, mismatched redirect_uri, different client_id). Consumption must be
+        // durable despite the rollback.
         inRolledBackTransaction(() -> assertThat(codeRepository.consumeByCodeHash(codeHash)).isPresent());
 
         assertThat(codeRepository.consumeByCodeHash(codeHash))
-                .as("kod zużyty w odrzuconej wymianie NIE MOŻE dać się użyć ponownie")
+                .as("a code consumed in a rejected exchange must NOT be usable again")
                 .isEmpty();
     }
 
@@ -104,13 +105,13 @@ class TransactionalDurabilityIT {
     void reuseDetectionAuditEventSurvivesTheExceptionThatTriggersIt() {
         long before = auditRowCount();
 
-        // Produkcja: handleReuse() publikuje ReuseDetected i natychmiast rzuca OAuthException.
+        // Production: handleReuse() publishes ReuseDetected and immediately throws OAuthException.
         inRolledBackTransaction(() -> auditEventRepository.save(
                 new AuthEvent.ReuseDetected("audit-client", UUID.randomUUID().toString(),
                         UUID.randomUUID(), Instant.now())));
 
         assertThat(auditRowCount())
-                .as("ślad po wykrytej kradzieży tokena musi przeżyć odrzucenie żądania")
+                .as("the trace of a detected token theft must survive the request being rejected")
                 .isEqualTo(before + 1);
     }
 
@@ -135,7 +136,7 @@ class TransactionalDurabilityIT {
         User user = seedUser("absolute-ttl-user");
         RefreshToken token = seedToken(client, user, UUID.randomUUID(), "beyond-absolute-ttl", false);
 
-        // Produkcja: RefreshTokenFlow oznacza token jako EXPIRED i zaraz rzuca "Sesja wygasła".
+        // Production: RefreshTokenFlow marks the token EXPIRED and immediately throws "Session expired".
         inRolledBackTransaction(() ->
                 assertThat(refreshTokenRepository.revokeIndependently(token.id(), RevocationReason.EXPIRED)).isEqualTo(1));
 
@@ -153,14 +154,14 @@ class TransactionalDurabilityIT {
         User user = seedUser("rotation-rollback-user");
         RefreshToken token = seedToken(client, user, UUID.randomUUID(), "rotation-rollback", false);
 
-        // Odwrotny kontrakt: markRevoked DOŁĄCZA do transakcji wołającego, bo nieudana rotacja
-        // nie powinna unieważnić starego, wciąż ważnego tokena.
+        // Opposite contract: markRevoked JOINS the caller's transaction, because a failed
+        // rotation should not invalidate the old, still-valid token.
         inRolledBackTransaction(() -> refreshTokenRepository.markRevoked(token.id(), RevocationReason.ROTATED));
 
         assertThat(refreshTokenRepository.findByTokenHash(token.tokenHash()))
                 .get()
                 .satisfies(t -> assertThat(t.revoked())
-                        .as("nieudana rotacja nie może unieważnić starego tokena")
+                        .as("a failed rotation must not invalidate the old token")
                         .isFalse());
     }
 
@@ -176,27 +177,27 @@ class TransactionalDurabilityIT {
         tx.executeWithoutResult(status -> {
             refreshTokenRepository.findByTokenHashForUpdate(token.tokenHash());
 
-            // Konkurencyjny UPDATE na TYM SAMYM wierszu musi się zablokować, dopóki trzymamy lock.
+            // A concurrent UPDATE on the SAME row must block for as long as we hold the lock.
             CompletableFuture.supplyAsync(() -> {
                 try {
                     jdbcTemplate.update("SET lock_timeout = '1s'");
                     jdbcTemplate.update("UPDATE refresh_tokens SET revoked = true WHERE id = ?", token.id());
-                    return false; // przeszedł => blokady NIE było
+                    return false; // went through => there was NO lock
                 } catch (Exception e) {
-                    return true;  // odbił się o lock_timeout => blokada trzymana
+                    return true;  // bounced off lock_timeout => the lock was held
                 }
             }).thenAccept(competingWriteBlocked::complete);
 
             assertThat(awaitQuietly(competingWriteBlocked))
-                    .as("findByTokenHashForUpdate musi trzymać blokadę wiersza do końca transakcji wołającego")
+                    .as("findByTokenHashForUpdate must hold the row lock until the caller's transaction ends")
                     .isTrue();
         });
     }
 
     @Test
     void lockingFinderRefusesToRunWithoutAnAmbientTransaction() {
-        // MANDATORY: bez otaczającej transakcji blokada zostałaby zwolniona natychmiast po
-        // powrocie z metody. Lepszy głośny błąd niż ciche naruszenie kontraktu.
+        // MANDATORY: without a surrounding transaction, the lock would be released immediately
+        // after the method returns. A loud error is better than a silent contract violation.
         assertThatThrownBy(() -> refreshTokenRepository.findByTokenHashForUpdate("whatever"))
                 .isInstanceOf(IllegalTransactionStateException.class);
     }
@@ -221,7 +222,7 @@ class TransactionalDurabilityIT {
         try {
             return future.get(10, TimeUnit.SECONDS);
         } catch (Exception e) {
-            throw new IllegalStateException("konkurencyjny UPDATE nie zakończył się w oczekiwanym czasie", e);
+            throw new IllegalStateException("the concurrent UPDATE did not finish in the expected time", e);
         }
     }
 

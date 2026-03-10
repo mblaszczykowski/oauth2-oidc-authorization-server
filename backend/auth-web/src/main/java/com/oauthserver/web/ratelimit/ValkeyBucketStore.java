@@ -8,14 +8,14 @@ import java.nio.charset.StandardCharsets;
 import java.util.function.Supplier;
 
 /**
- * Kubełki współdzielone przez wszystkie instancje przez Valkey. Bez tego limit 30 żądań/min
- * przy trzech replikach oznacza w praktyce 90 żądań/min — dla ochrony przed brute-force to
- * różnica jakościowa, nie kosmetyczna.
+ * Buckets shared by every instance via Valkey. Without this, a limit of 30 requests/min across
+ * three replicas is effectively 90 requests/min — for brute-force protection that's a
+ * qualitative difference, not a cosmetic one.
  * <p>
- * Awaria Valkey NIE może wywrócić uwierzytelniania: przy błędzie degradujemy do limitu
- * lokalnego zamiast odrzucać ruch. Świadomy wybór — niedziałający rate limiter jest mniej
- * groźny niż niedziałający serwer autoryzacji, a lockout kont (w Valkey, ale z własną
- * ścieżką błędu) i tak pozostaje drugą warstwą.
+ * A Valkey outage MUST NOT take down authentication: on error we degrade to the local limit
+ * instead of rejecting traffic. A deliberate choice — a broken rate limiter is less dangerous
+ * than a broken authorization server, and account lockout (in Valkey, but with its own error
+ * path) remains a second layer regardless.
  */
 public final class ValkeyBucketStore implements BucketStore {
 

@@ -16,12 +16,12 @@ public class AdminEventsController {
         this.broadcaster = broadcaster;
     }
 
-    /** Konsumowane przez {@code EventSource} w przeglądarce (apps/console) do live sequence diagramu. */
+    /** Consumed by the browser's {@code EventSource} (apps/console) for the live sequence diagram. */
     @GetMapping(value = "/admin/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public ResponseEntity<SseEmitter> events() {
         SseEmitter emitter = broadcaster.register();
-        // Limit połączeń: emitter bez timeoutu żyje do rozłączenia, więc bez tego wystawiony
-        // endpoint pozwalał rosnąć kolekcji bez ograniczeń.
+        // Connection limit: an emitter with no timeout lives until disconnected, so without
+        // this the exposed endpoint let the collection grow without bound.
         return emitter == null
                 ? ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build()
                 : ResponseEntity.ok(emitter);

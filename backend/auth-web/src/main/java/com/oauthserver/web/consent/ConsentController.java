@@ -19,10 +19,10 @@ import java.net.URI;
 import java.util.Optional;
 
 /**
- * RFC 6749 §4.1.1 — ekran zgody. Kontroler wyłącznie parsuje request, deleguje decyzję do
- * {@link AuthorizationRequestService} (auth-flows) i renderuje wynik; cała logika dziedzinowa
- * — pamiętanie zgody, wydanie authorization code, cykl życia sesji — żyje w warstwie domenowej,
- * symetrycznie do tego, jak /token deleguje do TokenGrantStrategy (ADR-0006).
+ * RFC 6749 §4.1.1 — the consent screen. The controller only parses the request, delegates the
+ * decision to {@link AuthorizationRequestService} (auth-flows), and renders the result; all
+ * domain logic — remembering consent, issuing the authorization code, session lifecycle — lives
+ * in the domain layer, symmetrically to how /token delegates to TokenGrantStrategy (ADR-0006).
  */
 @RestController
 public class ConsentController {
@@ -46,11 +46,11 @@ public class ConsentController {
 
         Optional<Client> client = authorizationRequestService.findClient(authzSession);
         if (client.isEmpty()) {
-            return SimplePage.error(HttpStatus.BAD_REQUEST, "Błąd", "Aplikacja nie jest już zarejestrowana",
-                    "Skontaktuj się z dostawcą aplikacji, która Cię tu przekierowała.");
+            return SimplePage.error(HttpStatus.BAD_REQUEST, "Error", "The application is no longer registered",
+                    "Contact the provider of the application that redirected you here.");
         }
 
-        // Zgoda zapamiętana i wciąż pokrywająca żądany zakres — pomijamy ekran.
+        // Remembered consent that still covers the requested scope — skip the screen.
         if (authorizationRequestService.hasRememberedConsent(authzSession)) {
             return issueCode(authzSession);
         }
@@ -66,15 +66,16 @@ public class ConsentController {
         }
         AuthorizationSession authzSession = maybeSession.get();
 
-        // KRYTYCZNE: GET sprawdzał to, POST nie. Token CSRF jest wydawany każdemu, kto zrobi GET,
-        // więc "POST wymaga CSRF, czyli musiał być wcześniej zalogowany" było błędnym rozumowaniem
-        // — dało się dojść tu bez logowania i jedyną obroną było NOT NULL na user_id w bazie.
+        // CRITICAL: GET checked this, POST didn't. A CSRF token is issued to anyone who does a
+        // GET, so "POST requires CSRF, therefore must already be logged in" was flawed
+        // reasoning — you could reach here without logging in, with the only defense being the
+        // NOT NULL constraint on user_id in the database.
         if (!authzSession.isAuthenticated()) {
             return ResponseEntity.status(HttpStatus.FOUND).location(URI.create("/login?session=" + session)).build();
         }
 
         if (authorizationRequestService.findClient(authzSession).isEmpty()) {
-            return SimplePage.error(HttpStatus.BAD_REQUEST, "Błąd", "Aplikacja nie jest już zarejestrowana", null);
+            return SimplePage.error(HttpStatus.BAD_REQUEST, "Error", "The application is no longer registered", null);
         }
 
         if (!approved) {
@@ -96,30 +97,30 @@ public class ConsentController {
     private String renderForm(String session, Client client, AuthorizationSession authzSession, CsrfToken csrfToken) {
         StringBuilder scopeList = new StringBuilder();
         for (String scope : authzSession.requestedScope()) {
-            // esc(): scope pochodzi z rejestracji klienta, czyli spoza tego kodu.
+            // esc(): scope comes from the client's registration, i.e. from outside this code.
             scopeList.append("<li>").append(SimplePage.esc(scopeDescription(scope))).append("</li>");
         }
         String body = """
-                <h1>%s prosi o dostęp</h1>
+                <h1>%s is requesting access</h1>
                 <ul class="scope-list">%s</ul>
                 <form method="post" action="/consent">
                     <input type="hidden" name="session" value="%s">
                     <input type="hidden" name="%s" value="%s">
                     <div class="actions">
-                        <button type="submit" name="approved" value="true">Zezwól</button>
-                        <button type="submit" name="approved" value="false" class="deny">Odmów</button>
+                        <button type="submit" name="approved" value="true">Allow</button>
+                        <button type="submit" name="approved" value="false" class="deny">Deny</button>
                     </div>
                 </form>
                 """.formatted(SimplePage.esc(client.name()), scopeList, SimplePage.esc(session),
                         SimplePage.esc(csrfToken.getParameterName()), SimplePage.esc(csrfToken.getToken()));
-        return SimplePage.wrap("Zgoda", body);
+        return SimplePage.wrap("Consent", body);
     }
 
     private String scopeDescription(String scope) {
         return switch (scope) {
-            case "openid" -> "Potwierdzenie Twojej tożsamości";
-            case "profile" -> "Podstawowe dane profilu (nazwa użytkownika)";
-            case "email" -> "Adres e-mail";
+            case "openid" -> "Confirm your identity";
+            case "profile" -> "Basic profile information (username)";
+            case "email" -> "Email address";
             default -> scope;
         };
     }

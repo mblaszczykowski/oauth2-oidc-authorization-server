@@ -35,11 +35,11 @@ class JwksServiceTest {
         var keys = (java.util.List<java.util.Map<String, Object>>) new JwksService(repository)
                 .currentJwkSet().get("keys");
 
-        // Najważniejszy niezmiennik całego modułu — a nie był nigdzie asertowany.
+        // The single most important invariant of the whole module — and it was never asserted anywhere.
         assertThat(keys).singleElement().satisfies(jwk -> {
             assertThat(jwk).containsKeys("kty", "n", "e", "kid");
             assertThat(jwk.keySet())
-                    .as("żaden parametr prywatny RSA nie może wyjść w JWKS")
+                    .as("no private RSA parameter may ever leave via JWKS")
                     .doesNotContain("d", "p", "q", "dp", "dq", "qi");
         });
     }
@@ -55,7 +55,7 @@ class JwksServiceTest {
         JwksService service = new JwksService(repository);
         assertThat(service.currentJwkSet().get("keys").toString()).contains(active.kid()).contains(retiring.kid());
 
-        // RETIRED znika z JWKS — to jest sposób, w jaki rotacja faktycznie kończy życie klucza.
+        // RETIRED disappears from the JWKS — this is how rotation actually ends a key's life.
         repository.updateStatus(retiring.kid(), SigningKeyStatus.RETIRED, Instant.parse("2026-08-24T10:00:00Z"));
         service.invalidate();
         assertThat(service.currentJwkSet().get("keys").toString())
@@ -67,7 +67,7 @@ class JwksServiceTest {
     void tagsEveryKeyForSignatureUse() {
         repository.save(factory.generate(SigningAlgorithm.RS256));
 
-        // Sporo bibliotek RP filtruje klucze po use === "sig"; bez tego pola znajdują zero.
+        // Plenty of RP libraries filter keys by use === "sig"; without this field they find zero.
         @SuppressWarnings("unchecked")
         var keys = (java.util.List<java.util.Map<String, Object>>) new JwksService(repository)
                 .currentJwkSet().get("keys");

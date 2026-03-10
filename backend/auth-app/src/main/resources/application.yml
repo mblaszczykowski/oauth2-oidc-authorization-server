@@ -5,19 +5,19 @@ spring:
   application:
     name: oauth-oidc-authorization-server
   datasource:
-    # Nietypowe porty (55432/56379), nie standardowe 5432/6379 — patrz infra/docker-compose.yml.
+    # Non-standard ports (55432/56379), not the default 5432/6379 — see infra/docker-compose.yml.
     url: ${DB_URL:jdbc:postgresql://127.0.0.1:55432/oauth_server}
     username: ${DB_USERNAME:oauth_server}
     password: ${DB_PASSWORD:oauth_server}
     hikari:
-      # Domyślny lock_timeout Postgresa to 0 = czekaj w nieskończoność. Rotacja refresh tokena
-      # trzyma SELECT ... FOR UPDATE przez CAŁY flow (podpis JWT + insert + event), więc kolizja
-      # blokad parkowała wątek Tomcata i połączenie z puli na zawsze — pod obciążeniem to
-      # kaskadowa awaria, nie wolny request. 3s zamienia to w błąd, który umiemy obsłużyć.
+      # Postgres's default lock_timeout is 0 = wait forever. Refresh-token rotation holds a
+      # SELECT ... FOR UPDATE across the WHOLE flow (JWT signing + insert + event), so a lock
+      # collision would park the Tomcat thread and pool connection forever — under load that's
+      # a cascading failure, not a slow request. 3s turns it into an error we can handle.
       connection-init-sql: "SET lock_timeout = '3s'"
   jpa:
-    # Adaptery mapują encje na rekordy domenowe wewnątrz wywołania repozytorium i zwracają
-    # niemutowalne rekordy — OSIV nic tu nie daje, a trzymałby połączenie przez cały request.
+    # Adapters map entities to domain records inside the repository call and return immutable
+    # records — OSIV buys nothing here, and it would hold a connection for the whole request.
     open-in-view: false
   data:
     redis:
@@ -26,9 +26,9 @@ spring:
   flyway:
     enabled: true
 
-# Parametry protokołu — sekcja bezpieczeństwa w README dla uzasadnienia każdej wartości. Sekrety mają dev-owe
-# defaulty TYLKO po to, żeby `docker compose up` działało bez konfiguracji; każdy deployment
-# poza laptopem dewelopera MUSI nadpisać te dwie zmienne środowiskowe.
+# Protocol parameters — see the security section in the README for the rationale behind each
+# value. Secrets have dev defaults ONLY so `docker compose up` works without any configuration;
+# every deployment beyond a developer's laptop MUST override these two environment variables.
 oauth:
   issuer: ${OAUTH_ISSUER:http://localhost:8080}
   access-token-ttl: PT10M
@@ -38,19 +38,18 @@ oauth:
   refresh-token-pepper: ${REFRESH_TOKEN_PEPPER:n3KxuG5OS6i1DFVpPfb9mK8hgTcb14T7Mbz/B1gLwzM=}
   signing-key-encryption-secret: ${SIGNING_KEY_ENCRYPTION_SECRET:cumGlGWc4qVnLew0QxNoTuvJ0oKMfCln4+YhOkv90Ec=}
   key-rotation-overlap-window: P1D
-  key-rotation-interval: P30D
   authorization-session-ttl: PT10M
   authorization-code-ttl: PT60S
   consent-ttl: P90D
-  # Fail-safe: dane demo NIE zasiewają się same. Uruchomienie bez konfiguracji nie tworzy
-  # konta demo/demo1234 ani klienta ze znanym sekretem — profil `demo` włącza to świadomie.
+  # Fail-safe: demo data does NOT seed itself. Starting up without configuration does not create
+  # the demo/demo1234 account or a client with a known secret — the `demo` profile opts in deliberately.
   demo-data-enabled: ${DEMO_DATA_ENABLED:false}
   console-origin: ${CONSOLE_ORIGIN:http://localhost:5173}
-  # Pusty = /admin/** odrzuca wszystko. Ustaw, żeby konsola admina mogła się uwierzytelnić.
+  # Empty = /admin/** rejects everything. Set it so the admin console can authenticate.
   admin-api-key: ${ADMIN_API_KEY:}
   rate-limit:
-    # Kubełki współdzielone przez Valkey. Ustaw false dla pojedynczej instancji bez Valkey —
-    # limit in-memory przy N replikach oznacza N-krotność limitu.
+    # Buckets shared via Valkey. Set to false for a single instance without Valkey —
+    # an in-memory limit across N replicas means N times the limit.
     distributed: ${RATE_LIMIT_DISTRIBUTED:true}
 
 management:
@@ -71,9 +70,9 @@ springdoc:
 logging:
   level:
     com.oauthserver: INFO
-    # Osobny logger dla zdarzeń bezpieczeństwa — łatwy do wypięcia do SIEM-u.
+    # Separate logger for security events — easy to pipe into a SIEM.
     security.audit: INFO
   pattern:
-    # correlationId z CorrelationIdFilter: bez niego log jednego flow OAuth
-    # (/authorize -> /login -> /consent -> /token) był nie do posklejania.
+    # correlationId from CorrelationIdFilter: without it, the log lines for a single OAuth flow
+    # (/authorize -> /login -> /consent -> /token) were impossible to piece back together.
     console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %5p [%X{correlationId:-}] %logger{36} - %msg%n"

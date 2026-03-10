@@ -19,8 +19,8 @@ import java.util.UUID;
 
 /**
  * Builder pattern (ADR-0006): {@code JwtBuilder.create().issuer(...).claim(...).signWith(...).build()}.
- * Używany zarówno do access tokenów jak i ID tokenów (auth-oidc) — różnica jest wyłącznie
- * w tym, jakie claimy dokłada wołający.
+ * Used for both access tokens and ID tokens (auth-oidc) — the only difference is which claims
+ * the caller adds.
  */
 public final class JwtBuilder {
 
@@ -82,7 +82,7 @@ public final class JwtBuilder {
         return this;
     }
 
-    /** Ustawia nagłówek {@code typ} — patrz {@link JwtType}. */
+    /** Sets the {@code typ} header — see {@link JwtType}. */
     public JwtBuilder type(JwtType type) {
         this.type = type;
         return this;
@@ -94,11 +94,11 @@ public final class JwtBuilder {
     }
 
     public SignedJwt build() {
-        Objects.requireNonNull(signingKey, "signWith(...) jest wymagane przed build()");
-        Objects.requireNonNull(issuer, "issuer(...) jest wymagane przed build()");
-        Objects.requireNonNull(subject, "subject(...) jest wymagane przed build()");
+        Objects.requireNonNull(signingKey, "signWith(...) is required before build()");
+        Objects.requireNonNull(issuer, "issuer(...) is required before build()");
+        Objects.requireNonNull(subject, "subject(...) is required before build()");
         if (audience.isEmpty()) {
-            throw new IllegalStateException("audience(...) jest wymagane przed build()");
+            throw new IllegalStateException("audience(...) is required before build()");
         }
         Instant issued = issuedAt != null ? issuedAt : clock.instant();
         Instant expiry = issued.plus(ttl);
@@ -122,7 +122,7 @@ public final class JwtBuilder {
         try {
             jwt.sign(signingKey.signer());
         } catch (JOSEException e) {
-            throw new IllegalStateException("Nie udało się podpisać JWT kluczem " + signingKey.kid(), e);
+            throw new IllegalStateException("Failed to sign the JWT with key " + signingKey.kid(), e);
         }
         return new SignedJwt(jwt.serialize(), jti, issued, expiry);
     }

@@ -14,22 +14,22 @@ public interface SigningKeyRepository {
 
     Optional<SigningKey> findActiveSigningKey();
 
-    /** ACTIVE + RETIRING — wszystko, co może jeszcze weryfikować podpis (JWKS, rotacja kluczy bez przestoju). */
+    /** ACTIVE + RETIRING — everything that can still verify a signature (JWKS, zero-downtime key rotation). */
     List<SigningKey> findAllValidForVerification();
 
-    /** {@code activeUntil} może być {@code null} (np. przy statusie ACTIVE). */
+    /** {@code activeUntil} may be {@code null} (e.g. for status ACTIVE). */
     void updateStatus(String kid, SigningKeyStatus status, Instant activeUntil);
 
     /**
-     * ATOMOWO: degraduje bieżący klucz ACTIVE do RETIRING i wstawia nowy jako ACTIVE.
+     * ATOMICALLY: demotes the current ACTIVE key to RETIRING and inserts the new one as ACTIVE.
      * <p>
-     * Jako dwa osobne zapisy było to niebezpieczne: awaria między nimi (albo druga instancja
-     * robiąca to samo) zostawiała dwa klucze ACTIVE na stałe, bo rotacja degraduje dokładnie
-     * jeden — populacja ACTIVE nigdy nie malała i rotacja przestawała cokolwiek osiągać.
-     * Baza dodatkowo wymusza niezmiennik częściowym indeksem unikalnym, więc przegrany wyścigu
-     * dostaje błąd zamiast po cichu tworzyć duplikat.
+     * As two separate writes this was unsafe: a failure between them (or a second instance
+     * doing the same thing) could permanently leave two ACTIVE keys, since rotation demotes
+     * exactly one — the ACTIVE population would never shrink and rotation would stop
+     * achieving anything. The database additionally enforces the invariant with a partial
+     * unique index, so the loser of a race gets an error instead of silently creating a duplicate.
      *
-     * @return zapisany nowy klucz aktywny
+     * @return the newly saved active key
      */
     SigningKey rotateTo(SigningKey newActiveKey, Instant retiringUntil);
 }

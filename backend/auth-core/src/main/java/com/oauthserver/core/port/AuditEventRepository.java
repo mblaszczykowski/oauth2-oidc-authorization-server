@@ -5,7 +5,7 @@ import com.oauthserver.core.model.AuditEventEntry;
 
 import java.util.List;
 
-/** Trwały log zdarzeń bezpieczeństwa -> zasila tabelę audytu w konsoli admina. */
+/** Durable security event log -> feeds the audit table in the admin console. */
 public interface AuditEventRepository {
     void save(AuthEvent event);
 

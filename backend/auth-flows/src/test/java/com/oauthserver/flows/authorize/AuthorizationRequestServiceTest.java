@@ -32,9 +32,9 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Testy warstwy dziedzinowej /authorize — bez kontekstu Springa, dokładnie tak samo jak
- * testy /token. Wcześniej ta logika żyła w kontrolerach i była testowalna wyłącznie przez HTTP,
- * przez co żaden z czterech blokujących błędów w niej nie miał pokrycia (ADR-0006).
+ * Tests for the /authorize domain layer — no Spring context, exactly like the /token tests.
+ * This logic used to live in controllers and was only testable via HTTP, which is why none of
+ * the four blocker bugs in it had any coverage (ADR-0006).
  */
 class AuthorizationRequestServiceTest {
 
@@ -98,8 +98,8 @@ class AuthorizationRequestServiceTest {
             }
         };
 
-        // Weryfikator "hasło == hash": pozwala sprawdzić, że dla nieistniejącego użytkownika
-        // NADAL liczony jest hash (wyrównanie czasu odpowiedzi).
+        // A "password == hash" verifier: lets us check that for a nonexistent user a hash is
+        // STILL computed (response-time equalization).
         SecretVerifier secretVerifier = new SecretVerifier() {
             @Override
             public boolean matches(String rawSecret, String encodedHash) {
@@ -192,7 +192,7 @@ class AuthorizationRequestServiceTest {
 
         assertThat(outcome).isInstanceOfSatisfying(LoginOutcome.Success.class, success -> {
             assertThat(success.session().userId()).isEqualTo(USER_ID);
-            // auth_time musi być momentem UWIERZYTELNIENIA — to źródło claimu w ID Tokenie.
+            // auth_time must be the moment of AUTHENTICATION — this is the source of the ID Token claim.
             assertThat(success.session().authenticatedAt()).isEqualTo(NOW);
         });
         assertThat(events).anyMatch(e -> e instanceof AuthEvent.LoginSucceeded);
@@ -204,7 +204,7 @@ class AuthorizationRequestServiceTest {
                 .isInstanceOf(LoginOutcome.InvalidCredentials.class);
         assertThat(service.authenticate(newSession(), "nobody", "wrong"))
                 .isInstanceOf(LoginOutcome.InvalidCredentials.class);
-        // Oba przypadki emitują to samo zdarzenie i ten sam typ wyniku — brak oracle'a.
+        // Both cases emit the same event and the same result type — no oracle.
         assertThat(events).filteredOn(e -> e instanceof AuthEvent.LoginFailed).hasSize(2);
     }
 
@@ -215,7 +215,7 @@ class AuthorizationRequestServiceTest {
             service.authenticate(session, "alice", "wrong");
         }
         assertThat(service.authenticate(session, "alice", "correct"))
-                .as("lockout obowiązuje nawet przy poprawnym haśle")
+                .as("lockout applies even with the correct password")
                 .isInstanceOf(LoginOutcome.LockedOut.class);
     }
 
@@ -234,7 +234,7 @@ class AuthorizationRequestServiceTest {
             assertThat(code.authTime()).isEqualTo(NOW);
             assertThat(code.userId()).isEqualTo(USER_ID);
         });
-        assertThat(sessions).as("sesja jest jednorazowa, tak jak kod").isEmpty();
+        assertThat(sessions).as("the session is one-time use, just like the code").isEmpty();
     }
 
     @Test
@@ -250,8 +250,8 @@ class AuthorizationRequestServiceTest {
 
     @Test
     void rememberingConsentTwiceDoesNotCreateASecondRow() {
-        // Regresja: kontroler generował nowy UUID przy każdym zatwierdzeniu, co przy
-        // UNIQUE(user_id, client_id) kończyło się 500 przy ponownej zgodzie.
+        // Regression: the controller used to generate a new UUID on every approval, which
+        // with UNIQUE(user_id, client_id) ended in a 500 on repeat consent.
         AuthorizationSession authenticated =
                 ((LoginOutcome.Success) service.authenticate(newSession(), "alice", "correct")).session();
 

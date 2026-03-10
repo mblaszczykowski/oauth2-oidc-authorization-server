@@ -3,14 +3,15 @@ package com.oauthserver.core.model;
 import java.time.Instant;
 
 /**
- * {@code publicKeyJwk} i {@code privateKeyEncrypted} są celowo typu String/byte[] (opaque) —
- * auth-core nie zna Nimbus JOSE+JWT ani formatu szyfrowania, to szczegół auth-jwt. Encja
- * istnieje tu tylko po to, żeby zdefiniować kontrakt repozytorium bez wycieku zależności.
+ * {@code publicKeyJwk} and {@code privateKeyEncrypted} are deliberately String/byte[] (opaque) —
+ * auth-core doesn't know about Nimbus JOSE+JWT or the encryption format, that's an auth-jwt
+ * detail. This entity exists only to define the repository contract without leaking that
+ * dependency.
  */
-// Uwaga: privateKeyEncrypted to byte[], więc wygenerowane equals/hashCode porównują REFERENCJĘ
-// tablicy, nie zawartość. Świadomie NIE nadpisujemy ich: te obiekty nigdy nie trafiają do
-// Setów/Map ani nie są porównywane (grep potwierdza), a ręczne equals nad materiałem klucza
-// kusiłoby do porównań w czasie zależnym od danych. Tożsamość klucza to `kid`.
+// Note: privateKeyEncrypted is a byte[], so the generated equals/hashCode compare array
+// REFERENCE, not content. We deliberately do NOT override them: these objects never end up
+// in Sets/Maps and are never compared (confirmed by grep), and a hand-written equals over
+// key material would invite data-dependent-timing comparisons. A key's identity is its `kid`.
 public record SigningKey(
         String kid,
         SigningAlgorithm algorithm,

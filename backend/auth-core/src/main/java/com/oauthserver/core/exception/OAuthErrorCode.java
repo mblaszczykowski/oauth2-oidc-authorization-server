@@ -1,6 +1,6 @@
 package com.oauthserver.core.exception;
 
-/** Kody błędów z RFC 6749 §4.1.2.1 (/authorize) i §5.2 (/token), plus rozszerzenia OIDC. */
+/** Error codes from RFC 6749 §4.1.2.1 (/authorize) and §5.2 (/token), plus OIDC extensions. */
 public enum OAuthErrorCode {
     INVALID_REQUEST("invalid_request", 400),
     INVALID_CLIENT("invalid_client", 401),
@@ -12,7 +12,7 @@ public enum OAuthErrorCode {
     ACCESS_DENIED("access_denied", 400),
     SERVER_ERROR("server_error", 500),
     TEMPORARILY_UNAVAILABLE("temporarily_unavailable", 503),
-    /** RFC 6750 §3.1 (Bearer Token Usage) — token brakujący/niepoprawny/wygasły/odwołany na /userinfo. */
+    /** RFC 6750 §3.1 (Bearer Token Usage) — token missing/invalid/expired/revoked on /userinfo. */
     INVALID_TOKEN("invalid_token", 401);
 
     private final String wireValue;

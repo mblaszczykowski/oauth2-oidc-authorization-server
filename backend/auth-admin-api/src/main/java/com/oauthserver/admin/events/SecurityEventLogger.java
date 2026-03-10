@@ -7,13 +7,12 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
 /**
- * Trzeci słuchacz {@link AuthEvent} — log bezpieczeństwa. Cały backend miał wcześniej
- * DOKŁADNIE trzy wywołania loggera (wszystkie w seederze danych demo), więc jedynym śladem
- * po zdarzeniach bezpieczeństwa była tabela audytu — niedostępna dla zewnętrznego SIEM-u
- * i milcząca, gdy baza jest niedostępna.
+ * Third {@link AuthEvent} listener — security log. The whole backend previously had EXACTLY
+ * three logger calls (all in the demo data seeder), so the only trace of security events was
+ * the audit table — unreachable by an external SIEM, and silent whenever the database is down.
  * <p>
- * Poziom celowo zróżnicowany: reuse detection i rewokacja to WARN (rzeczy, na które ktoś
- * powinien zareagować), reszta to INFO.
+ * Level is deliberately differentiated: reuse detection and revocation are WARN (things
+ * someone should react to), the rest is INFO.
  */
 @Component
 public class SecurityEventLogger {
@@ -24,13 +23,14 @@ public class SecurityEventLogger {
     public void onEvent(AuthEvent event) {
         switch (event) {
             case AuthEvent.ReuseDetected e -> log.warn(
-                    "event={} clientId={} userId={} familyId={} — wykryto ponowne użycie refresh tokena, unieważniono rodzinę",
+                    "event={} clientId={} userId={} familyId={} — refresh token reuse detected, family revoked",
                     e.type(), e.clientId(), e.userId(), e.familyId());
             case AuthEvent.TokenRevoked e -> log.warn("event={} clientId={} userId={} tokenType={} reason={}",
                     e.type(), e.clientId(), e.userId(), e.tokenType(), e.reason());
             case AuthEvent.LoginFailed e -> log.warn("event={} username={}", e.type(), e.username());
             case AuthEvent.KeyRotated e -> log.info("event={} newKid={} previousKid={}",
                     e.type(), e.newKid(), e.previousKid());
+            case AuthEvent.KeyRetired e -> log.info("event={} kid={}", e.type(), e.kid());
             case AuthEvent.TokenIssued e -> log.info("event={} clientId={} userId={} grantType={} jti={}",
                     e.type(), e.clientId(), e.userId(), e.grantType(), e.jti());
             case AuthEvent.LoginSucceeded e -> log.info("event={} username={} userId={}",

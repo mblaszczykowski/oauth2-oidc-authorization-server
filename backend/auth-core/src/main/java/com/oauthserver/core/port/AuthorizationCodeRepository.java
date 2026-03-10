@@ -8,10 +8,10 @@ public interface AuthorizationCodeRepository {
     AuthorizationCode save(AuthorizationCode code);
 
     /**
-     * Atomowa wymiana: {@code UPDATE ... SET used = true WHERE code_hash = ? AND used = false
-     * RETURNING *} (ADR-0005). Przy dwóch równoległych wywołaniach z tym samym kodem
-     * dokładnie jedno zwróci {@code Optional.of(...)}, drugie {@code Optional.empty()} —
-     * to jedyna poprawna implementacja tej metody, zwykły findByHash+update NIE jest atomowy.
+     * Atomic exchange: {@code UPDATE ... SET used = true WHERE code_hash = ? AND used = false
+     * RETURNING *} (ADR-0005). With two concurrent calls using the same code, exactly one
+     * returns {@code Optional.of(...)} and the other {@code Optional.empty()} — this is the
+     * only correct implementation of this method; a plain findByHash+update is NOT atomic.
      */
     Optional<AuthorizationCode> consumeByCodeHash(String codeHash);
 }

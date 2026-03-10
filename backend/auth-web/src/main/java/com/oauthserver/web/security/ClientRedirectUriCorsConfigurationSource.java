@@ -16,27 +16,28 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * CORS per zarejestrowany redirect_uri origin klienta (CORS per zarejestrowany origin) — nie {@code "*"}.
- * Public client (SPA) wymienia code na token i woła /userinfo bezpośrednio z przeglądarki,
- * więc te endpointy muszą być dostępne cross-origin, ale tylko dla originów, które klient sam
- * zarejestrował jako redirect_uri (jeśli ktoś może tam przekierować, i tak może przechwycić
- * kod — zaufanie do tego originu już istnieje w modelu zagrożeń).
+ * CORS scoped per client's registered redirect_uri origin — not {@code "*"}. A public client
+ * (SPA) exchanges the code for a token and calls /userinfo directly from the browser, so those
+ * endpoints must be reachable cross-origin, but only for origins the client itself registered
+ * as a redirect_uri (if something can redirect there, it could already intercept the code
+ * anyway — that trust in the origin already exists in the threat model).
  * <p>
- * Konsola admina NIE jest klientem OAuth, więc jej origin pochodzi z konfiguracji, a nie
- * z rejestru klientów — i obowiązuje WYŁĄCZNIE na {@code /admin/**}.
+ * The admin console is NOT an OAuth client, so its origin comes from configuration rather than
+ * the client registry — and it applies ONLY to {@code /admin/**}.
  */
 @Component
 public class ClientRedirectUriCorsConfigurationSource implements CorsConfigurationSource {
 
-    /** Endpointy, które public client faktycznie woła z przeglądarki. */
+    /** Endpoints a public client actually calls from the browser. */
     private static final Set<String> CLIENT_FACING_PATHS =
             Set.of("/token", "/token/introspect", "/token/revoke", "/userinfo");
 
     /**
-     * Lista originów była wcześniej budowana zapytaniem {@code findAll()} NA KAŻDE ŻĄDANIE —
-     * i to przed sprawdzeniem nagłówka Origin, bo CorsFilter pyta źródło bezwarunkowo. Czyli
-     * pełny skan tabeli klientów przy każdym wywołaniu /token, /userinfo, jwks.json, a nawet
-     * /actuator/health; przy niedostępnym Postgresie 500 dostawał KAŻDY endpoint.
+     * The origin list used to be rebuilt with a {@code findAll()} query on EVERY REQUEST — and
+     * before the Origin header was even checked, since CorsFilter asks the source
+     * unconditionally. That's a full table scan of the clients table on every call to /token,
+     * /userinfo, jwks.json, even /actuator/health; with Postgres unreachable, EVERY endpoint got
+     * a 500.
      */
     private static final Duration CACHE_TTL = Duration.ofMinutes(1);
 
@@ -62,17 +63,17 @@ public class ClientRedirectUriCorsConfigurationSource implements CorsConfigurati
         if (CLIENT_FACING_PATHS.contains(path)) {
             return configuration(clientOrigins(), List.of("GET", "POST", "OPTIONS"));
         }
-        // null = brak CORS. /authorize, /login i /consent to nawigacje przeglądarki, nie XHR;
-        // wcześniej ta sama konfiguracja obowiązywała na WSZYSTKICH ścieżkach, więc origin
-        // dowolnego zarejestrowanego klienta mógł skryptować także /admin/**.
+        // null = no CORS. /authorize, /login and /consent are browser navigations, not XHR;
+        // this same configuration used to apply to ALL paths, so any registered client's origin
+        // could also script /admin/**.
         return null;
     }
 
     private CorsConfiguration configuration(List<String> origins, List<String> methods) {
         CorsConfiguration config = new CorsConfiguration();
-        // setAllowedOrigins, nie setAllowedOriginPatterns: to są DOKŁADNE originy, a warianty
-        // "Patterns" interpretują '*', więc źle skonfigurowany CONSOLE_ORIGIN albo redirect_uri
-        // z gwiazdką po cichu zamieniał exact match w wildcard.
+        // setAllowedOrigins, not setAllowedOriginPatterns: these are EXACT origins, and the
+        // "Patterns" variant interprets '*', so a misconfigured CONSOLE_ORIGIN or redirect_uri
+        // containing an asterisk would silently turn an exact match into a wildcard.
         config.setAllowedOrigins(origins);
         config.setAllowedMethods(methods);
         config.setAllowedHeaders(List.of("Content-Type", "Authorization", AdminApiKeyFilter.HEADER, "X-XSRF-TOKEN"));
@@ -101,8 +102,8 @@ public class ClientRedirectUriCorsConfigurationSource implements CorsConfigurati
     private static String originOf(String redirectUri) {
         try {
             URI uri = URI.create(redirectUri);
-            // Schematy niestandardowe (myapp://callback) nie mają authority — bez tego guardu
-            // do allow-listy trafiał literalny ciąg "myapp://null".
+            // Custom schemes (myapp://callback) have no authority — without this guard, the
+            // literal string "myapp://null" would end up in the allow-list.
             if (uri.getScheme() == null || uri.getAuthority() == null) {
                 return null;
             }

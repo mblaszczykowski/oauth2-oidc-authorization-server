@@ -10,37 +10,39 @@ public interface RefreshTokenRepository {
 
     RefreshToken save(RefreshToken token);
 
-    /** Blokuje wiersz ({@code SELECT ... FOR UPDATE}) na czas otwartej transakcji wołającego —
-     *  niezbędne, żeby rotacja + reuse detection (ADR-0002) była bezpieczna przy współbieżnych
-     *  requestach z tym samym tokenem. Używać TYLKO gdy zaraz potem wołający sam modyfikuje ten
-     *  konkretny wiersz w TEJ SAMEJ transakcji — {@link #revokeFamily} działa w NIEZALEŻNEJ
-     *  transakcji (REQUIRES_NEW) i próba zaktualizowania w niej wiersza zablokowanego tu
-     *  spowoduje zakleszczenie (błąd znaleziony i naprawiony przy audycie — patrz
-     *  {@link #findByTokenHash}, który do rewokacji admina jest właściwym wyborem). */
+    /** Locks the row ({@code SELECT ... FOR UPDATE}) for the duration of the caller's open
+     *  transaction — required for rotation + reuse detection (ADR-0002) to be safe under
+     *  concurrent requests using the same token. Use ONLY when the caller itself is about to
+     *  modify that specific row in the SAME transaction — {@link #revokeFamily} runs in an
+     *  INDEPENDENT transaction (REQUIRES_NEW), and trying to update a row locked here from
+     *  within it will deadlock (a bug found and fixed during audit — see
+     *  {@link #findByTokenHash}, which is the right choice for admin revocation). */
     Optional<RefreshToken> findByTokenHashForUpdate(String tokenHash);
 
-    /** Zwykły odczyt, BEZ blokady — do jednorazowego sprawdzenia/rewokacji (RFC 7009), gdzie nie
-     *  potrzeba (i nie wolno, patrz {@link #findByTokenHashForUpdate}) trzymać locka w poprzek
-     *  wywołania {@link #revokeFamily}. */
+    /** A plain read, with NO lock — for a one-off check/revocation (RFC 7009), where there's
+     *  no need (and it's not allowed, see {@link #findByTokenHashForUpdate}) to hold a lock
+     *  across a call to {@link #revokeFamily}. */
     Optional<RefreshToken> findByTokenHash(String tokenHash);
 
-    /** Dołącza do transakcji wołającego — używać, gdy rewokacja MA zostać cofnięta razem z nią
-     *  (np. stary token przy rotacji: nieudana rotacja nie powinna unieważnić starego tokena).
-     *  Gdy rewokacja musi przeżyć odrzucenie żądania, użyć {@link #revokeIndependently}. */
+    /** Joins the caller's transaction — use when the revocation SHOULD be rolled back along
+     *  with it (e.g. the old token during rotation: a failed rotation shouldn't revoke the
+     *  old token). When the revocation must survive the request being rejected, use
+     *  {@link #revokeIndependently} instead. */
     void markRevoked(UUID tokenId, RevocationReason reason);
 
-    /** Rewokacja w NIEZALEŻNEJ transakcji (REQUIRES_NEW) — przeżywa rollback wołającego.
-     *  Dla ścieżek, które oznaczają token i zaraz potem rzucają wyjątkiem odrzucającym żądanie.
-     *  @return liczba faktycznie zmienionych wierszy (0 jeśli token był już unieważniony) */
+    /** Revocation in an INDEPENDENT transaction (REQUIRES_NEW) — survives the caller's
+     *  rollback. For paths that mark a token and immediately throw an exception rejecting
+     *  the request.
+     *  @return the number of rows actually changed (0 if the token was already revoked) */
     int revokeIndependently(UUID tokenId, RevocationReason reason);
 
-    /** Unieważnia WSZYSTKIE nie-unieważnione tokeny w rodzinie — reuse detection. Działa w
-     *  NIEZALEŻNEJ transakcji, więc przeżywa rollback wołającego.
+    /** Revokes ALL not-yet-revoked tokens in the family — reuse detection. Runs in an
+     *  INDEPENDENT transaction, so it survives the caller's rollback.
      *  <p>
-     *  KONTRAKT WOŁAJĄCEGO: nie wolno trzymać blokady {@code FOR UPDATE} na żadnym
-     *  NIE-unieważnionym wierszu tej rodziny — transakcja wewnętrzna zablokowałaby się na
-     *  blokadzie trzymanej przez własną transakcję zewnętrzną, a Postgres nie rozpozna tego jako
-     *  deadlocku. {@link #findByTokenHashForUpdate} + ta metoda są bezpieczne tylko dlatego, że
-     *  reuse detection blokuje wiersz, który JUŻ ma revoked = true. */
+     *  CALLER CONTRACT: must not hold a {@code FOR UPDATE} lock on any NOT-yet-revoked row
+     *  in this family — the inner transaction would block on a lock held by its own outer
+     *  transaction, and Postgres won't recognize that as a deadlock. {@link #findByTokenHashForUpdate}
+     *  + this method are safe only because reuse detection locks a row that ALREADY has
+     *  revoked = true. */
     int revokeFamily(UUID familyId, RevocationReason reason);
 }

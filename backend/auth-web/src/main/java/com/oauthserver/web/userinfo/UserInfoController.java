@@ -22,7 +22,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/** OIDC Core 1.0 §5.3 — GET /userinfo. Autoryzacja przez Bearer JWT, bez sesji/cookie. */
+/** OIDC Core 1.0 §5.3 — GET /userinfo. Authorized via Bearer JWT, no session/cookie. */
 @RestController
 public class UserInfoController {
 
@@ -42,18 +42,18 @@ public class UserInfoController {
         this.issuer = issuer;
     }
 
-    // OIDC Core 1.0 §5.3.1: endpoint MUSI obsługiwać GET oraz POST.
+    // OIDC Core 1.0 §5.3.1: the endpoint MUST support both GET and POST.
     @RequestMapping(value = "/userinfo", method = {RequestMethod.GET, RequestMethod.POST})
     public Map<String, Object> userinfo(@RequestHeader(value = "Authorization", required = false) String authorizationHeader) {
         if (authorizationHeader == null || !authorizationHeader.regionMatches(true, 0, "Bearer ", 0, 7)) {
-            throw new OAuthException(OAuthErrorCode.INVALID_TOKEN, "Brak nagłówka Authorization: Bearer <token>");
+            throw new OAuthException(OAuthErrorCode.INVALID_TOKEN, "Missing Authorization: Bearer <token> header");
         }
         String token = authorizationHeader.substring(7).trim();
 
         JWTClaimsSet claims;
         try {
-            // JwtType.ACCESS_TOKEN: bez przypięcia typu ID token przechodził tędy jako Bearer
-            // (ten sam iss, aud i klucz podpisujący) — RFC 9068.
+            // JwtType.ACCESS_TOKEN: without pinning the type, an ID token used to pass through
+            // here as a Bearer token (same iss, aud and signing key) — RFC 9068.
             claims = jwtVerifier.verify(token, issuer, null, JwtType.ACCESS_TOKEN);
         } catch (JwtVerificationException e) {
             throw new OAuthException(OAuthErrorCode.INVALID_TOKEN, e.getMessage());
@@ -61,24 +61,25 @@ public class UserInfoController {
 
         String jti = claims.getJWTID();
         if (jti != null && revocationStore.isRevoked(jti)) {
-            throw new OAuthException(OAuthErrorCode.INVALID_TOKEN, "Token odwołany");
+            throw new OAuthException(OAuthErrorCode.INVALID_TOKEN, "Token has been revoked");
         }
 
         try {
             Set<String> scope = Scopes.parse(claims.getStringClaim("scope"));
-            // OIDC Core §5.3.1: /userinfo jest zasobem OpenID Connect, więc token bez `openid`
-            // nie jest uprawniony — wcześniej token z samym `profile` dostawał tu claimy.
+            // OIDC Core §5.3.1: /userinfo is an OpenID Connect resource, so a token without
+            // `openid` is not entitled to it — a token with only `profile` used to get claims
+            // here regardless.
             if (!scope.contains("openid")) {
-                throw new OAuthException(OAuthErrorCode.INVALID_TOKEN, "Token bez scope openid");
+                throw new OAuthException(OAuthErrorCode.INVALID_TOKEN, "Token is missing the openid scope");
             }
             UUID userId = UUID.fromString(claims.getSubject());
             User user = userRepository.findById(userId)
-                    .orElseThrow(() -> new OAuthException(OAuthErrorCode.INVALID_TOKEN, "Użytkownik nie istnieje"));
+                    .orElseThrow(() -> new OAuthException(OAuthErrorCode.INVALID_TOKEN, "User does not exist"));
             return userInfoService.claims(user, scope);
         } catch (ParseException | IllegalArgumentException e) {
-            // IllegalArgumentException: "sub" nie jest UUID-em usera — token client_credentials
-            // trafił na /userinfo mimo braku end-usera; traktujemy jak niepoprawny token.
-            throw new OAuthException(OAuthErrorCode.INVALID_TOKEN, "Token nie reprezentuje użytkownika");
+            // IllegalArgumentException: "sub" isn't a user UUID — a client_credentials token
+            // reached /userinfo despite having no end-user; treated as an invalid token.
+            throw new OAuthException(OAuthErrorCode.INVALID_TOKEN, "Token does not represent a user");
         }
     }
 }

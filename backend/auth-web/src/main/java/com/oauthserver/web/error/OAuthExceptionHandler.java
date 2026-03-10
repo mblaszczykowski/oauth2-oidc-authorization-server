@@ -18,9 +18,10 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Format błędu zgodny z RFC 6749 §5.2 dla wszystkich JSON-owych endpointów (/token,
- * /token/introspect, /token/revoke, /userinfo). AuthorizeController łapie OAuthException sam,
- * bo tam błąd czasem musi wrócić jako redirect, a czasem jako strona.
+ * Error format compliant with RFC 6749 §5.2 for all JSON endpoints (/token,
+ * /token/introspect, /token/revoke, /userinfo). AuthorizeController catches OAuthException
+ * itself, because there the error sometimes has to come back as a redirect and sometimes as
+ * a page.
  */
 @RestControllerAdvice
 public class OAuthExceptionHandler {
@@ -33,8 +34,9 @@ public class OAuthExceptionHandler {
     }
 
     /**
-     * Brakujący parametr, zły content-type, zła metoda — bez tego wracał domyślny błąd Boota
-     * ({@code {timestamp,status,error,path}}), którego klient OAuth nie umie sparsować.
+     * Missing parameter, wrong content-type, wrong method — without this, the caller got
+     * Boot's default error body ({@code {timestamp,status,error,path}}), which an OAuth client
+     * can't parse.
      */
     @ExceptionHandler({MissingServletRequestParameterException.class,
             HttpMediaTypeNotSupportedException.class,
@@ -45,14 +47,14 @@ public class OAuthExceptionHandler {
     }
 
     /**
-     * Ostatnia linia obrony. Wcześniej nieoczekiwany wyjątek na endpointcie OAuth wracał w
-     * formacie Boota i — co gorsza — NIE BYŁ NIGDZIE LOGOWANY: server_error szedł do klienta
-     * i znikał bez śladu. To była największa dziura w obserwowalności całego modułu.
+     * Last line of defense. An unexpected exception on an OAuth endpoint used to come back in
+     * Boot's format and — worse — was NOT LOGGED ANYWHERE: a server_error went to the client
+     * and vanished without a trace. This was the biggest observability gap in the whole module.
      */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, String>> handleUnexpected(Exception e) {
-        log.error("Nieobsłużony błąd na endpointcie OAuth", e);
-        return respond(OAuthErrorCode.SERVER_ERROR, "Wewnętrzny błąd serwera");
+        log.error("Unhandled error on an OAuth endpoint", e);
+        return respond(OAuthErrorCode.SERVER_ERROR, "Internal server error");
     }
 
     private ResponseEntity<Map<String, String>> respond(OAuthErrorCode code, String description) {
@@ -61,9 +63,9 @@ public class OAuthExceptionHandler {
         body.put("error_description", description);
 
         ResponseEntity.BodyBuilder builder = ResponseEntity.status(HttpStatus.valueOf(code.defaultHttpStatus()));
-        // RFC 6750 §3, RFC 6749 §5.2 i RFC 9110 §15.5.2: 401 MUSI nieść WWW-Authenticate.
-        // Konformujące biblioteki RP używają go, żeby odróżnić "odśwież i ponów" od
-        // "token jest zepsuty" — bez nagłówka nie potrafią wywołać refresh.
+        // RFC 6750 §3, RFC 6749 §5.2 and RFC 9110 §15.5.2: a 401 MUST carry WWW-Authenticate.
+        // Compliant RP libraries use it to distinguish "refresh and retry" from "the token is
+        // broken" — without the header they can't trigger a refresh.
         if (code.defaultHttpStatus() == 401) {
             builder.header(HttpHeaders.WWW_AUTHENTICATE, challengeFor(code, description));
         }
@@ -76,7 +78,7 @@ public class OAuthExceptionHandler {
                 .formatted(scheme, code.wireValue(), sanitize(description));
     }
 
-    /** Wartości w nagłówku są quoted-string — cudzysłów i backslash muszą zniknąć. */
+    /** Header values are a quoted-string — quotes and backslashes must go. */
     private String sanitize(String value) {
         return value == null ? "" : value.replace("\\", " ").replace("\"", " ");
     }

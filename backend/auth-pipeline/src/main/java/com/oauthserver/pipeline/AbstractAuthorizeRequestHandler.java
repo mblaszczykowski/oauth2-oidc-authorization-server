@@ -1,7 +1,7 @@
 package com.oauthserver.pipeline;
 
-/** Klasyczna implementacja GoF Chain of Responsibility: każdy handler trzyma referencję do
- *  następnego ogniwa i sam decyduje, czy je wywołać (czyli czy przepuścić request dalej). */
+/** Classic GoF Chain of Responsibility: each handler holds a reference to the next link and
+ *  decides for itself whether to invoke it (i.e. whether to pass the request further along). */
 public abstract class AbstractAuthorizeRequestHandler implements AuthorizeRequestHandler {
 
     private AuthorizeRequestHandler next;

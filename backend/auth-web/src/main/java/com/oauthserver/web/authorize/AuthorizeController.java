@@ -20,12 +20,12 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * RFC 6749 §4.1.1 — GET /authorize. Walidacja idzie przez Chain of Responsibility
- * (auth-pipeline), stan sesji zakłada {@link AuthorizationRequestService} (auth-flows);
- * ten kontroler tylko rozpakowuje request i tłumaczy wynik na HTTP.
+ * RFC 6749 §4.1.1 — GET /authorize. Validation goes through the Chain of Responsibility
+ * (auth-pipeline); session state is owned by {@link AuthorizationRequestService} (auth-flows);
+ * this controller only unpacks the request and translates the result to HTTP.
  * <p>
- * ADR-0004: błąd niezaufanego redirect_uri/client_id NIGDY nie wraca jako redirect —
- * gwarantuje to {@code OAuthException.isRedirectable()}.
+ * ADR-0004: an error for an untrusted redirect_uri/client_id NEVER comes back as a redirect —
+ * guaranteed by {@code OAuthException.isRedirectable()}.
  */
 @RestController
 public class AuthorizeController {
@@ -60,10 +60,11 @@ public class AuthorizeController {
             if (!e.isRedirectable()) {
                 return nonRedirectableError(e, accept);
             }
-            return RedirectResponses.found(context.redirectUri(), Map.of(
-                    "error", e.errorCode().wireValue(),
-                    "error_description", e.getMessage(),
-                    "state", context.state() == null ? "" : context.state()));
+            Map<String, String> params = new LinkedHashMap<>();
+            params.put("error", e.errorCode().wireValue());
+            params.put("error_description", e.getMessage());
+            params.put("state", context.state() == null ? "" : context.state());
+            return RedirectResponses.found(context.redirectUri(), params);
         }
 
         String sessionId = authorizationRequestService.startSession(context.clientId(), context.redirectUri(),
@@ -76,9 +77,9 @@ public class AuthorizeController {
     }
 
     /**
-     * Ta gałąź to jedyny błąd OAuth, który widzi CZŁOWIEK w przeglądarce (nieznany client_id,
-     * niedopasowany redirect_uri) — renderujemy stronę, nie surowy JSON. Klient API dostaje
-     * JSON, jeśli o niego poprosi.
+     * This branch is the only OAuth error a HUMAN sees in the browser (unknown client_id,
+     * mismatched redirect_uri) — we render a page, not raw JSON. An API client gets JSON if it
+     * asks for it.
      */
     private ResponseEntity<?> nonRedirectableError(OAuthException e, String accept) {
         boolean wantsJson = accept != null && accept.contains(MediaType.APPLICATION_JSON_VALUE);
@@ -88,7 +89,7 @@ public class AuthorizeController {
             body.put("error_description", e.getMessage());
             return ResponseEntity.badRequest().body(body);
         }
-        return SimplePage.error(HttpStatus.BAD_REQUEST, "Błąd autoryzacji",
-                "Nie można kontynuować logowania", e.getMessage());
+        return SimplePage.error(HttpStatus.BAD_REQUEST, "Authorization error",
+                "Cannot continue sign-in", e.getMessage());
     }
 }

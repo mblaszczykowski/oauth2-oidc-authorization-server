@@ -1,42 +1,42 @@
 # Acme Notes — demo client
 
-Fikcyjna aplikacja trzeciej strony, która integruje się z serwerem autoryzacji jako
-**public client**: żadnego `client_secret` w kodzie, PKCE (S256) jako jedyna obrona przed
-przechwyceniem authorization code.
+A fictitious third-party app that integrates with the authorization server as a **public
+client**: no `client_secret` in the code, PKCE (S256) as the sole defense against authorization
+code interception.
 
-Pokazuje pełny przebieg: `/authorize` → login → zgoda → wymiana kodu → `/userinfo` →
-rotacja refresh tokena → **symulacja kradzieży tokena** (ponowne użycie zrotowanego refresh
-tokena, żeby zobaczyć reuse detection po stronie serwera).
+Demonstrates the full flow: `/authorize` → login → consent → code exchange → `/userinfo` →
+refresh token rotation → **simulated token theft** (reusing an already-rotated refresh token
+to see server-side reuse detection in action).
 
-## Uruchomienie
+## Running it
 
 ```bash
 cd frontend && npm install
 npm run dev:demo          # http://localhost:5174
 ```
 
-Port musi być `5174` — dokładnie ten `redirect_uri` jest zarejestrowany dla `demo-client`,
-a serwer robi dopasowanie string-to-string, bez normalizacji.
+The port must be `5174` — that's the exact `redirect_uri` registered for `demo-client`, and
+the server does a string-to-string match with no normalization.
 
-## Konfiguracja
+## Configuration
 
-| Zmienna | Domyślnie |
+| Variable | Default |
 |---|---|
 | `VITE_AUTH_SERVER` | `http://localhost:8080` |
 | `VITE_CLIENT_ID` | `demo-client` |
 | `VITE_REDIRECT_URI` | `http://localhost:5174/callback` |
 
-## Wywoływane endpointy
+## Endpoints called
 
-`GET /authorize` · `POST /token` (authorization_code i refresh_token) · `GET /userinfo` ·
+`GET /authorize` · `POST /token` (authorization_code and refresh_token) · `GET /userinfo` ·
 `POST /token/revoke`
 
-## Czego ten klient świadomie NIE robi
+## What this client deliberately does NOT do
 
-Nie weryfikuje podpisu ID Tokena. Jest to zgodne z OIDC Core §3.1.3.7: token przychodzi
-bezpośrednio z token endpointu po TLS, więc kanał jest zaufany. Claimy (`iss`, `aud`, `exp`,
-`nonce`) są natomiast sprawdzane — patrz `validateIdToken` w `src/lib/oauth.ts`.
+It doesn't verify the ID Token's signature. This is consistent with OIDC Core §3.1.3.7: the
+token arrives directly from the token endpoint over TLS, so the channel is trusted. The claims
+(`iss`, `aud`, `exp`, `nonce`) ARE checked, though — see `validateIdToken` in `src/lib/oauth.ts`.
 
-Tokeny trzymane są w `sessionStorage`: zakres karty, czyszczone przy zamknięciu, brak
-persystencji między kartami. Nadal odczytywalne przez XSS — produkcyjną odpowiedzią jest BFF
-z ciasteczkiem `httpOnly` albo tokeny w pamięci z cichym odświeżaniem. Poza zakresem demo.
+Tokens are kept in `sessionStorage`: tab-scoped, cleared on close, no persistence across tabs.
+Still readable via XSS — the production answer is a BFF with an `httpOnly` cookie, or in-memory
+tokens with silent refresh. Out of scope for this demo.

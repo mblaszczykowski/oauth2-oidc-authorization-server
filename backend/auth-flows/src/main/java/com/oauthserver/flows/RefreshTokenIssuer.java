@@ -12,9 +12,9 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Tworzenie i rotacja refresh tokenów (ADR-0002). {@code idleTtl} to okno "nieużywania"
- * odświeżane przy każdej rotacji; {@code absoluteTtl} to twardy sufit dla całej rodziny liczony
- * od pierwszego wydania — rotacja NIGDY nie przedłuża tokena poza ten sufit.
+ * Creation and rotation of refresh tokens (ADR-0002). {@code idleTtl} is the "unused" window,
+ * refreshed on every rotation; {@code absoluteTtl} is a hard ceiling for the whole family,
+ * counted from the first issuance — rotation NEVER extends a token past that ceiling.
  */
 public final class RefreshTokenIssuer {
 
@@ -33,7 +33,7 @@ public final class RefreshTokenIssuer {
         this.clock = clock;
     }
 
-    /** Pierwszy token w nowej rodzinie (np. z authorization_code flow). */
+    /** First token in a new family (e.g. from the authorization_code flow). */
     IssuedRefreshToken issueNew(String clientId, UUID userId, Set<String> scope, Instant authTime) {
         Instant now = clock.instant();
         String raw = Hashes.randomToken();
@@ -46,7 +46,7 @@ public final class RefreshTokenIssuer {
         return new IssuedRefreshToken(raw, token);
     }
 
-    /** Rotacja: stary token -> ROTATED, nowy dziedziczy family_id, familyIssuedAt i authTime. */
+    /** Rotation: old token -> ROTATED, the new one inherits family_id, familyIssuedAt, and authTime. */
     IssuedRefreshToken rotate(RefreshToken current, Set<String> scope) {
         Instant now = clock.instant();
         repository.markRevoked(current.id(), RevocationReason.ROTATED);
@@ -56,7 +56,7 @@ public final class RefreshTokenIssuer {
 
         String raw = Hashes.randomToken();
         String hash = Hashes.hmacSha256Hex(tokenPepper, raw);
-        // authTime kopiowany, nie odświeżany: rotacja nie jest ponownym uwierzytelnieniem.
+        // authTime is copied, not refreshed: rotation is not a re-authentication.
         RefreshToken next = new RefreshToken(UUID.randomUUID(), hash, current.familyId(), current.id(),
                 current.clientId(), current.userId(), scope, now, current.familyIssuedAt(),
                 current.authTime(), expiresAt, false, null);

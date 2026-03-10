@@ -41,7 +41,7 @@ public class RefreshTokenRepositoryAdapter implements RefreshTokenRepository {
     @Override
     public void markRevoked(UUID tokenId, RevocationReason reason) {
         RefreshTokenEntity entity = jpaRepository.findById(tokenId)
-                .orElseThrow(() -> new IllegalArgumentException("Nieznany refresh token id: " + tokenId));
+                .orElseThrow(() -> new IllegalArgumentException("Unknown refresh token id: " + tokenId));
         entity.setRevoked(true);
         entity.setRevokedReason(reason.name());
         jpaRepository.save(entity);

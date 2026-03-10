@@ -9,11 +9,12 @@ import java.time.Duration;
 import java.util.List;
 
 /**
- * 5 nieudanych prób / 15 min -> lockout (ochrona przed brute-force). Świadomie kluczowane po username, nie
- * po IP: prostsze i chroni przed brute-force na hasło, kosztem tego, że ktoś znający cudzy
- * username może celowo zablokować to konto (DoS na pojedynczego usera) wysyłając złe hasła.
- * Akceptowalny trade-off na tę skalę — w produkcji: kombinacja username+IP albo CAPTCHA po
- * kilku nieudanych próbach zamiast twardego lockoutu.
+ * 5 failed attempts / 15 min -> lockout (brute-force protection). Deliberately keyed by
+ * username, not IP: simpler, and protects against password brute-forcing, at the cost that
+ * anyone who knows someone else's username can deliberately lock that account (DoS on a
+ * single user) by sending wrong passwords. An acceptable trade-off at this scale — in
+ * production: a username+IP combination, or a CAPTCHA after a few failed attempts instead
+ * of a hard lockout.
  */
 @Component
 public class RedisLoginAttemptStoreAdapter implements LoginAttemptStore {
@@ -29,11 +30,11 @@ public class RedisLoginAttemptStoreAdapter implements LoginAttemptStore {
     }
 
     /**
-     * INCR i PEXPIRE muszą być ATOMOWE. Jako dwa round-tripy: gdy proces padnie, połączenie
-     * zerwie się albo Valkey zrobi failover POMIĘDZY nimi, klucz zostaje BEZ TTL. isLocked()
-     * jest sprawdzane przed próbą hasła, a reset() woła się tylko po UDANYM logowaniu —
-     * do którego użytkownik nie może już dojść. Konto zostaje zablokowane na zawsze i nie ma
-     * w systemie żadnej ścieżki odblokowania.
+     * INCR and PEXPIRE MUST be atomic. As two round-trips: if the process dies, the
+     * connection drops, or Valkey fails over BETWEEN them, the key ends up with NO TTL.
+     * isLocked() is checked before the password attempt, and reset() is only called after a
+     * SUCCESSFUL login — which the user can no longer reach. The account stays locked out
+     * forever, with no unlock path anywhere in the system.
      */
     private static final RedisScript<Long> INCREMENT_WITH_TTL = RedisScript.of("""
             local count = redis.call('INCR', KEYS[1])

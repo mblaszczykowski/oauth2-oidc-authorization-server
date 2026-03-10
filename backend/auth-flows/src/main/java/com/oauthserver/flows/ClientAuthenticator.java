@@ -6,8 +6,8 @@ import com.oauthserver.core.model.Client;
 import com.oauthserver.core.port.ClientRepository;
 import com.oauthserver.core.port.SecretVerifier;
 
-/** Autentykacja klienta na /token (client_secret_basic/post, albo "none" dla public+PKCE) —
- *  wspólna dla wszystkich trzech grant types, więc wydzielona poza Template Method. */
+/** Client authentication at /token (client_secret_basic/post, or "none" for public+PKCE) —
+ *  shared across all three grant types, so it's factored out of the Template Method. */
 public final class ClientAuthenticator {
 
     private final ClientRepository clientRepository;
@@ -18,17 +18,18 @@ public final class ClientAuthenticator {
         this.secretVerifier = secretVerifier;
     }
 
-    // Jeden, celowo identyczny komunikat dla "nieznany client_id" i "zły sekret" — RFC 6749 §5.2
-    // nie rozróżnia tych przypadków, a rozróżnianie treści error_description byłoby client
-    // enumeration oracle (wykryte przy ręcznym audycie: dwa różne teksty ujawniały, czy dany
-    // client_id w ogóle istnieje, mimo że pole "error" było takie samo).
-    private static final String GENERIC_AUTH_FAILURE = "Nieznany klient albo błędne dane uwierzytelniające";
+    // One, deliberately identical message for "unknown client_id" and "wrong secret" — RFC
+    // 6749 §5.2 doesn't distinguish these cases, and differing error_description content
+    // would be a client-enumeration oracle (found during a manual audit: two different texts
+    // revealed whether a given client_id existed at all, even though the "error" field was
+    // the same).
+    private static final String GENERIC_AUTH_FAILURE = "Unknown client or invalid credentials";
 
     /**
-     * Wariant dla /token/introspect i /token/revoke: wymaga klienta confidential. Public client
-     * uwierzytelnia się samym client_id (z definicji publicznym), więc dopuszczenie go tutaj
-     * oznaczałoby, że każdy, kto zna client_id SPA, może sondować i unieważniać tokeny.
-     * RFC 7009 §2.1 i RFC 7662 §2.1 zakładają uwierzytelnionego wołającego.
+     * Variant for /token/introspect and /token/revoke: requires a confidential client. A
+     * public client authenticates with just its client_id (public by definition), so allowing
+     * it here would mean anyone who knows an SPA's client_id could probe and revoke tokens.
+     * RFC 7009 §2.1 and RFC 7662 §2.1 both assume an authenticated caller.
      */
     public Client authenticateConfidential(String clientId, String clientSecret) {
         Client client = authenticate(clientId, clientSecret);

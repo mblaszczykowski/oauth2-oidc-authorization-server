@@ -21,14 +21,14 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Dane demo, żeby dało się przejść cały flow zaraz po `docker compose up`, bez ręcznej
- * rejestracji klienta (ADR-0001). Idempotentne — sprawdza
- * istnienie przed zapisem, bezpieczne przy restarcie kontenera.
+ * Demo data, so the whole flow can be walked through right after `docker compose up`, without
+ * manually registering a client (ADR-0001). Idempotent — checks
+ * existence before saving, safe across container restarts.
  */
 @Component
-// Podwójna bramka: profil ORAZ własność. Sam flag domyślnie true oznaczał fail-open —
-// nieskonfigurowany deployment zakładał konto demo/demo1234 i klienta ze znanym sekretem,
-// i logował oba na INFO.
+// Double gate: profile AND the flag. The flag alone defaulting to true meant fail-open —
+// an unconfigured deployment would create the demo/demo1234 account and a client with a known
+// secret, and log both at INFO.
 @Profile("demo")
 public class DemoDataSeeder implements ApplicationRunner {
 
@@ -62,7 +62,7 @@ public class DemoDataSeeder implements ApplicationRunner {
                     Set.of("http://localhost:5174/callback"),
                     Set.of(GrantType.AUTHORIZATION_CODE, GrantType.REFRESH_TOKEN),
                     Set.of("openid", "profile", "email"), TokenEndpointAuthMethod.NONE, now, now));
-            log.info("Zasiano demo-client (public, PKCE, redirect_uri=http://localhost:5174/callback)");
+            log.info("Seeded demo-client (public, PKCE, redirect_uri=http://localhost:5174/callback)");
         }
 
         if (clientRepository.findByClientId("service-client").isEmpty()) {
@@ -70,14 +70,14 @@ public class DemoDataSeeder implements ApplicationRunner {
                     "Demo service client (client_credentials)", true, Set.of(),
                     Set.of(GrantType.CLIENT_CREDENTIALS), Set.of("reports:read"),
                     TokenEndpointAuthMethod.CLIENT_SECRET_BASIC, now, now));
-            log.info("Zasiano service-client — sekret wypisany tylko na DEBUG, patrz profil demo");
+            log.info("Seeded service-client — secret is logged at DEBUG only, see the demo profile");
             log.debug("service-client client_secret={}", "service-secret");
         }
 
         if (userRepository.findByUsername("demo").isEmpty()) {
             userRepository.save(new User(UUID.randomUUID(), "demo", "demo@example.com",
                     secretVerifier.encode("demo1234"), true, now));
-            log.info("Zasiano użytkownika demo — hasło wypisane tylko na DEBUG");
+            log.info("Seeded demo user — password is logged at DEBUG only");
             log.debug("demo user password={}", "demo1234");
         }
     }

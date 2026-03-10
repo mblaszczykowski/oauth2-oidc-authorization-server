@@ -47,7 +47,7 @@ public class SigningKeyRepositoryAdapter implements SigningKeyRepository {
     @Override
     public void updateStatus(String kid, SigningKeyStatus status, Instant activeUntil) {
         SigningKeyEntity entity = jpaRepository.findById(kid)
-                .orElseThrow(() -> new IllegalArgumentException("Nieznany kid: " + kid));
+                .orElseThrow(() -> new IllegalArgumentException("Unknown kid: " + kid));
         entity.setStatus(status.name());
         entity.setActiveUntil(activeUntil);
         jpaRepository.save(entity);
@@ -56,8 +56,8 @@ public class SigningKeyRepositoryAdapter implements SigningKeyRepository {
     @Override
     @Transactional
     public SigningKey rotateTo(SigningKey newActiveKey, Instant retiringUntil) {
-        // Degradacja PRZED wstawieniem: częściowy indeks unikalny "dokładnie jeden ACTIVE"
-        // nie może zostać naruszony nawet przejściowo w obrębie transakcji.
+        // Degrade BEFORE inserting: the partial unique index "exactly one ACTIVE" must not
+        // be violated even transiently within the transaction.
         jpaRepository.findFirstByStatusOrderByActiveFromDesc(SigningKeyStatus.ACTIVE.name())
                 .ifPresent(previous -> {
                     previous.setStatus(SigningKeyStatus.RETIRING.name());

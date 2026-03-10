@@ -90,9 +90,14 @@ class RefreshTokenFlowTest {
 
         assertThat(response.refreshToken()).isNotBlank().isNotEqualTo(issued.rawValue());
         assertThat(response.userId()).isEqualTo(user.id());
-        assertThat(publishedEvents).hasSize(1).first().isInstanceOf(AuthEvent.TokenIssued.class);
+        assertThat(publishedEvents).singleElement().isInstanceOfSatisfying(AuthEvent.TokenIssued.class, e -> {
+            assertThat(e.clientId()).isEqualTo(client.clientId());
+            assertThat(e.userId()).isEqualTo(user.id().toString());
+            assertThat(e.grantType()).isEqualTo("refresh_token");
+            assertThat(e.jti()).isNotBlank();
+        });
 
-        // Stary token nie może być użyty drugi raz z sukcesem — jest teraz ROTATED.
+        // The old token cannot be used successfully a second time — it's now ROTATED.
         assertThatThrownBy(() -> flow.issueTokens(refreshRequest(issued.rawValue())))
                 .isInstanceOf(OAuthException.class);
     }
@@ -103,7 +108,7 @@ class RefreshTokenFlowTest {
         TokenResponse afterFirstRefresh = flow.issueTokens(refreshRequest(first.rawValue()));
         assertThat(afterFirstRefresh.refreshToken()).isNotBlank();
 
-        // Atakujący (albo race) używa PONOWNIE już zrotowanego (starego) tokena.
+        // An attacker (or a race) uses the already-rotated (old) token AGAIN.
         assertThatThrownBy(() -> flow.issueTokens(refreshRequest(first.rawValue())))
                 .isInstanceOfSatisfying(OAuthException.class,
                         ex -> assertThat(ex.errorCode()).isEqualTo(OAuthErrorCode.INVALID_GRANT));
@@ -111,7 +116,7 @@ class RefreshTokenFlowTest {
         assertThat(publishedEvents).filteredOn(e -> e instanceof AuthEvent.ReuseDetected).hasSize(1);
         assertThat(refreshTokenRepository.isFamilyFullyRevoked(first.stored().familyId())).isTrue();
 
-        // Nawet legalny, świeżo wydany token z tej samej rodziny jest teraz bezużyteczny.
+        // Even a legitimate, freshly-issued token from the same family is now unusable.
         RefreshToken latest = refreshTokenRepository.findByTokenHashForUpdate(
                 com.oauthserver.core.crypto.Hashes.hmacSha256Hex(TOKEN_PEPPER,
                         extractRawTokenFromResponse(afterFirstRefresh))).orElseThrow();
@@ -121,7 +126,7 @@ class RefreshTokenFlowTest {
     @Test
     void expiredTokenIsRejected() {
         IssuedRefreshToken issued = refreshTokenIssuer.issueNew(client.clientId(), user.id(), Set.of("openid"), clock.instant());
-        Clock later = Clock.offset(clock, Duration.ofDays(15)); // idleTtl = 14 dni
+        Clock later = Clock.offset(clock, Duration.ofDays(15)); // idleTtl = 14 days
 
         RefreshTokenFlow expiredFlow = flowWithClock(later);
         assertThatThrownBy(() -> expiredFlow.issueTokens(refreshRequest(issued.rawValue())))

@@ -10,10 +10,10 @@ import java.util.Base64;
 import java.util.HexFormat;
 
 /**
- * Hashowanie authorization code / refresh tokenów przed zapisem do bazy — analogicznie do
- * haseł, wyciek bazy nie ujawnia użytecznych wartości (ADR-0005). To zwykłe
- * SHA-256 / HMAC-SHA256 z java.security — nie hasła użytkowników (do tego Argon2id, patrz
- * moduł auth-web / Spring Security).
+ * Hashing of authorization codes / refresh tokens before they're stored — same principle as
+ * passwords: a database leak doesn't expose usable values (ADR-0005). Plain
+ * SHA-256 / HMAC-SHA256 from java.security — not for user passwords (Argon2id handles those,
+ * see the auth-web module / Spring Security).
  */
 public final class Hashes {
 
@@ -28,7 +28,7 @@ public final class Hashes {
             byte[] hash = digest.digest(raw.getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(hash);
         } catch (GeneralSecurityException e) {
-            throw new IllegalStateException("SHA-256 nie jest dostępne w tym środowisku", e);
+            throw new IllegalStateException("SHA-256 is not available in this environment", e);
         }
     }
 
@@ -39,11 +39,11 @@ public final class Hashes {
             byte[] hash = mac.doFinal(raw.getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(hash);
         } catch (GeneralSecurityException e) {
-            throw new IllegalStateException("HmacSHA256 nie jest dostępne w tym środowisku", e);
+            throw new IllegalStateException("HmacSHA256 is not available in this environment", e);
         }
     }
 
-    /** Losowy opaque token (authorization code, refresh token, session id) — 256 bitów entropii. */
+    /** Random opaque token (authorization code, refresh token, session id) — 256 bits of entropy. */
     public static String randomToken() {
         byte[] bytes = new byte[32];
         SECURE_RANDOM.nextBytes(bytes);

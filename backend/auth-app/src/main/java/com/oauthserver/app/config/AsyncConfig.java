@@ -9,10 +9,10 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.ThreadPoolExecutor;
 
 /**
- * Pula dla broadcastu SSE. Celowo mała i z polityką odrzucania {@code DiscardOldestPolicy}:
- * zgubienie klatki na dashboardzie jest zawsze lepsze niż spowolnienie wydawania tokena.
- * Wcześniej broadcast szedł synchronicznie na wątku wydającym token, więc jeden wolny
- * konsument SSE potrafił zatrzymać {@code /token} — trzymając przy tym blokadę wiersza.
+ * Pool for the SSE broadcast. Deliberately small, with a {@code DiscardOldestPolicy}: dropping
+ * a frame on the dashboard is always better than slowing down token issuance. The broadcast
+ * used to run synchronously on the token-issuing thread, so a single slow SSE consumer could
+ * stall {@code /token} — while holding a row lock at the same time.
  */
 @Configuration
 @EnableAsync

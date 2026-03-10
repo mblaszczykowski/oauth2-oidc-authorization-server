@@ -16,9 +16,10 @@ import org.springframework.web.bind.annotation.RestController;
 import java.net.URI;
 import java.util.Optional;
 
-/** Uwierzytelnienie usera dla KONKRETNEJ sesji /authorize (nie ogólne SSO — plan celowo
- *  nie modeluje trwałej sesji przeglądarki, żeby uniknąć dublowania Spring Security).
- *  Decyzja należy do {@link AuthorizationRequestService}; tutaj zostaje tylko HTTP. */
+/** Authenticates the user for a SPECIFIC /authorize session (not general SSO — the design
+ *  deliberately doesn't model a persistent browser session, to avoid duplicating Spring
+ *  Security). The decision belongs to {@link AuthorizationRequestService}; this class is
+ *  HTTP-only. */
 @RestController
 public class LoginController {
 
@@ -42,9 +43,9 @@ public class LoginController {
                                          @RequestParam String username,
                                          @RequestParam String password,
                                          CsrfToken csrfToken) {
-        // Sesja walidowana PRZED renderowaniem czegokolwiek — wcześniej gałąź lockoutu
-        // renderowała formularz z niezweryfikowanym parametrem `session`, co było jedynym
-        // odbiciowym sinkiem XSS w tym pliku.
+        // Session validated BEFORE rendering anything — the lockout branch used to render the
+        // form with an unverified `session` parameter, which was the only reflected XSS sink
+        // in this file.
         Optional<AuthorizationSession> authzSession = authorizationRequestService.findSession(session);
         if (authzSession.isEmpty()) {
             return SimplePage.sessionExpired();
@@ -58,29 +59,29 @@ public class LoginController {
             case LoginOutcome.LockedOut ignored -> ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                     .contentType(MediaType.TEXT_HTML)
                     .body(renderForm(session, csrfToken,
-                            "Zbyt wiele nieudanych prób logowania. Spróbuj ponownie za 15 minut."));
+                            "Too many failed sign-in attempts. Please try again in 15 minutes."));
             case LoginOutcome.InvalidCredentials ignored -> ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .contentType(MediaType.TEXT_HTML)
-                    .body(renderForm(session, csrfToken, "Nieprawidłowy login lub hasło"));
+                    .body(renderForm(session, csrfToken, "Incorrect username or password"));
         };
     }
 
     private String renderForm(String session, CsrfToken csrfToken, String error) {
         String errorHtml = error != null ? "<p class=\"error\">" + SimplePage.esc(error) + "</p>" : "";
         String body = """
-                <h1>Zaloguj się</h1>
+                <h1>Sign in</h1>
                 %s
                 <form method="post" action="/login">
                     <input type="hidden" name="session" value="%s">
                     <input type="hidden" name="%s" value="%s">
-                    <label>Login</label>
+                    <label>Username</label>
                     <input type="text" name="username" autofocus required>
-                    <label>Hasło</label>
+                    <label>Password</label>
                     <input type="password" name="password" required>
-                    <button type="submit">Zaloguj</button>
+                    <button type="submit">Sign in</button>
                 </form>
                 """.formatted(errorHtml, SimplePage.esc(session),
                         SimplePage.esc(csrfToken.getParameterName()), SimplePage.esc(csrfToken.getToken()));
-        return SimplePage.wrap("Logowanie", body);
+        return SimplePage.wrap("Sign in", body);
     }
 }

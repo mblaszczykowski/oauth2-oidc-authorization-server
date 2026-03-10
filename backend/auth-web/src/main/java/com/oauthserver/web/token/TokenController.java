@@ -22,9 +22,9 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * POST /token — RFC 6749 §3.2. Jeden endpoint, trzy grant types, wybór strategii przez
- * {@link TokenGrantStrategyFactory} (Factory pattern, ADR-0006). id_token jest doklejany
- * TU, nie w auth-flows — patrz komentarz w {@link TokenResponse}.
+ * POST /token — RFC 6749 §3.2. One endpoint, three grant types, strategy selected via
+ * {@link TokenGrantStrategyFactory} (Factory pattern, ADR-0006). id_token is attached HERE,
+ * not in auth-flows — see the comment on {@link TokenResponse}.
  */
 @RestController
 public class TokenController {
@@ -49,7 +49,7 @@ public class TokenController {
                 form.get("client_id"), form.get("client_secret"));
 
         if (form.get("grant_type") == null) {
-            throw new OAuthException(OAuthErrorCode.INVALID_REQUEST, "grant_type jest wymagany");
+            throw new OAuthException(OAuthErrorCode.INVALID_REQUEST, "grant_type is required");
         }
 
         TokenRequest request = new TokenRequest(form.get("grant_type"), credentials.clientId(), credentials.clientSecret(),
@@ -72,10 +72,11 @@ public class TokenController {
 
         if (result.scope().contains("openid") && result.userId() != null) {
             User user = userRepository.findById(result.userId())
-                    .orElseThrow(() -> new OAuthException(OAuthErrorCode.SERVER_ERROR, "Użytkownik nie istnieje"));
-                        // result.authTime(), nie clock.instant(): auth_time to moment UWIERZYTELNIENIA
-            // (OIDC Core §2). Przekazywanie "teraz" sprawiało, że claim niósł zero informacji,
-            // a przy grancie refresh_token skakał do przodu przy każdym odświeżeniu.
+                    .orElseThrow(() -> new OAuthException(OAuthErrorCode.SERVER_ERROR, "User does not exist"));
+            // result.authTime(), not clock.instant(): auth_time is the moment of
+            // AUTHENTICATION (OIDC Core §2). Passing "now" made the claim carry zero
+            // information, and with the refresh_token grant it kept jumping forward on every
+            // refresh.
             SignedJwt idToken = idTokenService.issue(user, result.clientId(), result.nonce(),
                     result.authTime(), result.scope());
             body.put("id_token", idToken.compact());

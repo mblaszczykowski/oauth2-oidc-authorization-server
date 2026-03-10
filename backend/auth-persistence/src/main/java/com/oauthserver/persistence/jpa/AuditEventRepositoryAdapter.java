@@ -22,11 +22,12 @@ public class AuditEventRepositoryAdapter implements AuditEventRepository {
     }
 
     /**
-     * REQUIRES_NEW: audyt MUSI przeżyć rollback transakcji, którą obserwuje. Kluczowy przypadek
-     * to {@code RefreshTokenFlow.handleReuse()} — publikuje ReuseDetected i natychmiast rzuca
-     * OAuthException, żeby odrzucić żądanie. Bez własnej transakcji jedyny ślad po wykrytej
-     * kradzieży refresh tokena znikał razem z tym rollbackiem (potwierdzone empirycznie na
-     * realnym Postgresie: rows_after_rollback=0). Patrz ADR-0005.
+     * REQUIRES_NEW: the audit trail MUST survive the rollback of the transaction it's
+     * observing. The key case is {@code RefreshTokenFlow.handleReuse()} — it publishes
+     * ReuseDetected and immediately throws OAuthException to reject the request. Without its
+     * own transaction, the only trace of a detected refresh-token theft disappeared along with
+     * that rollback (confirmed empirically on a real Postgres: rows_after_rollback=0). See
+     * ADR-0005.
      */
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -78,6 +79,7 @@ public class AuditEventRepositoryAdapter implements AuditEventRepository {
                 metadata.put("newKid", e.newKid());
                 metadata.put("previousKid", e.previousKid());
             }
+            case AuthEvent.KeyRetired e -> metadata.put("kid", e.kid());
         }
         return new AuditEventEntity(type, clientId, userId, metadata, event.at());
     }

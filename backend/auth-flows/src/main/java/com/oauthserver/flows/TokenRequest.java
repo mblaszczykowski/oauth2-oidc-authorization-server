@@ -1,6 +1,6 @@
 package com.oauthserver.flows;
 
-/** Surowe dane z POST /token — pola nieużywane przez dany grant_type zostają {@code null}. */
+/** Raw data from POST /token — fields unused by a given grant_type stay {@code null}. */
 public record TokenRequest(
         String grantType,
         String clientId,

@@ -7,9 +7,9 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 
-/** Symuluje semantykę {@code UPDATE ... WHERE used = false RETURNING *} pod jednym zamkiem —
- *  wystarczające dla testów jednostkowych pojedynczego wątku; prawdziwa atomowość pod
- *  współbieżnością jest testowana integracyjnie na realnym Postgresie w auth-persistence. */
+/** Simulates the semantics of {@code UPDATE ... WHERE used = false RETURNING *} under a
+ *  single lock — sufficient for single-threaded unit tests; real atomicity under concurrency
+ *  is covered by integration tests against a real Postgres in auth-persistence. */
 final class InMemoryAuthorizationCodeRepository implements AuthorizationCodeRepository {
 
     private final Map<String, AuthorizationCode> codes = new LinkedHashMap<>();
@@ -22,9 +22,9 @@ final class InMemoryAuthorizationCodeRepository implements AuthorizationCodeRepo
 
     @Override
     public synchronized Optional<AuthorizationCode> consumeByCodeHash(String codeHash) {
-        // Uwaga: w przeciwieństwie do prawdziwej implementacji SQL (WHERE expires_at > now()),
-        // ta atrapa świadomie NIE sprawdza wygaśnięcia — nie ma dostępu do zegara testu (Clock),
-        // a TTL kodu jest pokryte testami integracyjnymi na realnym Postgresie w auth-persistence.
+        // Note: unlike the real SQL implementation (WHERE expires_at > now()), this fake
+        // deliberately does NOT check expiry — it has no access to the test's Clock, and code
+        // TTL is covered by integration tests against a real Postgres in auth-persistence.
         AuthorizationCode existing = codes.get(codeHash);
         if (existing == null || existing.used()) {
             return Optional.empty();

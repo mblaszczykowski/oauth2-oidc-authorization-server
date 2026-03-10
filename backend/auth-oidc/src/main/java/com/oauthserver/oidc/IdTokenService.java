@@ -12,9 +12,9 @@ import java.time.Instant;
 import java.util.Set;
 
 /**
- * OIDC Core 1.0 §2 — ID Token: {@code sub, aud, exp, iat, nonce, auth_time} zawsze; claimy
- * profilowe (email, preferred_username) tylko gdy odpowiadający scope był przyznany. Reszta
- * profilu (nie w ID Token) trafia do /userinfo — {@link UserInfoService}.
+ * OIDC Core 1.0 §2 — ID Token: {@code sub, aud, exp, iat, nonce, auth_time} always; profile
+ * claims (email, preferred_username) only when the corresponding scope was granted. The rest
+ * of the profile (not in the ID Token) goes through /userinfo — {@link UserInfoService}.
  */
 public final class IdTokenService {
 

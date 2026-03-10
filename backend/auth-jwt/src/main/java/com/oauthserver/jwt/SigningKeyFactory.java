@@ -20,8 +20,8 @@ import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.util.HexFormat;
 
-/** Generuje nową parę kluczy (RSA 2048 dla RS256, P-256 dla ES256) i pakuje ją w domenowy
- *  {@link SigningKey} ze statusem ACTIVE — gotowy do zapisania przez SigningKeyRepository. */
+/** Generates a new key pair (RSA 2048 for RS256, P-256 for ES256) and packages it into a
+ *  domain {@link SigningKey} with status ACTIVE — ready to be saved via SigningKeyRepository. */
 public final class SigningKeyFactory {
 
     private static final DateTimeFormatter KID_DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd");
@@ -44,7 +44,7 @@ public final class SigningKeyFactory {
                 case ES256 -> generateEc(kid, now);
             };
         } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("Algorytm " + algorithm + " niedostępny w tym JDK", e);
+            throw new IllegalStateException("Algorithm " + algorithm + " unavailable in this JDK", e);
         }
     }
 
@@ -55,8 +55,8 @@ public final class SigningKeyFactory {
 
         RSAKey publicJwk = new RSAKey.Builder((RSAPublicKey) pair.getPublic())
                 .keyID(kid)
-                // use=sig: część bibliotek RP filtruje klucze po tym polu i bez niego
-                // znajduje ZERO użytecznych kluczy w JWKS.
+                // use=sig: some RP libraries filter keys by this field and without it find
+                // ZERO usable keys in the JWKS.
                 .keyUse(KeyUse.SIGNATURE)
                 .algorithm(com.nimbusds.jose.JWSAlgorithm.RS256)
                 .build()
@@ -73,7 +73,7 @@ public final class SigningKeyFactory {
         try {
             generator.initialize(new ECGenParameterSpec("secp256r1"));
         } catch (java.security.InvalidAlgorithmParameterException e) {
-            throw new IllegalStateException("Krzywa secp256r1 (P-256) niedostępna w tym JDK", e);
+            throw new IllegalStateException("Curve secp256r1 (P-256) unavailable in this JDK", e);
         }
         KeyPair pair = generator.generateKeyPair();
 

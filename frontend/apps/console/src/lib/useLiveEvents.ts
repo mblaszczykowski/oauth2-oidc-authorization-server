@@ -7,8 +7,9 @@ export interface LiveEvent {
   [key: string]: unknown
 }
 
-/** GET /admin/events (SSE) — Observer w backendzie (auth-flows) emituje AuthEvent, jeden
- *  z dwóch niezależnych słuchaczy (SseBroadcastListener) pcha go tutaj na żywo (admin dashboard). */
+/** GET /admin/events (SSE) — the backend's Observer (auth-flows) emits an AuthEvent; one
+ *  of its independent listeners (SseBroadcastListener) pushes it here live to the admin
+ *  dashboard. */
 export function useLiveEvents(maxEvents = 30) {
   const [events, setEvents] = useState<LiveEvent[]>([])
   const [connected, setConnected] = useState(false)
@@ -33,7 +34,7 @@ export function useLiveEvents(maxEvents = 30) {
         const payload = JSON.parse(evt.data) as LiveEvent
         setEvents((prev) => [payload, ...prev].slice(0, maxEvents))
       } catch {
-        // ignoruj niepoprawny payload
+        // ignore malformed payload
       }
     }
     eventTypes.forEach((type) => source.addEventListener(type, handler))

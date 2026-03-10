@@ -10,21 +10,23 @@ function clearHandshakeState() {
 
 export function CallbackPage() {
   const [error, setError] = useState<string | null>(null)
-  // React StrictMode (dev) mount->unmount->remount odpala ten efekt dwukrotnie. Authorization
-  // code jest jednorazowy — bez tej straży druga wymiana dostałaby invalid_grant i na chwilę
-  // pokazała błąd zanim pierwsza (udana) wymiana zdąży przekierować (znalezione przy audycie).
+  // React StrictMode (dev) mount->unmount->remount fires this effect twice. The
+  // authorization code is single-use — without this guard, the second exchange would
+  // get invalid_grant and briefly show an error before the first (successful) exchange
+  // has a chance to redirect (found during the audit).
   const exchangeStarted = useRef(false)
 
-  // Cały ten efekt synchronizuje z systemami ZEWNĘTRZNYMI (URL callbacku + token endpoint),
-  // czyli przypadek, który reguła set-state-in-effect jawnie wyłącza w swoim opisie.
+  // This whole effect synchronizes with EXTERNAL systems (the callback URL + the token
+  // endpoint), which is exactly the case the set-state-in-effect rule explicitly
+  // excludes in its own description.
   /* oxlint-disable react/set-state-in-effect */
   useEffect(() => {
     if (exchangeStarted.current) return
     exchangeStarted.current = true
 
     const params = new URLSearchParams(window.location.search)
-    // Kod znika z paska adresu i z historii NATYCHMIAST, zanim cokolwiek innego się wydarzy —
-    // wcześniej zostawał tam na wszystkich czterech ścieżkach błędu, w nieskończoność.
+    // The code disappears from the address bar and history IMMEDIATELY, before anything
+    // else happens — previously it stayed there indefinitely on all four error paths.
     window.history.replaceState(null, '', window.location.pathname)
 
     const code = params.get('code')
@@ -40,13 +42,13 @@ export function CallbackPage() {
     const verifier = sessionStorage.getItem('pkce_verifier')
 
     if (!code || !verifier) {
-      setError('Brak "code" albo zgubiony code_verifier (sesja wygasła?).')
+      setError('Missing "code" or lost code_verifier (did the session expire?).')
       return
     }
-    // !expectedState: gdyby obie strony były null, porównanie przechodziło — a to jest
-    // sprawdzenie CSRF, więc brak oczekiwanego state musi być odmową, nie zgodą.
+    // !expectedState: if both sides were null, the comparison would pass — and this is a
+    // CSRF check, so a missing expected state must be a rejection, not a match.
     if (!expectedState || state !== expectedState) {
-      setError('Niezgodny "state" — możliwa próba CSRF, przerywam logowanie.')
+      setError('Mismatched "state" — possible CSRF attempt, aborting login.')
       return
     }
 
@@ -57,9 +59,10 @@ export function CallbackPage() {
         }
         saveTokens(tokens)
         clearHandshakeState()
-        // replace(), nie href=: href PUSHUJE wpis w historii, więc /callback?code=... zostawał
-        // jako poprzedni wpis. Cofnięcie ponawiało wymianę jednorazowego kodu (invalid_grant)
-        // albo wieszało stronę na "Kończę logowanie…" po przywróceniu z bfcache.
+        // replace(), not href=: href PUSHES a history entry, so /callback?code=... stuck
+        // around as the previous entry. Going back would re-attempt the single-use code
+        // exchange (invalid_grant) or hang the page on "Finishing login…" when restored
+        // from bfcache.
         window.location.replace('/')
       })
       .catch((e: unknown) => {
@@ -73,10 +76,10 @@ export function CallbackPage() {
     return (
       <div className="flex min-h-screen items-center justify-center p-6">
         <div className="max-w-md rounded-xl border border-red-200 bg-red-50 p-6 text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200">
-          <h1 className="mb-2 font-semibold">Logowanie nie powiodło się</h1>
+          <h1 className="mb-2 font-semibold">Login failed</h1>
           <p className="text-sm">{error}</p>
           <a href="/" className="mt-4 inline-block text-sm underline underline-offset-2">
-            ← Wróć do Acme Notes
+            ← Back to Acme Notes
           </a>
         </div>
       </div>
@@ -85,7 +88,7 @@ export function CallbackPage() {
 
   return (
     <div className="flex min-h-screen items-center justify-center">
-      <p className="animate-pulse text-slate-500 dark:text-slate-400">Kończę logowanie…</p>
+      <p className="animate-pulse text-slate-500 dark:text-slate-400">Finishing login…</p>
     </div>
   )
 }

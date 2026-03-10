@@ -4,11 +4,11 @@ import io.github.bucket4j.BucketConfiguration;
 import io.github.bucket4j.ConsumptionProbe;
 
 /**
- * Skąd biorą się kubełki tokenów. Dwie implementacje: in-memory (jedna instancja) i
- * oparta o Valkey (wiele instancji).
+ * Where token buckets come from. Two implementations: in-memory (single instance) and
+ * Valkey-backed (multiple instances).
  * <p>
- * Seam istnieje, bo limit in-memory przy N replikach daje N-krotność limitu — co dla
- * ochrony przed brute-force jest różnicą jakościową, nie kosmetyczną.
+ * This seam exists because an in-memory limit across N replicas gives N times the limit —
+ * which for brute-force protection is a qualitative difference, not a cosmetic one.
  */
 public interface BucketStore {
 

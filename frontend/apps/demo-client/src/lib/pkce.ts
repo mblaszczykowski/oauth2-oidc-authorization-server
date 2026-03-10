@@ -1,5 +1,5 @@
-// RFC 7636 — code_verifier/code_challenge generowane w przeglądarce przez Web Crypto API,
-// bez żadnej zewnętrznej biblioteki (SubtleCrypto.digest jest dostępne natywnie).
+// RFC 7636 — code_verifier/code_challenge generated in the browser via the Web Crypto
+// API, with no external library (SubtleCrypto.digest is available natively).
 
 function base64UrlEncode(bytes: Uint8Array): string {
   let binary = ''

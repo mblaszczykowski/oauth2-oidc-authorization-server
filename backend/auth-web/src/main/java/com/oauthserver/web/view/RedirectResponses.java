@@ -11,18 +11,18 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Jedyne miejsce budujące redirect z powrotem do klienta OAuth. Wcześniej istniały trzy kopie
- * tej logiki o trzech różnych poziomach poprawności, co samo w sobie wyprodukowało dwa błędy:
+ * The only place that builds a redirect back to the OAuth client. There used to be three copies
+ * of this logic at three different levels of correctness, which by itself produced two bugs:
  * <ul>
- *   <li>ścieżka sukcesu w /consent nie enkodowała wcale — {@code state} zawierający spację lub
- *       cudzysłów (oba dozwolone przez RFC 6749 §A.5: {@code VSCHAR = %x20-7E}) wywracał
- *       {@code URI.create()} 500-tką, i to JUŻ PO zapisaniu kodu i skasowaniu sesji, więc
- *       użytkownik nie mógł nawet ponowić;</li>
- *   <li>ścieżki błędu wołały {@code .encode()} na całym URI, co podwójnie enkodowało
- *       zarejestrowany redirect_uri zawierający procenty ({@code %20} → {@code %2520}).</li>
+ *   <li>the success path in /consent didn't encode at all — a {@code state} containing a space
+ *       or a quote (both allowed by RFC 6749 §A.5: {@code VSCHAR = %x20-7E}) blew up
+ *       {@code URI.create()} with a 500, and that was AFTER the code had already been saved and
+ *       the session deleted, so the user couldn't even retry;</li>
+ *   <li>the error paths called {@code .encode()} on the whole URI, which double-encoded a
+ *       registered redirect_uri that already contained percent signs ({@code %20} → {@code %2520}).</li>
  * </ul>
- * Poprawny kształt to: zenkoduj każdą <em>wartość</em> osobno, a bazowy URI zostaw nietknięty
- * ({@code build(true)} = "komponenty są już zenkodowane").
+ * The correct shape is: encode each <em>value</em> individually, and leave the base URI
+ * untouched ({@code build(true)} = "components are already encoded").
  */
 public final class RedirectResponses {
 
@@ -40,7 +40,7 @@ public final class RedirectResponses {
         return ResponseEntity.status(HttpStatus.FOUND).location(location).build();
     }
 
-    /** Wygodny wariant zachowujący kolejność parametrów (code/error przed state). */
+    /** Convenience variant that preserves parameter order (code/error before state). */
     public static ResponseEntity<Void> found(String baseUri, String name1, String value1,
                                               String name2, String value2) {
         Map<String, String> params = new LinkedHashMap<>();

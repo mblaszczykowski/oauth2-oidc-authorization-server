@@ -23,7 +23,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-/** RFC 7662. Ten endpoint też nie miał ŻADNEGO testu, mimo ✅ w README. */
+/** RFC 7662. This endpoint had NO test either, despite a ✅ in the README. */
 class IntrospectionControllerTest {
 
     private static final Instant NOW = Instant.parse("2026-08-23T12:00:00Z");
@@ -71,8 +71,8 @@ class IntrospectionControllerTest {
 
     @Test
     void reportsAnotherClientsTokenAsInactiveRatherThanDescribingIt() throws Exception {
-        // RFC 7662 §4: bez tego dowolny zarejestrowany klient poznawał `sub` i scope cudzego
-        // użytkownika. Odpowiedź jest identyczna jak dla nieznanego tokena — zero oracle'a.
+        // RFC 7662 §4: without this, any registered client could learn another user's `sub`
+        // and scope. Response is identical to an unknown token — zero oracle.
         when(clientAuthenticator.authenticateConfidential(any(), any())).thenReturn(client("snooper"));
         when(jwtVerifier.verify(eq("tok"), any(), any(), eq(JwtType.ACCESS_TOKEN))).thenReturn(claimsFor("owner"));
 
@@ -93,7 +93,7 @@ class IntrospectionControllerTest {
     @Test
     void reportsAnUnverifiableTokenAsInactive() throws Exception {
         when(clientAuthenticator.authenticateConfidential(any(), any())).thenReturn(client("owner"));
-        when(jwtVerifier.verify(any(), any(), any(), any())).thenThrow(new JwtVerificationException("zły podpis"));
+        when(jwtVerifier.verify(any(), any(), any(), any())).thenThrow(new JwtVerificationException("bad signature"));
 
         assertThat(controller.introspect("garbage", "owner", "secret", null)).isEqualTo(Map.of("active", false));
     }

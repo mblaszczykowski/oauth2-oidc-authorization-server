@@ -7,10 +7,9 @@ import com.oauthserver.core.util.Scopes;
 import java.util.Set;
 
 /**
- * RFC 6749 §3.3 wymaga, żeby serwer albo zastosował udokumentowany scope domyślny, albo
- * odrzucił żądanie — ciche przyznanie PUSTEGO zakresu nie jest żadną z tych opcji, a dokładnie
- * to działo się wcześniej: klient dostawał token, który nie autoryzuje niczego, bez żadnego
- * błędu wyjaśniającego dlaczego.
+ * RFC 6749 §3.3 requires the server to either apply a documented default scope or reject the
+ * request — silently granting an EMPTY scope is neither of those, and that's exactly what used
+ * to happen: the client got a token that authorized nothing, with no error explaining why.
  */
 public final class ScopeValidationHandler extends AbstractAuthorizeRequestHandler {
 
@@ -18,11 +17,11 @@ public final class ScopeValidationHandler extends AbstractAuthorizeRequestHandle
     protected void doHandle(AuthorizeRequestContext context) {
         Set<String> requestedScope = Scopes.parse(context.rawScope());
         if (requestedScope.isEmpty()) {
-            throw new OAuthException(OAuthErrorCode.INVALID_SCOPE, "scope jest wymagane");
+            throw new OAuthException(OAuthErrorCode.INVALID_SCOPE, "scope is required");
         }
         if (!context.resolvedClient().allowsAllScopes(requestedScope)) {
             throw new OAuthException(OAuthErrorCode.INVALID_SCOPE,
-                    "Żądany scope wykracza poza dozwolony dla tego klienta");
+                    "Requested scope exceeds what is allowed for this client");
         }
         context.setRequestedScope(requestedScope);
     }

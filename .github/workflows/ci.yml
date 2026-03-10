@@ -5,7 +5,7 @@ on:
     branches: [main]
   pull_request:
 
-# Domyślny zakres GITHUB_TOKEN jest szerszy niż potrzeba dla builda.
+# The default GITHUB_TOKEN scope is broader than the build needs.
 permissions:
   contents: read
 
@@ -21,9 +21,9 @@ jobs:
           java-version: "21"
           cache: maven
 
-      # mvn verify uruchamia unit testy (Surefire) ORAZ integracyjne na prawdziwym
-      # Postgresie/Valkey przez Testcontainers (Failsafe) — GitHub-hosted runnery mają
-      # Docker natywnie, bez sztuczek portowych które były potrzebne lokalnie (patrz
+      # mvn verify runs unit tests (Surefire) AND integration tests against a real
+      # Postgres/Valkey via Testcontainers (Failsafe) — GitHub-hosted runners have Docker
+      # natively, without the port workarounds that were needed locally (see
       # infra/docker-compose.yml).
       - name: Build and test (unit + integration)
         run: ./mvnw --batch-mode --no-transfer-progress verify
@@ -44,6 +44,11 @@ jobs:
           path: backend/auth-app/target/auth-server.jar
           if-no-files-found: error
 
+      # Build only, no push: catches a broken Dockerfile (bad COPY path, missing base image,
+      # entrypoint syntax) in CI instead of letting it ship silently.
+      - name: Build Docker image
+        run: docker build -t auth-server:ci .
+
   frontend:
     runs-on: ubuntu-latest
     strategy:
@@ -60,8 +65,8 @@ jobs:
 
       - name: Install workspace dependencies
         working-directory: frontend
-        # ci, nie install: lockfile jest zacommitowany, więc CI ma testować ZABLOKOWANY
-        # zestaw zależności, a nie po cichu go aktualizować.
+        # ci, not install: the lockfile is committed, so CI should test the LOCKED set of
+        # dependencies, not silently update it.
         run: npm ci
 
       - name: Lint

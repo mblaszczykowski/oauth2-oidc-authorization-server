@@ -1,31 +1,31 @@
 # OpenID Foundation Conformance Suite
 
-Konfiguracja do uruchomienia oficjalnego pakietu testów zgodności przeciwko tej instancji.
+Configuration for running the official conformance test suite against this instance.
 
-## Który profil
+## Which profile
 
-`oidcc-basic-certification-test-plan` — profil **Basic OP**: Authorization Code Flow,
-`response_type=code`, `client_secret_basic`. To dokładnie to, co ten serwer implementuje.
+`oidcc-basic-certification-test-plan` — the **Basic OP** profile: Authorization Code Flow,
+`response_type=code`, `client_secret_basic`. This is exactly what this server implements.
 
-Profile świadomie NIE uruchamiane, bo serwer ich nie obsługuje i nie udaje, że obsługuje:
+Profiles deliberately NOT run, because the server doesn't support them and doesn't pretend to:
 `implicit`, `hybrid`, `form_post`, Dynamic Registration, `request_uri`.
 
-## Wymaganie wstępne: publiczny issuer
+## Prerequisite: a public issuer
 
-Pakiet zgodności to usługa hostowana — musi dosięgnąć serwera. Lokalnie:
+The conformance suite is a hosted service — it needs to reach the server. Locally:
 
 ```bash
 ngrok http 8080
-# ustaw OAUTH_ISSUER na publiczny URL, inaczej discovery zwróci adresy localhost
+# set OAUTH_ISSUER to the public URL, otherwise discovery returns localhost addresses
 OAUTH_ISSUER=https://<id>.ngrok.app docker compose -f infra/docker-compose.yml up -d
 ```
 
-`OAUTH_ISSUER` musi być poprawny **przed** startem: dokument discovery buduje z niego wszystkie
-adresy endpointów, a pakiet sprawdza, czy `issuer` dokładnie zgadza się z tym, o co pytał.
+`OAUTH_ISSUER` must be correct **before** startup: the discovery document builds every
+endpoint URL from it, and the suite checks that `issuer` exactly matches what it asked for.
 
-## Rejestracja klientów testowych
+## Registering test clients
 
-Pakiet wymaga dwóch klientów. Rejestrujemy przez Admin API (potrzebny `ADMIN_API_KEY`):
+The suite requires two clients. Register them via the Admin API (needs `ADMIN_API_KEY`):
 
 ```bash
 curl -X POST "$ISSUER/admin/clients" \
@@ -34,22 +34,23 @@ curl -X POST "$ISSUER/admin/clients" \
   -d @client-1.json
 ```
 
-Zwrócony `clientSecret` pojawia się **tylko raz** — trafia do konfiguracji planu testowego.
+The returned `clientSecret` appears **only once** — it goes into the test plan configuration.
 
-## Znane odchylenia (przed uruchomieniem)
+## Known deviations (read before running)
 
-Uczciwie, żeby wyniki dało się od razu zinterpretować:
+For the sake of interpreting the results honestly:
 
-1. **PKCE jest wymagane dla WSZYSTKICH klientów** (ADR-0004), także confidential. Basic OP
-   tego nie zakłada, więc przypadki testowe wysyłające żądanie bez `code_challenge` dostaną
-   `invalid_request`. To świadome zaostrzenie ponad wymagania profilu, nie brak zgodności —
-   ale w raporcie objawi się jako błąd i trzeba to skomentować.
-2. **`scope` jest wymagane.** RFC 6749 §3.3 pozwala serwerowi zastosować scope domyślny;
-   my odrzucamy puste żądanie, zamiast po cichu przyznawać pusty zakres.
-3. **Brak Dynamic Client Registration** — klienty rejestruje się przez Admin API.
+1. **PKCE is required for ALL clients** (ADR-0004), including confidential ones. Basic OP
+   doesn't assume this, so test cases that send a request without `code_challenge` will get
+   `invalid_request`. This is a deliberate tightening beyond the profile's requirements, not a
+   compliance gap — but it will show up as a failure in the report and needs to be called out.
+2. **`scope` is required.** RFC 6749 §3.3 lets a server apply a default scope; we reject an
+   empty request instead of silently granting an empty scope.
+3. **No Dynamic Client Registration** — clients are registered via the Admin API.
 
-## Rejestrowanie wyników
+## Recording results
 
-Wynik przebiegu należy zapisać w `results/` razem z wersją pakietu i datą. Raport, który
-pokazuje przechodzące testy **i objaśnione odchylenia**, jest wart więcej niż same zielone
-znaczki — pokazuje, że autor rozumie, gdzie i dlaczego odbiega od profilu.
+A run's results should be saved under `results/` along with the suite's version and the date.
+A report that shows passing tests **and explained deviations** is worth more than green
+checkmarks alone — it shows the author understands where and why the implementation departs
+from the profile.

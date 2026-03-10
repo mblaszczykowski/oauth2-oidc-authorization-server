@@ -10,8 +10,8 @@ import org.springframework.web.bind.annotation.RestController;
 import java.time.Duration;
 import java.util.Map;
 
-/** RFC 8414 + OIDC Discovery — jedyne dwa endpointy publiczne z definicji (żaden klient
- *  nie zna jeszcze issuera/kluczy przed ich odpytaniem). */
+/** RFC 8414 + OIDC Discovery — the only two endpoints that are public by definition (no client
+ *  knows the issuer/keys yet before querying them). */
 @RestController
 public class DiscoveryController {
 
@@ -23,8 +23,8 @@ public class DiscoveryController {
         this.jwksService = jwksService;
     }
 
-    /** RFC 8414 §3 rejestruje ścieżkę /.well-known/oauth-authorization-server; czysto-OAuth
-     *  klient szukający tam metadanych dostawał wcześniej 404, mimo że dokument jest ten sam. */
+    /** RFC 8414 §3 registers the /.well-known/oauth-authorization-server path; a pure-OAuth
+     *  client looking for metadata there used to get a 404, even though it's the same document. */
     @GetMapping({"/.well-known/openid-configuration", "/.well-known/oauth-authorization-server"})
     public ResponseEntity<Map<String, Object>> discovery() {
         return cacheable(discoveryDocumentService.document());
@@ -36,10 +36,10 @@ public class DiscoveryController {
     }
 
     /**
-     * Jawny Cache-Control nadpisuje domyślne {@code no-store} Spring Security. Dla tokenów
-     * no-store jest poprawne, ale dla JWKS oznaczało, że KAŻDY resource server pobiera zestaw
-     * kluczy przy każdej weryfikacji. Okno overlapu rotacji to 24h, więc 5 minut cache jest
-     * bezpieczne z bardzo dużym zapasem.
+     * An explicit Cache-Control overrides Spring Security's default {@code no-store}. For
+     * tokens no-store is correct, but for JWKS it meant EVERY resource server fetched the key
+     * set on every single verification. The rotation overlap window is 24h, so 5 minutes of
+     * caching is safe with a very large margin.
      */
     private <T> ResponseEntity<T> cacheable(T body) {
         return ResponseEntity.ok()

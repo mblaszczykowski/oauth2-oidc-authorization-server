@@ -2,12 +2,12 @@ package com.oauthserver.flows;
 
 import com.oauthserver.core.crypto.Hashes;
 import com.oauthserver.core.crypto.Pkce;
-import com.oauthserver.core.event.AuthEvent;
 import com.oauthserver.core.event.AuthEventPublisher;
 import com.oauthserver.core.exception.OAuthErrorCode;
 import com.oauthserver.core.exception.OAuthException;
 import com.oauthserver.core.model.AuthorizationCode;
 import com.oauthserver.core.model.Client;
+import com.oauthserver.core.model.CodeChallengeMethod;
 import com.oauthserver.core.model.GrantType;
 import com.oauthserver.core.model.User;
 import com.oauthserver.core.port.AuthorizationCodeRepository;
@@ -17,12 +17,12 @@ import com.oauthserver.jwt.SignedJwt;
 import java.time.Clock;
 
 /**
- * RFC 6749 §4.1 + RFC 7636 (PKCE). Wymiana authorization code na tokeny — jedyne miejsce,
- * gdzie code_verifier jest faktycznie weryfikowany kryptograficznie (na /authorize sprawdzana
- * jest tylko obecność code_challenge, patrz auth-pipeline PkceValidationHandler).
+ * RFC 6749 §4.1 + RFC 7636 (PKCE). Exchanges an authorization code for tokens — the only place
+ * where code_verifier is actually cryptographically verified (only the presence of
+ * code_challenge is checked at /authorize, see auth-pipeline's PkceValidationHandler).
  */
-// Nie "final": Spring musi wygenerować podklasę CGLIB dla @Transactional na issueTokens()
-// odziedziczonym z AbstractTokenFlow (auth-app konstruuje ten bean jako komponent Springa).
+// Not "final": Spring needs to generate a CGLIB subclass for @Transactional on issueTokens()
+// inherited from AbstractTokenFlow (auth-app constructs this bean as a Spring component).
 public class AuthorizationCodeFlow extends AbstractTokenFlow<AuthorizationCodeFlowContext, User> {
 
     private final ClientAuthenticator clientAuthenticator;
@@ -30,19 +30,16 @@ public class AuthorizationCodeFlow extends AbstractTokenFlow<AuthorizationCodeFl
     private final UserRepository userRepository;
     private final AccessTokenIssuer accessTokenIssuer;
     private final RefreshTokenIssuer refreshTokenIssuer;
-    private final AuthEventPublisher eventPublisher;
-    private final Clock clock;
 
     public AuthorizationCodeFlow(ClientAuthenticator clientAuthenticator, AuthorizationCodeRepository codeRepository,
                                   UserRepository userRepository, AccessTokenIssuer accessTokenIssuer,
                                   RefreshTokenIssuer refreshTokenIssuer, AuthEventPublisher eventPublisher, Clock clock) {
+        super(eventPublisher, clock);
         this.clientAuthenticator = clientAuthenticator;
         this.codeRepository = codeRepository;
         this.userRepository = userRepository;
         this.accessTokenIssuer = accessTokenIssuer;
         this.refreshTokenIssuer = refreshTokenIssuer;
-        this.eventPublisher = eventPublisher;
-        this.clock = clock;
     }
 
     @Override
@@ -53,27 +50,27 @@ public class AuthorizationCodeFlow extends AbstractTokenFlow<AuthorizationCodeFl
     @Override
     protected AuthorizationCodeFlowContext resolveGrant(TokenRequest request) {
         if (isBlank(request.code()) || isBlank(request.redirectUri())) {
-            throw new OAuthException(OAuthErrorCode.INVALID_REQUEST, "code i redirect_uri są wymagane");
+            throw new OAuthException(OAuthErrorCode.INVALID_REQUEST, "code and redirect_uri are required");
         }
         Client client = clientAuthenticator.authenticate(request.clientId(), request.clientSecret());
         if (!client.supportsGrantType(GrantType.AUTHORIZATION_CODE)) {
-            throw new OAuthException(OAuthErrorCode.UNAUTHORIZED_CLIENT, "Klient nie ma authorization_code grant");
+            throw new OAuthException(OAuthErrorCode.UNAUTHORIZED_CLIENT, "Client does not have the authorization_code grant");
         }
 
-        // Atomowe UPDATE...RETURNING (ADR-0005) — przy wyścigu tylko jedno wywołanie dostanie tu wynik.
+        // Atomic UPDATE...RETURNING (ADR-0005) — under a race, only one call gets a result here.
         AuthorizationCode code = codeRepository.consumeByCodeHash(Hashes.sha256Hex(request.code()))
                 .orElseThrow(() -> new OAuthException(OAuthErrorCode.INVALID_GRANT,
-                        "Kod nieznany, wygasły albo już użyty"));
+                        "Code unknown, expired, or already used"));
 
         if (!code.clientId().equals(client.clientId())) {
-            throw new OAuthException(OAuthErrorCode.INVALID_GRANT, "Kod wydany dla innego klienta");
+            throw new OAuthException(OAuthErrorCode.INVALID_GRANT, "Code was issued for a different client");
         }
         if (!code.redirectUri().equals(request.redirectUri())) {
-            throw new OAuthException(OAuthErrorCode.INVALID_GRANT, "redirect_uri nie zgadza się z żądaniem /authorize");
+            throw new OAuthException(OAuthErrorCode.INVALID_GRANT, "redirect_uri does not match the /authorize request");
         }
-        if (code.codeChallengeMethod() != com.oauthserver.core.model.CodeChallengeMethod.S256
+        if (code.codeChallengeMethod() != CodeChallengeMethod.S256
                 || !Pkce.verify(request.codeVerifier(), code.codeChallenge())) {
-            throw new OAuthException(OAuthErrorCode.INVALID_GRANT, "code_verifier nie pasuje do code_challenge");
+            throw new OAuthException(OAuthErrorCode.INVALID_GRANT, "code_verifier does not match code_challenge");
         }
         return new AuthorizationCodeFlowContext(client, code);
     }
@@ -81,14 +78,14 @@ public class AuthorizationCodeFlow extends AbstractTokenFlow<AuthorizationCodeFl
     @Override
     protected User authenticate(AuthorizationCodeFlowContext context) {
         return userRepository.findById(context.code().userId())
-                .orElseThrow(() -> new OAuthException(OAuthErrorCode.SERVER_ERROR, "Użytkownik z kodu nie istnieje"));
+                .orElseThrow(() -> new OAuthException(OAuthErrorCode.SERVER_ERROR, "User referenced by the code no longer exists"));
     }
 
     @Override
     protected void authorize(User user, AuthorizationCodeFlowContext context) {
         if (!context.client().allowsAllScopes(context.code().scope())) {
-            // Obrona w głębi: gdyby uprawnienia klienta zmieniły się między /authorize a /token.
-            throw new OAuthException(OAuthErrorCode.INVALID_SCOPE, "Scope z kodu wykracza poza aktualne uprawnienia klienta");
+            // Defense in depth: in case the client's permissions changed between /authorize and /token.
+            throw new OAuthException(OAuthErrorCode.INVALID_SCOPE, "Scope from the code exceeds the client's current permissions");
         }
     }
 
@@ -99,8 +96,7 @@ public class AuthorizationCodeFlow extends AbstractTokenFlow<AuthorizationCodeFl
         IssuedRefreshToken refreshToken = refreshTokenIssuer.issueNew(context.client().clientId(), user.id(),
                 context.code().scope(), context.code().authTime());
 
-        eventPublisher.publish(new AuthEvent.TokenIssued(context.client().clientId(), user.id().toString(),
-                accessToken.jwtId(), "authorization_code", clock.instant()));
+        publishTokenIssued(context.client().clientId(), user.id().toString(), accessToken.jwtId(), "authorization_code");
 
         return new TokenResponse(accessToken.compact(),
                 accessToken.expiresInSeconds(),

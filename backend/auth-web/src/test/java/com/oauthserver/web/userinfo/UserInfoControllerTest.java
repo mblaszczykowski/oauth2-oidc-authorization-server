@@ -76,7 +76,7 @@ class UserInfoControllerTest {
     @Test
     void invalidSignatureBecomesInvalidTokenError() {
         JwtVerifier verifier = mock(JwtVerifier.class);
-        when(verifier.verify(any(), any(), any(), any())).thenThrow(new JwtVerificationException("zły podpis"));
+        when(verifier.verify(any(), any(), any(), any())).thenThrow(new JwtVerificationException("bad signature"));
 
         UserInfoController controller = new UserInfoController(verifier, mock(TokenRevocationStore.class),
                 new UserInfoService(), mock(UserRepository.class), "https://auth.test");

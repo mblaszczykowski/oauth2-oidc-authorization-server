@@ -3,19 +3,19 @@ package com.oauthserver.jwt;
 import com.nimbusds.jose.JOSEObjectType;
 
 /**
- * Rozróżnienie typu tokenu w nagłówku {@code typ} — RFC 9068 §2.1 dla access tokenów.
+ * Distinguishes token type via the {@code typ} header — RFC 9068 §2.1 for access tokens.
  * <p>
- * Bez tego access token i ID token były NIEODRÓŻNIALNE: ten sam {@code iss}, to samo
- * {@code aud} (= client_id), ten sam klucz podpisujący, ten sam {@code typ: JWT}. ID token
- * przechodził więc jako Bearer na /userinfo i był raportowany jako {@code active: true}
- * przez /token/introspect. Endpointy zasobowe pinują teraz oczekiwany typ.
+ * Without this, access tokens and ID tokens were INDISTINGUISHABLE: same {@code iss}, same
+ * {@code aud} (= client_id), same signing key, same {@code typ: JWT}. So an ID token would
+ * pass as a Bearer token at /userinfo and be reported as {@code active: true} by
+ * /token/introspect. Resource endpoints now pin the expected type.
  */
 public enum JwtType {
 
-    /** RFC 9068 — access token wydany przez /token. */
+    /** RFC 9068 — access token issued by /token. */
     ACCESS_TOKEN(new JOSEObjectType("at+jwt")),
 
-    /** OIDC Core — ID token; typ pozostaje generyczny "JWT", bo tego oczekują biblioteki RP. */
+    /** OIDC Core — ID token; typ stays the generic "JWT", since that's what RP libraries expect. */
     ID_TOKEN(JOSEObjectType.JWT);
 
     private final JOSEObjectType headerType;

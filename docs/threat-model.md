@@ -1,129 +1,131 @@
-# Model zagrożeń — cykl życia tokena
+# Threat model — token lifecycle
 
-Analiza STRIDE nad cyklem życia poświadczeń: od żądania autoryzacji do rewokacji.
-Zakres: serwer autoryzacji i jego magazyny danych. Poza zakresem: bezpieczeństwo hosta,
-warstwa sieciowa, łańcuch dostaw zależności (to obsługuje Dependabot).
+A STRIDE analysis over the credential lifecycle: from the authorization request to revocation.
+Scope: the authorization server and its data stores. Out of scope: host security, the network
+layer, dependency supply chain (that's covered by Dependabot).
 
-## Aktywa
+## Assets
 
-| Aktywo | Gdzie żyje | Skutek kompromitacji |
+| Asset | Where it lives | Impact of compromise |
 |---|---|---|
-| Klucz prywatny podpisujący | `signing_keys.private_key_enc`, AES-256-GCM | **Katastrofa.** Fałszowanie dowolnego tokena dla dowolnego użytkownika. |
-| KEK (klucz szyfrujący klucze) | zmienna środowiskowa | Katastrofa w połączeniu z dumpem bazy. |
-| Pepper refresh tokenów | zmienna środowiskowa | Wyliczenie hasha z surowego tokena; dopiero z dumpem bazy pozwala rozpoznać token. |
-| Authorization code | `authorization_codes.code_hash` (SHA-256), TTL 60 s | Przejęcie sesji — o ile atakujący ma też `code_verifier`. |
-| Refresh token | `refresh_tokens.token_hash` (HMAC-SHA256 z pepperem) | Trwały dostęp do konta użytkownika. |
-| Access token (JWT) | tylko u klienta | Dostęp do zasobów do wygaśnięcia (10 min) albo rewokacji. |
-| Hasła użytkowników | `users.password_hash`, Argon2id | Przejęcie konta; ryzyko credential stuffing gdzie indziej. |
-| Klucz API administratora | zmienna środowiskowa | Rejestracja klientów, kasowanie klientów, odczyt logu audytu. |
+| Private signing key | `signing_keys.private_key_enc`, AES-256-GCM | **Catastrophic.** Forging any token for any user. |
+| KEK (key-encrypting key) | environment variable | Catastrophic in combination with a database dump. |
+| Refresh token pepper | environment variable | Lets a raw token be turned into its hash; combined with a database dump, lets a token be recognized. |
+| Authorization code | `authorization_codes.code_hash` (SHA-256), 60s TTL | Session hijack — provided the attacker also has the `code_verifier`. |
+| Refresh token | `refresh_tokens.token_hash` (HMAC-SHA256 with pepper) | Persistent access to the user's account. |
+| Access token (JWT) | client-side only | Access to resources until expiry (10 min) or revocation. |
+| User passwords | `users.password_hash`, Argon2id | Account takeover; credential-stuffing risk elsewhere. |
+| Admin API key | environment variable | Client registration, client deletion, reading the audit log. |
 
 ---
 
-## S — Spoofing (podszywanie się)
+## S — Spoofing
 
-| Zagrożenie | Kontrola | Weryfikacja |
+| Threat | Control | Verification |
 |---|---|---|
-| Atakujący podszywa się pod klienta na `/token` | Argon2id dla confidential; PKCE obowiązkowe dla wszystkich (ADR-0004) | `ClientCredentialsFlowTest`, `AuthorizationCodeFlowTest` |
-| Enumeracja klientów po treści błędu | Jeden komunikat dla „nieznany klient" i „zły sekret" | `ClientAuthenticator.GENERIC_AUTH_FAILURE` |
-| Enumeracja klientów/użytkowników po CZASIE odpowiedzi | Hash liczony zawsze — także dla nieistniejącego podmiotu (dummy hash) | `AuthorizationRequestService.dummyPasswordHash` |
-| Podszycie się pod użytkownika na `/consent` bez logowania | `isAuthenticated()` sprawdzane w GET **oraz** POST | naprawione, patrz ADR-0006 |
-| Fałszywy token (`alg: none`, alg confusion) | Weryfikator wybierany po kluczu z bazy, nigdy po nagłówku; `alg` przypięty | `JwtSignAndVerifyTest.algNoneIsRejected` |
-| ID token użyty jako access token | `typ: at+jwt` (RFC 9068), typ przypięty na endpointach zasobowych | `idTokenIsNotAcceptedWhereAnAccessTokenIsRequired` |
+| Attacker impersonates a client at `/token` | Argon2id for confidential clients; PKCE mandatory for all (ADR-0004) | `ClientCredentialsFlowTest`, `AuthorizationCodeFlowTest` |
+| Client enumeration via error content | One message for both "unknown client" and "wrong secret" | `ClientAuthenticator.GENERIC_AUTH_FAILURE` |
+| Client/user enumeration via response TIMING | A hash is always computed — even for a non-existent subject (dummy hash) | `AuthorizationRequestService.dummyPasswordHash` |
+| Impersonating a user at `/consent` without logging in | `isAuthenticated()` checked on both GET **and** POST | fixed, see ADR-0006 |
+| Forged token (`alg: none`, algorithm confusion) | The verifier is selected by the key from the database, never by the header; `alg` is pinned | `JwtSignAndVerifyTest.algNoneIsRejected` |
+| ID token used as an access token | `typ: at+jwt` (RFC 9068), type pinned on resource endpoints | `idTokenIsNotAcceptedWhereAnAccessTokenIsRequired` |
 
-**Zaakceptowane ryzyko:** public client uwierzytelnia się samym `client_id`, który z definicji
-nie jest sekretem. To wynika z RFC 6749; obroną jest PKCE, nie tożsamość klienta.
-
----
-
-## T — Tampering (manipulacja)
-
-| Zagrożenie | Kontrola |
-|---|---|
-| Modyfikacja claimów tokena | Podpis RS256/ES256; weryfikacja odrzuca zmieniony payload |
-| Modyfikacja `redirect_uri` (open redirect) | Dopasowanie string-to-string, zero normalizacji i wildcardów; błąd niedopasowania **nigdy** nie wraca redirectem |
-| Wstrzyknięcie SQL | Wyłącznie zapytania parametryzowane; jedyny ręczny SQL to `consumeByCodeHash` |
-| Wstrzyknięcie HTML na ekranie zgody | `SimplePage.esc()` na każdej interpolowanej wartości + CSP `default-src 'none'` |
-| Podmiana zaszyfrowanego klucza w bazie między wierszami | **Nie pokryte** — AES-GCM bez AAD. Wymaga zapisu do bazy, czyli atakującego, który i tak wygrał. Naturalne rozszerzenie: `updateAAD(kid)`. |
+**Accepted risk:** a public client authenticates with only its `client_id`, which by definition
+isn't a secret. This follows from RFC 6749; the defense is PKCE, not client identity.
 
 ---
 
-## R — Repudiation (wyparcie się)
+## T — Tampering
 
-| Zagrożenie | Kontrola |
+| Threat | Control |
 |---|---|
-| Brak śladu po zdarzeniu bezpieczeństwa | `audit_events` + osobny logger `security.audit` + liczniki Micrometer — trzej niezależni konsumenci tego samego zdarzenia |
-| Audyt cofnięty przez transakcję, którą obserwuje | `REQUIRES_NEW` na zapisie audytu (ADR-0005), z testem odtwarzającym produkcyjny kształt transakcji |
-| Brak korelacji między żądaniami jednego flow | `X-Correlation-Id` w MDC i w odpowiedzi |
-
-**Znane ograniczenie:** log audytu nie jest podpisany ani append-only. Atakujący z dostępem
-do bazy może go zmodyfikować. Produkcyjnie: wysyłka do zewnętrznego SIEM-u.
+| Modifying token claims | RS256/ES256 signature; verification rejects an altered payload |
+| Modifying `redirect_uri` (open redirect) | String-to-string matching, zero normalization or wildcards; a mismatch error **never** comes back as a redirect |
+| SQL injection | Parameterized queries only; the only hand-written SQL is `consumeByCodeHash` |
+| HTML injection on the consent screen | `SimplePage.esc()` on every interpolated value + `default-src 'none'` CSP |
+| Swapping the encrypted key in the database between rows | **Not covered** — AES-GCM with no AAD. Requires a database write, i.e. an attacker who has already won. Natural extension: `updateAAD(kid)`. |
 
 ---
 
-## I — Information disclosure (ujawnienie informacji)
+## R — Repudiation
 
-| Zagrożenie | Kontrola |
+| Threat | Control |
 |---|---|
-| Wyciek bazy ujawnia użyteczne poświadczenia | Nic nie jest przechowywane w postaci użytecznej: kody SHA-256, refresh tokeny HMAC z pepperem, hasła Argon2id, klucze prywatne AES-256-GCM |
-| Klient sonduje cudze tokeny przez `/token/introspect` | Wołający musi być confidential **i** być właścicielem tokena (RFC 7662 §4) |
-| Log audytu wystawiony publicznie | `/admin/**` za kluczem API |
-| Klucz prywatny w JWKS | `toPublicJWK()` przed zapisem + `JWKSet.toJSONObject()` zwraca wyłącznie część publiczną |
-| Klucz prywatny na stercie | Cache trzyma jedną instancję na `kid` zamiast jednej na żądanie; odszyfrowany PKCS#8 zerowany |
-| Origin CORS jako oracle istnienia klienta | Originy klientów zawężone do endpointów, które public client faktycznie woła |
-| Poświadczenia demo w logach | Tylko na DEBUG, i tylko w profilu `demo` |
+| No trace of a security event | `audit_events` + a dedicated `security.audit` logger + Micrometer counters — three independent consumers of the same event |
+| Audit entry rolled back by the transaction it's observing | `REQUIRES_NEW` on the audit write (ADR-0005), with a test reproducing the production transaction shape |
+| No correlation across requests in one flow | `X-Correlation-Id` in MDC and in the response |
+
+**Known limitation:** the audit log is neither signed nor append-only. An attacker with
+database access can modify it. In production: ship it to an external SIEM.
+
+---
+
+## I — Information disclosure
+
+| Threat | Control |
+|---|---|
+| A database leak exposes usable credentials | Nothing is stored in a directly usable form: SHA-256 codes, HMAC-with-pepper refresh tokens, Argon2id passwords, AES-256-GCM private keys |
+| A client probes someone else's tokens via `/token/introspect` | The caller must be confidential **and** own the token (RFC 7662 §4) |
+| The audit log exposed publicly | `/admin/**` sits behind an API key |
+| Private key in the JWKS | `toPublicJWK()` before storage + `JWKSet.toJSONObject()` returns only the public part |
+| Private key on the heap | The cache holds one instance per `kid` instead of one per request; the decrypted PKCS#8 is zeroized |
+| CORS origin as a client-existence oracle | Client origins are scoped to only the endpoints a public client actually calls |
+| Demo credentials in logs | DEBUG level only, and only in the `demo` profile |
 
 ---
 
 ## D — Denial of service
 
-| Zagrożenie | Kontrola |
+| Threat | Control |
 |---|---|
-| Brute-force hasła | Lockout 5 prób / 15 min, atomowy (INCR+PEXPIRE w Lua) |
-| Password spraying (jedno hasło × wiele loginów) | Rate limit per IP na `/login` |
-| Obejście rate limitu przez losowy `client_id` | Kubełek per IP pobierany ZAWSZE, kubełek per client tylko zawęża |
-| Nieograniczony wzrost pamięci kubełków | Caffeine z `expireAfterAccess` i `maximumSize` |
-| Nieograniczona liczba połączeń SSE | Limit emitterów + heartbeat usuwający martwe |
-| Wolny konsument SSE blokuje wydawanie tokenów | Broadcast asynchroniczny, po commicie, z `DiscardOldestPolicy` |
-| Zawieszenie wątku na blokadzie wiersza | `lock_timeout = 3s` (domyślne 0 = czekaj w nieskończoność) |
-| Cross-client DoS przez `/token/revoke` | Rewokacja tylko własnych tokenów klienta (RFC 7009 §2.1) |
-| Trwałe zablokowanie konta przez utratę TTL | INCR i PEXPIRE atomowe — bez tego klucz mógł zostać bez TTL na zawsze |
+| Password brute-forcing | Lockout after 5 attempts / 15 min, atomic (INCR+PEXPIRE in Lua) |
+| Password spraying (one password × many logins) | Per-IP rate limit on `/login` |
+| Bypassing the rate limit via a randomized `client_id` | The per-IP bucket is always consulted; the per-client bucket only narrows it further |
+| Unbounded bucket memory growth | Caffeine with `expireAfterAccess` and `maximumSize` |
+| Unbounded number of SSE connections | An emitter limit + a heartbeat that reaps dead connections |
+| A slow SSE consumer blocking token issuance | Broadcast is asynchronous, after commit, with `DiscardOldestPolicy` |
+| A thread hanging on a row lock | `lock_timeout = 3s` (the default of 0 means wait forever) |
+| Cross-client DoS via `/token/revoke` | Revocation is limited to the client's own tokens (RFC 7009 §2.1) |
+| Permanent account lockout from a lost TTL | INCR and PEXPIRE are atomic — without this, the key could end up with no TTL, forever |
 
-**Zaakceptowane ryzyko:** lockout jest kluczowany nazwą użytkownika, więc znający czyjś login
-może celowo zablokować to konto na 15 minut. Trade-off świadomy; produkcyjnie kombinacja
-username+IP albo CAPTCHA zamiast twardego lockoutu.
+**Accepted risk:** the lockout is keyed by username, so anyone who knows someone's login can
+deliberately lock that account out for 15 minutes. A deliberate trade-off; in production,
+username+IP combined, or a CAPTCHA, instead of a hard lockout.
 
-**Nie pokryte:** rate limiting jest in-memory, więc przy wielu instancjach limit mnoży się
-przez liczbę replik. Rotacja kluczy i seeding są już single-writer (advisory lock).
+**Not covered:** rate limiting is in-memory, so with multiple instances the effective limit
+multiplies by the number of replicas. Key rotation and seeding are already single-writer
+(advisory lock).
 
 ---
 
-## E — Elevation of privilege (podniesienie uprawnień)
+## E — Elevation of privilege
 
-| Zagrożenie | Kontrola |
+| Threat | Control |
 |---|---|
-| Rozszerzenie scope przy odświeżaniu | `stored.scope().containsAll(requested)` |
-| Trwałe zawężenie grantu przez jedno żądanie | Rotacja na zapisanym zakresie, nie na zawężonym |
-| Użycie kodu wydanego innemu klientowi | `code.clientId()` porównywane z uwierzytelnionym klientem |
-| Wielokrotne użycie authorization code | Atomowy `UPDATE ... WHERE used = false RETURNING`, w NIEZALEŻNEJ transakcji, więc odrzucenie żądania nie „odzużywa" kodu |
-| Kradzież i replay refresh tokena | Rotacja + reuse detection: użycie zrotowanego tokena unieważnia całą rodzinę |
-| Klient z uprawnieniami odebranymi po wydaniu kodu | Ponowna walidacja scope przy wymianie kodu |
-| Nadpisanie istniejącego klienta przez kolizję id | Zachowana pełna entropia identyfikatora |
+| Widening scope on refresh | `stored.scope().containsAll(requested)` |
+| Permanently narrowing a grant via a single request | Rotation uses the stored scope, not the narrowed one |
+| Using a code issued to a different client | `code.clientId()` compared against the authenticated client |
+| Reusing an authorization code | Atomic `UPDATE ... WHERE used = false RETURNING`, in an INDEPENDENT transaction, so rejecting the request doesn't "un-consume" the code |
+| Stealing and replaying a refresh token | Rotation + reuse detection: using a rotated token revokes the entire family |
+| A client whose permissions were revoked after a code was issued | Scope is re-validated at code exchange |
+| Overwriting an existing client via an id collision | Full identifier entropy is preserved |
 
 ---
 
-## Co świadomie pozostaje nieobsłużone
+## Deliberately left unaddressed
 
-1. **XSS w aplikacji klienckiej** wyciąga tokeny z `sessionStorage`. Właściwa odpowiedź to
-   BFF z ciasteczkiem `httpOnly`. Poza zakresem demo, opisane w README demo-clienta.
-2. **KEK w zmiennej środowiskowej**, nie w HSM/KMS. Dump bazy **razem z** dostępem do środowiska
-   procesu daje klucze podpisujące.
-3. **Brak sender-constrained tokenów** (DPoP, RFC 9449). Skradziony access token jest użyteczny
-   do wygaśnięcia albo rewokacji.
-4. **Log audytu nie jest odporny na manipulację** — patrz sekcja Repudiation.
-5. **Współdzielony klucz API zamiast ról** na `/admin/**`. Proporcjonalne do instancji
-   demonstracyjnej, nieproporcjonalne do produkcji.
+1. **XSS in the client application** can exfiltrate tokens from `sessionStorage`. The proper
+   answer is a BFF with an `httpOnly` cookie. Out of scope for this demo, documented in the
+   demo client's README.
+2. **The KEK lives in an environment variable**, not an HSM/KMS. A database dump **combined
+   with** access to the process environment yields the signing keys.
+3. **No sender-constrained tokens** (DPoP, RFC 9449). A stolen access token is usable until it
+   expires or is revoked.
+4. **The audit log isn't tamper-resistant** — see the Repudiation section.
+5. **A shared API key instead of roles** on `/admin/**`. Proportionate for a demo instance,
+   disproportionate for production.
 
-## Utrzymanie
+## Maintenance
 
-Ten dokument należy zaktualizować, gdy: dochodzi nowy grant type, zmienia się magazyn
-poświadczeń, albo pojawia się nowy endpoint przyjmujący dane niezaufane.
+This document should be updated when: a new grant type is added, the credential store changes,
+or a new endpoint starts accepting untrusted input.

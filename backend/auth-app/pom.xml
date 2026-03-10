@@ -14,7 +14,7 @@
     <artifactId>auth-app</artifactId>
     <packaging>jar</packaging>
     <name>auth-app</name>
-    <description>Moduł uruchomieniowy — składa wszystkie moduły w jedną aplikację Spring Boot.</description>
+    <description>Runtime module — assembles every module into one Spring Boot application.</description>
 
     <dependencies>
         <dependency>
@@ -62,7 +62,7 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
-        <!-- /actuator/prometheus — liczniki zdarzeń bezpieczeństwa z AuthEventMetrics. -->
+        <!-- /actuator/prometheus — security-event counters from AuthEventMetrics. -->
         <dependency>
             <groupId>io.micrometer</groupId>
             <artifactId>micrometer-registry-prometheus</artifactId>
@@ -87,11 +87,6 @@
         <dependency>
             <groupId>org.testcontainers</groupId>
             <artifactId>testcontainers-postgresql</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.security</groupId>
-            <artifactId>spring-security-test</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>

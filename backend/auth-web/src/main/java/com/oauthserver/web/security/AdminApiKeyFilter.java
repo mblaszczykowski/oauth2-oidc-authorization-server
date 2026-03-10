@@ -16,19 +16,19 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 
 /**
- * Uwierzytelnienie {@code /admin/**} współdzielonym sekretem.
+ * Authenticates {@code /admin/**} with a shared secret.
  * <p>
- * Panel admina był wcześniej całkowicie otwarty, co dawało więcej niż "ktoś zobaczy dashboard":
+ * The admin panel used to be completely open, which was more than "someone sees the dashboard":
  * <ul>
- *   <li>{@code GET /admin/audit} wystawiał nazwy użytkowników, UUID-y i identyfikatory tokenów;</li>
- *   <li>{@code POST /admin/clients} pozwalał zarejestrować klienta z DOWOLNYM redirect_uri —
- *       a lista dozwolonych originów CORS była wyprowadzana właśnie z redirect_uri wszystkich
- *       klientów, więc rejestracja klienta wskazującego na {@code https://evil.example}
- *       dopisywała ten origin do allow-listy CAŁEGO API;</li>
- *   <li>{@code DELETE /admin/clients/{id}} kasował klientów.</li>
+ *   <li>{@code GET /admin/audit} exposed usernames, UUIDs and token identifiers;</li>
+ *   <li>{@code POST /admin/clients} allowed registering a client with ANY redirect_uri — and the
+ *       CORS allow-list was derived from exactly that: every client's redirect_uris. So
+ *       registering a client pointing at {@code https://evil.example} appended that origin to
+ *       the allow-list of the ENTIRE API;</li>
+ *   <li>{@code DELETE /admin/clients/{id}} deleted clients.</li>
  * </ul>
- * Współdzielony klucz, nie pełny model ról: to instancja demonstracyjna, a jeden nagłówek
- * zamyka całą powyższą listę. Rozbudowa do roli admina jest opisana w README.
+ * A shared secret, not a full role model: this is a demo instance, and one header closes the
+ * whole list above. Extending this to an admin role is described in the README.
  */
 @Component
 public class AdminApiKeyFilter extends OncePerRequestFilter {
@@ -43,7 +43,7 @@ public class AdminApiKeyFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        // Preflight nie niesie nagłówków własnych — musi przejść do obsługi CORS.
+        // A preflight carries none of our custom headers — it must pass through to CORS handling.
         return !request.getRequestURI().startsWith("/admin/")
                 || HttpMethod.OPTIONS.matches(request.getMethod());
     }
@@ -51,9 +51,9 @@ public class AdminApiKeyFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        // EventSource nie potrafi wysłać własnego nagłówka, więc strumień SSE dopuszcza
-        // klucz w query stringu. Zawężone WYŁĄCZNIE do /admin/events, żeby klucz nie trafiał
-        // do logów dostępowych przy zwykłych wywołaniach API.
+        // EventSource can't send a custom header, so the SSE stream also accepts the key via
+        // the query string. Scoped EXCLUSIVELY to /admin/events, so the key doesn't end up in
+        // access logs for ordinary API calls.
         String presented = request.getHeader(HEADER);
         if (presented == null && "/admin/events".equals(request.getRequestURI())) {
             presented = request.getParameter("api_key");
@@ -64,15 +64,15 @@ public class AdminApiKeyFilter extends OncePerRequestFilter {
             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
             response.setCharacterEncoding(StandardCharsets.UTF_8.name());
             response.getWriter().write("""
-                    {"error":"invalid_client","error_description":"Brak lub niepoprawny klucz API administratora"}""");
+                    {"error":"invalid_client","error_description":"Missing or invalid admin API key"}""");
             return;
         }
         chain.doFilter(request, response);
     }
 
     private boolean isAuthorized(String presented) {
-        // Nieustawiony klucz = zamknięte. Fail-closed jest tu jedyną bezpieczną domyślną
-        // wartością: pusty sekret nie może oznaczać "wpuszczaj wszystkich".
+        // Unset key = closed. Fail-closed is the only safe default here: an empty secret must
+        // never mean "let everyone in".
         if (expectedKey.length == 0 || presented == null) {
             return false;
         }

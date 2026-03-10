@@ -5,18 +5,17 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.persistence.autoconfigure.EntityScan;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
-import org.springframework.context.annotation.ComponentScan;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
- * Pakiet głównej klasy to {@code com.oauthserver.app}, ale kod rozsiany jest po
- * {@code com.oauthserver.*} (core/jwt/pipeline/flows/oidc/persistence/web/admin) —
- * domyślny component scan @SpringBootApplication sięga tylko w dół od własnego pakietu,
- * więc trzeba go jawnie rozszerzyć (tak samo z encjami/repozytoriami JPA).
+ * The main class lives in the {@code com.oauthserver.app} package, but the code is spread
+ * across {@code com.oauthserver.*} (core/jwt/pipeline/flows/oidc/persistence/web/admin) —
+ * {@code @SpringBootApplication}'s default component scan only reaches downward from its own
+ * package, so it has to be widened explicitly via {@code scanBasePackages} (same story for the
+ * JPA entities/repositories below).
  */
-@SpringBootApplication
-@ComponentScan(basePackages = "com.oauthserver")
+@SpringBootApplication(scanBasePackages = "com.oauthserver")
 @EntityScan(basePackages = "com.oauthserver.persistence.jpa")
 @EnableJpaRepositories(basePackages = "com.oauthserver.persistence.jpa")
 @EnableConfigurationProperties(OAuthProperties.class)

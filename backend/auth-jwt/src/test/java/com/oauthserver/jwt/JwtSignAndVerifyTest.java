@@ -79,7 +79,7 @@ class JwtSignAndVerifyTest {
 
         assertThatThrownBy(() -> verifier.verify(jwt.compact(), "https://auth.example.com", "demo-client", null))
                 .isInstanceOf(JwtVerificationException.class)
-                .hasMessageContaining("wygasł");
+                .hasMessageContaining("expired");
     }
 
     @Test
@@ -110,7 +110,7 @@ class JwtSignAndVerifyTest {
         KeyRotationService rotation = new KeyRotationService(repository, factory, events, fixedClock, Duration.ofHours(24));
 
         SigningKey firstKey = rotation.rotate(SigningAlgorithm.RS256);
-        SigningKeyMaterial firstMaterial = new SigningKeyResolver(repository, encryptionService).resolveByKid(firstKey.kid());
+        SigningKeyMaterial firstMaterial = new SigningKeyResolver(repository, encryptionService).resolveActiveSigningKey();
 
         SignedJwt jwtFromFirstKey = JwtBuilder.create()
                 .issuer("https://auth.example.com")
@@ -121,7 +121,7 @@ class JwtSignAndVerifyTest {
                 .signWith(firstMaterial)
                 .build();
 
-        // Rotacja: pierwszy klucz przechodzi ACTIVE -> RETIRING, drugi staje się ACTIVE.
+        // Rotation: the first key moves ACTIVE -> RETIRING, the second becomes ACTIVE.
         rotation.rotate(SigningAlgorithm.RS256);
 
         JwtVerifier verifier = new JwtVerifier(repository, fixedClock);
@@ -135,17 +135,17 @@ class JwtSignAndVerifyTest {
     private static final class AuthEventPublisherStub implements com.oauthserver.core.event.AuthEventPublisher {
         @Override
         public void publish(com.oauthserver.core.event.AuthEvent event) {
-            // no-op w testach
+            // no-op in tests
         }
     }
 
-    // --- przypadki negatywne: to dla weryfikatora jest właściwa wartość testów ---
+    // --- negative cases: this is where the real test value is for the verifier ---
 
     @Test
     void tamperedSignatureIsRejected() {
         SignedJwt jwt = issueToken();
         String[] parts = jwt.compact().split("\\.");
-        // przestaw jeden znak w podpisie
+        // flip one character in the signature
         char[] signature = parts[2].toCharArray();
         signature[0] = signature[0] == 'A' ? 'B' : 'A';
         String tampered = parts[0] + "." + parts[1] + "." + new String(signature);
@@ -186,7 +186,7 @@ class JwtSignAndVerifyTest {
 
     @Test
     void algNoneIsRejected() {
-        // Klasyczny atak: nagłówek alg=none i pusty podpis.
+        // Classic attack: alg=none header with an empty signature.
         String header = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(
                 "{\"alg\":\"none\"}".getBytes(java.nio.charset.StandardCharsets.UTF_8));
         String payload = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(
@@ -208,7 +208,7 @@ class JwtSignAndVerifyTest {
                 .signWith(new SigningKeyResolver(repository, encryptionService).resolveActiveSigningKey())
                 .build();
 
-        // Ten sam iss, to samo aud, ten sam klucz — rozróżnia je wyłącznie nagłówek typ.
+        // Same iss, same aud, same key — only the typ header tells them apart.
         assertThatThrownBy(() -> verifier().verify(idToken.compact(),
                 "https://auth.example.com", "demo-client", JwtType.ACCESS_TOKEN))
                 .isInstanceOf(JwtVerificationException.class)

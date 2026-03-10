@@ -9,18 +9,20 @@ const STATUS_STYLE: Record<string, string> = {
 }
 
 const STATUS_MEANING: Record<string, string> = {
-  ACTIVE: 'Podpisuje nowe tokeny i jest w JWKS',
-  RETIRING: 'NIE podpisuje, ale nadal w JWKS — stare tokeny wciąż się weryfikują',
-  RETIRED: 'Usunięty z JWKS — tokeny nim podpisane już się nie zweryfikują',
+  ACTIVE: 'Signs new tokens and is present in the JWKS',
+  RETIRING: 'Does NOT sign, but still in the JWKS — old tokens still verify',
+  RETIRED: 'Removed from the JWKS — tokens signed with it no longer verify',
 }
 
 /**
- * Wizualizator rotacji kluczy. Rotacja bez przestoju jest najciekawszą mechaniką w tym
- * projekcie, a jedynym sposobem, żeby ją zobaczyć, było dotąd zajrzenie do tabeli w bazie.
+ * Key rotation visualizer. Zero-downtime rotation is the most interesting mechanic in
+ * this project, and until now the only way to see it was to look directly at the
+ * database table.
  *
- * Kluczowa rzecz do pokazania: okno OVERLAPU. Między rotacją a wygaszeniem starego klucza
- * w JWKS są DWA klucze — nowy podpisuje, stary już nie, ale nadal weryfikuje. To dlatego
- * rotacja nie unieważnia niczyich tokenów.
+ * The key thing to show: the OVERLAP window. Between a rotation and the old key's
+ * retirement from the JWKS, there are TWO keys — the new one signs, the old one no
+ * longer signs but still verifies. That's why rotation never invalidates anyone's
+ * tokens.
  */
 export function KeysPage() {
   const [keys, setKeys] = useState<SigningKeyView[] | null>(null)
@@ -38,10 +40,11 @@ export function KeysPage() {
   return (
     <div className="mx-auto max-w-4xl space-y-6 p-6">
       <div>
-        <h1 className="text-lg font-semibold">Klucze podpisujące</h1>
+        <h1 className="text-lg font-semibold">Signing Keys</h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          Cykl życia <code>ACTIVE → RETIRING → RETIRED</code>. W oknie overlapu w JWKS są dwa
-          klucze naraz — dlatego rotacja nie unieważnia żadnego wydanego tokena.
+          Lifecycle: <code>ACTIVE → RETIRING → RETIRED</code>. During the overlap window, two
+          keys are present in the JWKS at once — that's why rotation never invalidates a
+          previously issued token.
         </p>
       </div>
 
@@ -49,9 +52,9 @@ export function KeysPage() {
 
       {keys && active.length !== 1 && (
         <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
-          ⚠ Oczekiwano dokładnie jednego klucza ACTIVE, jest {active.length}. Niezmiennik
-          wymusza częściowy indeks unikalny (migracja V2) — ta wartość nie powinna nigdy
-          odbiegać od 1.
+          ⚠ Expected exactly one ACTIVE key, found {active.length}. This invariant is
+          enforced by a partial unique index (migration V2) — this value should never
+          drift from 1.
         </p>
       )}
 
@@ -71,17 +74,17 @@ export function KeysPage() {
               </div>
               <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{STATUS_MEANING[key.status]}</p>
               <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
-                <dt>Algorytm</dt>
+                <dt>Algorithm</dt>
                 <dd className="font-mono">{key.algorithm}</dd>
-                <dt>Aktywny od</dt>
-                <dd>{new Date(key.activeFrom).toLocaleString('pl-PL')}</dd>
+                <dt>Active since</dt>
+                <dd>{new Date(key.activeFrom).toLocaleString('en-US')}</dd>
                 {retiresIn !== null && (
                   <>
-                    <dt>Znika z JWKS</dt>
+                    <dt>Leaves the JWKS</dt>
                     <dd>
                       {retiresIn > 0
-                        ? `za ${Math.floor(retiresIn / 3_600_000)}h ${Math.floor((retiresIn % 3_600_000) / 60_000)}m`
-                        : 'przy najbliższym przebiegu wygaszania'}
+                        ? `in ${Math.floor(retiresIn / 3_600_000)}h ${Math.floor((retiresIn % 3_600_000) / 60_000)}m`
+                        : 'at the next retirement run'}
                     </dd>
                   </>
                 )}
@@ -92,7 +95,7 @@ export function KeysPage() {
       </ol>
 
       {keys?.length === 0 && (
-        <p className="text-sm text-slate-400">Brak kluczy — serwer generuje pierwszy przy starcie.</p>
+        <p className="text-sm text-slate-400">No keys yet — the server generates the first one at startup.</p>
       )}
     </div>
   )

@@ -1,15 +1,14 @@
 export const AUTH_SERVER = import.meta.env.VITE_AUTH_SERVER ?? 'http://localhost:8080'
 
-/** /admin/** wymaga teraz klucza API. Konsola to narzędzie operatora uruchamiane lokalnie,
- *  więc klucz podaje się przez zmienną środowiskową Vite — nie jest to sekret współdzielony
- *  z użytkownikami końcowymi. */
+/** /admin/** now requires an API key. The console is an operator tool run locally, so
+ *  the key is supplied via a Vite env var — it isn't a secret shared with end users. */
 const ADMIN_API_KEY = import.meta.env.VITE_ADMIN_API_KEY ?? ''
 
 const adminHeaders: HeadersInit = { 'X-Admin-Api-Key': ADMIN_API_KEY }
 
-/** EventSource nie potrafi wysłać własnych nagłówków, więc strumień SSE przyjmuje klucz
- *  w query stringu. Akceptowalne dla narzędzia operatora na localhoście; w produkcji
- *  właściwą odpowiedzią jest cookie sesji admina. */
+/** EventSource can't send custom headers, so the SSE stream accepts the key via the
+ *  query string instead. Acceptable for a localhost operator tool; in production the
+ *  right answer is an admin session cookie. */
 export const ADMIN_EVENTS_URL =
   `${AUTH_SERVER}/admin/events?api_key=${encodeURIComponent(ADMIN_API_KEY)}`
 
@@ -59,4 +58,3 @@ export async function fetchSigningKeys(): Promise<SigningKeyView[]> {
   if (!res.ok) throw new Error(`GET /admin/signing-keys -> ${res.status}`)
   return res.json()
 }
-

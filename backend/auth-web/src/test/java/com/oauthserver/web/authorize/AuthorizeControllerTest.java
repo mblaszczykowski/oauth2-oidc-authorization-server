@@ -68,7 +68,7 @@ class AuthorizeControllerTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(response.getHeaders().getLocation()).isNull();
-        assertThat(response.getBody()).asString().contains("Nie można kontynuować logowania");
+        assertThat(response.getBody()).asString().contains("Cannot continue sign-in");
         verify(authorizationRequestService, never()).startSession(any(), any(), any(), any(), any(), any(), any());
     }
 
@@ -84,14 +84,14 @@ class AuthorizeControllerTest {
 
     @Test
     void missingRedirectUriIsRejectedAsInvalidRequestNotAsAServerError() {
-        // Regresja: Client.redirectUris to Set.copyOf(...), a contains(null) rzuca NPE na
-        // niemutowalnych kolekcjach JDK — najczęstsza pomyłka klienta dawała 500 zamiast
-        // invalid_request, omijając OAuthExceptionHandler.
+        // Regression: Client.redirectUris is Set.copyOf(...), and contains(null) throws NPE on
+        // JDK immutable collections — the most common client mistake used to produce a 500
+        // instead of invalid_request, bypassing OAuthExceptionHandler.
         ResponseEntity<?> response = authorize("demo-client", null, "code", "xyz");
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(response.getHeaders().getLocation())
-                .as("brak zaufanego redirect_uri => NIGDY nie wolno przekierować")
+                .as("no trusted redirect_uri => must NEVER redirect")
                 .isNull();
         verify(authorizationRequestService, never()).startSession(any(), any(), any(), any(), any(), any(), any());
     }
@@ -113,12 +113,12 @@ class AuthorizeControllerTest {
         assertThat(location).startsWith(REDIRECT_URI);
         assertThat(location).contains("error=unsupported_response_type");
         assertThat(location).contains("state=xyz");
-        assertThat(location).as("błąd nigdy nie niesie kodu").doesNotContain("code=");
+        assertThat(location).as("an error must never carry a code").doesNotContain("code=");
     }
 
     @Test
     void stateContainingReservedCharactersIsPercentEncodedInTheErrorRedirect() {
-        // RFC 6749 §A.5: state = 1*VSCHAR (%x20-7E), więc spacja i cudzysłów są legalne.
+        // RFC 6749 §A.5: state = 1*VSCHAR (%x20-7E), so a space and a quote are both legal.
         ResponseEntity<?> response = authorize("demo-client", REDIRECT_URI, "token", "a b\"c&d=e");
 
         String location = response.getHeaders().getLocation().toString();

@@ -20,12 +20,12 @@ import java.time.Instant;
 import java.util.Set;
 
 /**
- * RFC 6749 §6 + RFC 9700 (BCP 240). To jest implementacja reuse detection z ADR-0002:
- * refresh token, który ma już następcę (revoked=true, powód ROTATED) i mimo to zostaje użyty
- * ponownie, powoduje unieważnienie CAŁEJ rodziny — sygnał, że token wyciekł i jest używany
- * równolegle przez atakującego i legalnego użytkownika.
+ * RFC 6749 §6 + RFC 9700 (BCP 240). This is the reuse-detection implementation from ADR-0002:
+ * a refresh token that already has a successor (revoked=true, reason ROTATED) and is
+ * nonetheless used again causes the ENTIRE family to be revoked — a signal that the token
+ * leaked and is being used concurrently by an attacker and the legitimate user.
  */
-// Nie "final" — patrz komentarz w AuthorizationCodeFlow (CGLIB proxy dla @Transactional).
+// Not "final" — see the comment in AuthorizationCodeFlow (CGLIB proxy for @Transactional).
 public class RefreshTokenFlow extends AbstractTokenFlow<RefreshTokenFlowContext, User> {
 
     private final ClientAuthenticator clientAuthenticator;
@@ -33,22 +33,19 @@ public class RefreshTokenFlow extends AbstractTokenFlow<RefreshTokenFlowContext,
     private final UserRepository userRepository;
     private final AccessTokenIssuer accessTokenIssuer;
     private final RefreshTokenIssuer refreshTokenIssuer;
-    private final AuthEventPublisher eventPublisher;
     private final String tokenPepper;
-    private final Clock clock;
 
     public RefreshTokenFlow(ClientAuthenticator clientAuthenticator, RefreshTokenRepository refreshTokenRepository,
                              UserRepository userRepository, AccessTokenIssuer accessTokenIssuer,
                              RefreshTokenIssuer refreshTokenIssuer, AuthEventPublisher eventPublisher,
                              String tokenPepper, Clock clock) {
+        super(eventPublisher, clock);
         this.clientAuthenticator = clientAuthenticator;
         this.refreshTokenRepository = refreshTokenRepository;
         this.userRepository = userRepository;
         this.accessTokenIssuer = accessTokenIssuer;
         this.refreshTokenIssuer = refreshTokenIssuer;
-        this.eventPublisher = eventPublisher;
         this.tokenPepper = tokenPepper;
-        this.clock = clock;
     }
 
     @Override
@@ -59,78 +56,78 @@ public class RefreshTokenFlow extends AbstractTokenFlow<RefreshTokenFlowContext,
     @Override
     protected RefreshTokenFlowContext resolveGrant(TokenRequest request) {
         if (request.refreshToken() == null || request.refreshToken().isBlank()) {
-            throw new OAuthException(OAuthErrorCode.INVALID_REQUEST, "refresh_token jest wymagany");
+            throw new OAuthException(OAuthErrorCode.INVALID_REQUEST, "refresh_token is required");
         }
         Client client = clientAuthenticator.authenticate(request.clientId(), request.clientSecret());
         if (!client.supportsGrantType(GrantType.REFRESH_TOKEN)) {
-            throw new OAuthException(OAuthErrorCode.UNAUTHORIZED_CLIENT, "Klient nie ma refresh_token grant");
+            throw new OAuthException(OAuthErrorCode.UNAUTHORIZED_CLIENT, "Client does not have the refresh_token grant");
         }
 
         String tokenHash = Hashes.hmacSha256Hex(tokenPepper, request.refreshToken());
-        // SELECT ... FOR UPDATE (ADR-0002) — blokada trzyma się do końca transakcji z @Transactional na issueTokens().
+        // SELECT ... FOR UPDATE (ADR-0002) — the lock is held until the end of the transaction from @Transactional on issueTokens().
         RefreshToken stored = refreshTokenRepository.findByTokenHashForUpdate(tokenHash)
-                .orElseThrow(() -> new OAuthException(OAuthErrorCode.INVALID_GRANT, "Nieznany refresh_token"));
+                .orElseThrow(() -> new OAuthException(OAuthErrorCode.INVALID_GRANT, "Unknown refresh_token"));
 
         if (!stored.clientId().equals(client.clientId())) {
-            throw new OAuthException(OAuthErrorCode.INVALID_GRANT, "Token wydany dla innego klienta");
+            throw new OAuthException(OAuthErrorCode.INVALID_GRANT, "Token was issued for a different client");
         }
 
         Instant now = clock.instant();
         if (stored.revoked()) {
-            // Reuse detection TYLKO dla tokena, który miał następcę. Token unieważniony przez
-            // wylogowanie albo admina to normalne zachowanie klienta (zaległa karta ponawia
-            // żądanie), a nie kradzież — wcześniej każdy taki przypadek emitował fałszywy alarm
-            // ReuseDetected i nadpisywał uczciwy revoked_reason.
+            // Reuse detection ONLY for a token that had a successor. A token revoked via
+            // logout or by an admin is normal client behavior (a stale tab retries the
+            // request), not theft — previously every such case emitted a false ReuseDetected
+            // alarm and overwrote the honest revoked_reason.
             if (stored.revokedReason() == null || stored.revokedReason() == RevocationReason.ROTATED) {
                 handleReuse(client, stored, now);
             }
-            throw new OAuthException(OAuthErrorCode.INVALID_GRANT, "Nieznany refresh_token");
+            throw new OAuthException(OAuthErrorCode.INVALID_GRANT, "Unknown refresh_token");
         }
         if (stored.isExpired(now)) {
-            throw new OAuthException(OAuthErrorCode.INVALID_GRANT, "refresh_token wygasł");
+            throw new OAuthException(OAuthErrorCode.INVALID_GRANT, "refresh_token has expired");
         }
         Set<String> requestedScope = (request.scope() == null || request.scope().isBlank())
                 ? stored.scope()
                 : Scopes.parse(request.scope());
         if (!stored.scope().containsAll(requestedScope)) {
-            throw new OAuthException(OAuthErrorCode.INVALID_SCOPE, "Nie można rozszerzyć scope przy odświeżaniu tokena");
+            throw new OAuthException(OAuthErrorCode.INVALID_SCOPE, "Cannot widen scope when refreshing a token");
         }
 
         return new RefreshTokenFlowContext(client, stored, requestedScope);
     }
 
-    /** Zawsze kończy się wyjątkiem — metoda istnieje osobno wyłącznie dla czytelności. */
+    /** Always ends in an exception — this method exists separately purely for readability. */
     private void handleReuse(Client client, RefreshToken stored, Instant now) {
         refreshTokenRepository.revokeFamily(stored.familyId(), RevocationReason.REUSE_DETECTED);
         eventPublisher.publish(new AuthEvent.ReuseDetected(client.clientId(),
                 stored.userId() != null ? stored.userId().toString() : null, stored.familyId(), now));
-        // Ta sama odpowiedź co dla "nieznany token" — nie zdradzamy atakującemu, że wykryliśmy reuse.
-        throw new OAuthException(OAuthErrorCode.INVALID_GRANT, "Nieznany refresh_token");
+        // Same response as for "unknown token" — we don't tip off the attacker that we detected reuse.
+        throw new OAuthException(OAuthErrorCode.INVALID_GRANT, "Unknown refresh_token");
     }
 
     @Override
     protected User authenticate(RefreshTokenFlowContext context) {
         return userRepository.findById(context.currentToken().userId())
-                .orElseThrow(() -> new OAuthException(OAuthErrorCode.SERVER_ERROR, "Użytkownik z refresh tokena nie istnieje"));
+                .orElseThrow(() -> new OAuthException(OAuthErrorCode.SERVER_ERROR, "User referenced by the refresh token no longer exists"));
     }
 
     @Override
     protected void authorize(User user, RefreshTokenFlowContext context) {
-        // scope zwalidowany już w validate() względem oryginalnego przyznanego zakresu
+        // scope already validated in validate() against the originally granted scope
     }
 
     @Override
     protected TokenResponse buildTokens(User user, RefreshTokenFlowContext context) {
         SignedJwt accessToken = accessTokenIssuer.issue(user.id().toString(), context.client().clientId(),
                 context.scope());
-        // Rotacja na ZAPISANYM zakresie, nie na zawężonym z żądania: RFC 6749 §6 zabrania
-        // wyłącznie rozszerzania. Zawężanie samego refresh tokena oznaczało, że jednorazowe
-        // żądanie o mniejszy scope trwale okrajało grant na resztę 30-dniowego życia rodziny.
+        // Rotate using the STORED scope, not the narrowed one from the request: RFC 6749 §6
+        // only forbids widening. Narrowing the refresh token itself meant a single request
+        // for a smaller scope permanently clipped the grant for the rest of the family's
+        // 30-day life.
         IssuedRefreshToken rotated = refreshTokenIssuer.rotate(context.currentToken(),
                 context.currentToken().scope());
 
-        eventPublisher.publish(new AuthEvent.TokenIssued(context.client().clientId(), user.id().toString(),
-                accessToken.jwtId(), "refresh_token", clock.instant()));
+        publishTokenIssued(context.client().clientId(), user.id().toString(), accessToken.jwtId(), "refresh_token");
 
         return new TokenResponse(accessToken.compact(),
                 accessToken.expiresInSeconds(),

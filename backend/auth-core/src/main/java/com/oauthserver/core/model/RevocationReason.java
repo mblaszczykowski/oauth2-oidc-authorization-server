@@ -1,14 +1,14 @@
 package com.oauthserver.core.model;
 
 public enum RevocationReason {
-    /** Standardowa rotacja — token wymieniony na następcę w tej samej rodzinie. */
+    /** Standard rotation — the token was exchanged for a successor in the same family. */
     ROTATED,
-    /** Ktoś użył refresh tokena, który już był wcześniej zrotowany -> cała rodzina pada. */
+    /** Someone used a refresh token that had already been rotated -> the whole family falls. */
     REUSE_DETECTED,
-    /** Użytkownik wylogował się / cofnął zgodę. */
+    /** The user logged out / withdrew consent. */
     LOGOUT,
-    /** Ręczna rewokacja przez admina lub RFC 7009 /token/revoke. */
+    /** Manual revocation by an admin, or via RFC 7009 /token/revoke. */
     ADMIN,
-    /** Przekroczony absolutny limit życia rodziny (30 dni) — naturalny koniec, nie atak. */
+    /** The family's absolute lifetime limit (30 days) was exceeded — a natural end, not an attack. */
     EXPIRED
 }

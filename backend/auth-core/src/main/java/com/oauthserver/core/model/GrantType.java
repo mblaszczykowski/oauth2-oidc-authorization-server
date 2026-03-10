@@ -1,7 +1,7 @@
 package com.oauthserver.core.model;
 
-/** Grant types obsługiwane przez /token. Implicit i Resource Owner Password Credentials
- *  celowo nie istnieją — OAuth 2.1 je usuwa jako źródło większości podatności OAuth 2.0. */
+/** Grant types supported by /token. Implicit and Resource Owner Password Credentials are
+ *  deliberately absent — OAuth 2.1 removes them as the source of most OAuth 2.0 vulnerabilities. */
 public enum GrantType {
     AUTHORIZATION_CODE("authorization_code"),
     CLIENT_CREDENTIALS("client_credentials"),
@@ -13,9 +13,9 @@ public enum GrantType {
         this.wireValue = wireValue;
     }
 
-    /** {@code @JsonValue} bez importu Jacksona byłby niemożliwy, a auth-core ma pozostać
-     *  wolne od frameworków — dlatego serializacja jest konfigurowana w auth-app
-     *  ({@code JacksonConfig}), a nie adnotacją tutaj. */
+    /** {@code @JsonValue} would require a Jackson import, and auth-core is meant to stay
+     *  framework-free — so serialization is configured in auth-app ({@code JacksonConfig})
+     *  instead of via an annotation here. */
     public String wireValue() {
         return wireValue;
     }

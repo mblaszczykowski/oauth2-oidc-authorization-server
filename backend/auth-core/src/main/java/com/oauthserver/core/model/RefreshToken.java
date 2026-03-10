@@ -5,10 +5,10 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Opaque refresh token (świadomie NIE JWT — patrz ADR-0002). {@code familyId} spina cały
- * łańcuch rotacji: to jest klucz do reuse detection (ADR-0002) — jeśli ktoś użyje tokena,
- * który ma już następcę (czyli {@code revoked=true} z powodu {@link RevocationReason#ROTATED}),
- * unieważniana jest cała rodzina, nie tylko ten token.
+ * Opaque refresh token (deliberately NOT a JWT — see ADR-0002). {@code familyId} ties
+ * together the whole rotation chain: it's the key to reuse detection (ADR-0002) — if
+ * someone uses a token that already has a successor (i.e. {@code revoked=true} because of
+ * {@link RevocationReason#ROTATED}), the whole family is invalidated, not just that token.
  */
 public record RefreshToken(
         UUID id,
@@ -19,14 +19,15 @@ public record RefreshToken(
         UUID userId,
         Set<String> scope,
         Instant issuedAt,
-        /** Moment wydania PIERWSZEGO tokena w rodzinie — kopiowany przy każdej rotacji (świadoma
-         *  denormalizacja), żeby egzekwować absolutny limit 30 dni bez dodatkowego zapytania. */
+        /** The moment the FIRST token in the family was issued — copied on every rotation
+         *  (a deliberate denormalization), so the absolute 30-day limit can be enforced
+         *  without an extra query. */
         Instant familyIssuedAt,
         Instant expiresAt,
-        /** Moment PIERWOTNEGO uwierzytelnienia — kopiowany przy każdej rotacji, żeby ID Token
-         *  wydany przy odświeżeniu niósł prawdziwy auth_time (OIDC Core §12.2), a nie chwilę
-         *  wydania. Bez tego RP egzekwujący max_age dało się trzymać "świeżo zalogowanym"
-         *  w nieskończoność. */
+        /** The moment of the ORIGINAL authentication — copied on every rotation, so the ID
+         *  Token issued on refresh carries the real auth_time (OIDC Core §12.2), not the
+         *  moment of issuance. Without this, an RP enforcing max_age could be kept
+         *  "freshly logged in" indefinitely. */
         Instant authTime,
         boolean revoked,
         RevocationReason revokedReason
@@ -38,9 +39,5 @@ public record RefreshToken(
 
     public boolean isExpired(Instant now) {
         return now.isAfter(expiresAt);
-    }
-
-    public boolean isUsable(Instant now) {
-        return !revoked && !isExpired(now);
     }
 }

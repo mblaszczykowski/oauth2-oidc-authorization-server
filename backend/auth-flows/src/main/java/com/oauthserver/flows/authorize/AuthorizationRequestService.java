@@ -23,13 +23,14 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Strona /authorize odpowiednika {@code TokenGrantStrategy}: cały cykl życia żądania
- * autoryzacji — założenie sesji, uwierzytelnienie użytkownika, zgoda, wydanie kodu.
+ * The /authorize-side counterpart to {@code TokenGrantStrategy}: the full lifecycle of an
+ * authorization request — starting the session, authenticating the user, consent, issuing
+ * the code.
  * <p>
- * Powstało dlatego, że /token był ładnie warstwowy (Strategy + Template Method + issuery,
- * kontrolery cienkie), a /authorize nie: {@code auth-pipeline} robił wyłącznie walidację,
- * a cała logika dziedzinowa siedziała w {@code LoginController} i {@code ConsentController}.
- * Wszystkie cztery blokujące błędy z audytu były w tych dwóch plikach. Patrz ADR-0006.
+ * This exists because /token was nicely layered (Strategy + Template Method + issuers, thin
+ * controllers), while /authorize wasn't: {@code auth-pipeline} did validation only, and all
+ * the domain logic lived in {@code LoginController} and {@code ConsentController}. All four
+ * blocker bugs from the audit were in those two files. See ADR-0006.
  */
 public final class AuthorizationRequestService {
 
@@ -46,10 +47,10 @@ public final class AuthorizationRequestService {
     private final Clock clock;
 
     /**
-     * Dummy hash o realnym koszcie Argon2id. Weryfikacja względem niego, gdy użytkownik nie
-     * istnieje, wyrównuje czas odpowiedzi — bez tego brak użytkownika wracał natychmiast,
-     * a istniejący po ~50 ms, co jest oracle'em enumeracji kont czytelnym z jednego requestu
-     * (ten sam błąd co przy client_id, tam naprawiony przez ujednolicenie komunikatów).
+     * A dummy hash with a real Argon2id cost. Verifying against it when the user doesn't
+     * exist equalizes response time — without this, a missing user returned instantly while
+     * an existing one took ~50ms, which is a single-request-readable account-enumeration
+     * oracle (the same bug as with client_id, fixed there by unifying the messages).
      */
     private final String dummyPasswordHash;
 
@@ -72,9 +73,9 @@ public final class AuthorizationRequestService {
         this.dummyPasswordHash = secretVerifier.encode("dummy-password-for-constant-time-login");
     }
 
-    // --- sesja ---------------------------------------------------------------
+    // --- session ---------------------------------------------------------------
 
-    /** Zakłada sesję po przejściu walidacji /authorize i zwraca jej identyfikator. */
+    /** Starts a session once /authorize validation has passed, and returns its identifier. */
     public String startSession(String clientId, String redirectUri, Set<String> requestedScope, String state,
                                 String codeChallenge, CodeChallengeMethod codeChallengeMethod, String nonce) {
         Instant now = clock.instant();
@@ -93,7 +94,7 @@ public final class AuthorizationRequestService {
         return clientRepository.findByClientId(session.clientId());
     }
 
-    // --- logowanie -----------------------------------------------------------
+    // --- login -----------------------------------------------------------
 
     public LoginOutcome authenticate(AuthorizationSession session, String username, String password) {
         if (loginAttemptStore.isLocked(username)) {
@@ -101,7 +102,7 @@ public final class AuthorizationRequestService {
         }
 
         Optional<User> user = userRepository.findByUsername(username);
-        // Hash liczony ZAWSZE — także gdy użytkownika nie ma (patrz dummyPasswordHash).
+        // The hash is ALWAYS computed — even when the user doesn't exist (see dummyPasswordHash).
         String hashToCheck = user.map(User::passwordHash).orElse(dummyPasswordHash);
         boolean passwordMatches = secretVerifier.matches(password, hashToCheck);
 
@@ -123,7 +124,7 @@ public final class AuthorizationRequestService {
         return remaining.isNegative() ? Duration.ZERO : remaining;
     }
 
-    // --- zgoda ---------------------------------------------------------------
+    // --- consent ---------------------------------------------------------------
 
     public boolean hasRememberedConsent(AuthorizationSession session) {
         return consentRepository.findByUserAndClient(session.userId(), session.clientId())
@@ -133,8 +134,9 @@ public final class AuthorizationRequestService {
 
     public void rememberConsent(AuthorizationSession session) {
         Instant now = clock.instant();
-        // id: adapter podmieni je na istniejące, jeśli para (user, client) już ma zgodę —
-        // tabela ma UNIQUE(user_id, client_id), więc ślepy INSERT nowego UUID kończył się 500.
+        // id: the adapter swaps it for the existing one if this (user, client) pair already
+        // has a consent — the table has UNIQUE(user_id, client_id), so a blind INSERT of a
+        // new UUID used to end in a 500.
         consentRepository.save(new Consent(UUID.randomUUID(), session.userId(), session.clientId(),
                 session.requestedScope(), now, now.plus(consentTtl)));
         eventPublisher.publish(new AuthEvent.ConsentGranted(session.clientId(), session.userId(), now));
@@ -144,7 +146,7 @@ public final class AuthorizationRequestService {
         sessionStore.deleteById(session.id());
     }
 
-    /** Wydaje kod i kasuje sesję — sesja jest jednorazowa, tak jak kod. */
+    /** Issues the code and deletes the session — the session is one-time use, just like the code. */
     public AuthorizationDecision approve(AuthorizationSession session) {
         String rawCode = codeIssuer.issue(session);
         sessionStore.deleteById(session.id());

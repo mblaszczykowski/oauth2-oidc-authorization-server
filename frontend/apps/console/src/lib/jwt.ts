@@ -15,11 +15,11 @@ function base64UrlDecode(segment: string): string {
 }
 
 /**
- * JSON.parse zwraca `any`, więc przypisanie go do Record<string, unknown> było
- * NIESPRAWDZONYM rzutowaniem. `JSON.parse("null")` zwraca null i przechodzi przez try/catch
- * bez szwanku — a Object.entries(null) rzuca TypeError. Token `bnVsbA.bnVsbA.sig` (trzy części,
- * poprawny base64url, poprawny JSON) wywracał całą konsolę na biały ekran, bo nigdzie nie ma
- * error boundary. Zawężamy typ zamiast go deklarować.
+ * JSON.parse returns `any`, so assigning it to Record<string, unknown> was an UNCHECKED
+ * cast. `JSON.parse("null")` returns null and sails through the try/catch unharmed — and
+ * Object.entries(null) throws a TypeError. The token `bnVsbA.bnVsbA.sig` (three parts,
+ * valid base64url, valid JSON) crashed the whole console to a white screen, since there's
+ * no error boundary anywhere. We narrow the type instead of just declaring it.
  */
 function parseObject(segment: string): Record<string, unknown> | null {
   const value: unknown = JSON.parse(base64UrlDecode(segment))
@@ -42,19 +42,19 @@ export function decodeJwt(token: string): DecodedJwt | null {
 }
 
 export const CLAIM_DESCRIPTIONS: Record<string, string> = {
-  iss: 'Wystawca (issuer) — kto podpisał token.',
-  sub: 'Subject — identyfikator podmiotu tokena (user_id albo client_id).',
-  aud: 'Audience — dla kogo token jest przeznaczony (zwykle client_id).',
-  exp: 'Expiration — Unix timestamp, po którym token jest nieważny.',
-  iat: 'Issued At — Unix timestamp wydania tokena.',
-  jti: 'JWT ID — unikalny identyfikator tokena (używany do rewokacji/blacklisty).',
-  nonce: 'Wartość z /authorize — chroni przed replay attack na ID Token.',
-  scope: 'Zakres uprawnień przyznany temu tokenowi.',
-  client_id: 'Klient, dla którego token został wydany.',
-  auth_time: 'Moment faktycznego uwierzytelnienia użytkownika.',
-  email_verified: 'Czy adres e-mail został zweryfikowany.',
-  preferred_username: 'Nazwa użytkownika do wyświetlenia.',
-  kid: 'Key ID — który klucz z JWKS zweryfikuje ten podpis.',
-  alg: 'Algorytm podpisu (RS256 = RSA+SHA256, ES256 = ECDSA+SHA256).',
-  typ: 'Typ tokena (zawsze "JWT").',
+  iss: 'Issuer — who signed this token.',
+  sub: "Subject — the identifier of the token's principal (user_id or client_id).",
+  aud: 'Audience — who the token is intended for (usually the client_id).',
+  exp: 'Expiration — Unix timestamp after which the token is no longer valid.',
+  iat: 'Issued At — Unix timestamp when the token was issued.',
+  jti: 'JWT ID — a unique token identifier (used for revocation/blacklisting).',
+  nonce: 'Value from /authorize — protects the ID Token against replay attacks.',
+  scope: 'The permission scope granted to this token.',
+  client_id: 'The client the token was issued to.',
+  auth_time: 'The moment the user actually authenticated.',
+  email_verified: 'Whether the email address has been verified.',
+  preferred_username: 'The display username.',
+  kid: 'Key ID — which key from the JWKS verifies this signature.',
+  alg: 'Signing algorithm (RS256 = RSA+SHA256, ES256 = ECDSA+SHA256).',
+  typ: 'Token type (always "JWT").',
 }

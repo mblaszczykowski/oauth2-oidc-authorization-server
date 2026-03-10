@@ -6,14 +6,14 @@ services:
       POSTGRES_USER: oauth_server
       POSTGRES_PASSWORD: oauth_server
     ports:
-      # Celowo nietypowy port hosta — 5432/5433 kolidowały z natywnymi instancjami Postgresa
-      # na tej maszynie deweloperskiej (localhost rozwiązywał się na ::1, trafiając w zupełnie
-      # inny proces niż kontener). 55432 minimalizuje ryzyko takiej kolizji.
+      # Deliberately non-standard host port — 5432/5433 collided with native Postgres
+      # instances on this dev machine (localhost resolved to ::1, hitting a completely
+      # different process than the container). 55432 minimizes the risk of that collision.
       - "55432:5432"
     volumes:
       - oauth-postgres-data:/var/lib/postgresql/data
     healthcheck:
-      # -d: bez nazwy bazy pg_isready raportuje gotowość, zanim baza docelowa istnieje.
+      # -d: without a database name, pg_isready reports ready before the target database exists.
       test: ["CMD-SHELL", "pg_isready -U oauth_server -d oauth_server"]
       interval: 5s
       timeout: 5s
@@ -29,9 +29,9 @@ services:
       timeout: 5s
       retries: 10
 
-  # Healthchecki wyżej istniały już wcześniej, ale nic z nich nie korzystało — bo aplikacja
-  # nie była częścią compose'a. Teraz `docker compose up` podnosi cały system jedną komendą,
-  # co jest warunkiem wstępnym dla deploymentu na Fly.io/Railway (README "Czego brakuje").
+  # The healthchecks above already existed, but nothing used them — the app wasn't part of
+  # the compose file. Now `docker compose up` brings up the whole system with one command,
+  # a prerequisite for deploying to Fly.io/Railway (see the README's "What's missing" section).
   app:
     build:
       context: ..
@@ -51,7 +51,7 @@ services:
       OAUTH_ISSUER: http://localhost:8080
       CONSOLE_ORIGIN: http://localhost:5173
       DEMO_DATA_ENABLED: "true"
-      # Profil demo pozwala na domyślne sekrety z repo; poza nim SecretsGuard blokuje start.
+      # The demo profile allows the repo's default secrets; outside it, SecretsGuard blocks startup.
       ADMIN_API_KEY: local-demo-admin-key
     ports:
       - "8080:8080"

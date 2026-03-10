@@ -5,12 +5,12 @@ import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 
 /**
- * Rozwiązanie danych uwierzytelniających klienta z requestu na /token, /token/introspect
- * i /token/revoke — RFC 6749 §2.3.1 (client_secret_basic) z fallbackiem na client_secret_post.
+ * Resolves client credentials from a request to /token, /token/introspect and /token/revoke —
+ * RFC 6749 §2.3.1 (client_secret_basic) with a fallback to client_secret_post.
  * <p>
- * Wcześniej ten sam blok (parse Basic + ternary na parametry formularza) był skopiowany w
- * trzech kontrolerach, przez co każda poprawka — form-decoding poniżej, a także powiązanie
- * tokena z wołającym — wymagała edycji trzech miejsc i w praktyce była robiona w jednym.
+ * This same block (parse Basic + ternary over form parameters) used to be copy-pasted across
+ * three controllers, so every fix — form-decoding below, and also binding the token to the
+ * caller — required editing three places, and in practice only ever got made in one.
  */
 public record ClientCredentials(String clientId, String clientSecret) {
 
@@ -19,7 +19,7 @@ public record ClientCredentials(String clientId, String clientSecret) {
         return basic != null ? basic : new ClientCredentials(clientIdParam, clientSecretParam);
     }
 
-    /** @return {@code null} gdy nagłówek nieobecny albo niepoprawny. */
+    /** @return {@code null} when the header is absent or malformed. */
     public static ClientCredentials parseBasic(String authorizationHeader) {
         if (authorizationHeader == null || !authorizationHeader.regionMatches(true, 0, "Basic ", 0, 6)) {
             return null;
@@ -31,10 +31,10 @@ public record ClientCredentials(String clientId, String clientSecret) {
             if (separator < 0) {
                 return null;
             }
-            // RFC 6749 §2.3.1: obie połówki są zakodowane algorytmem
-            // application/x-www-form-urlencoded PRZED base64, więc muszą zostać zdekodowane.
-            // Bez tego klient, którego sekret zawiera '+', '%' albo spację, uwierzytelnia się
-            // poprawnie wobec zgodnego serwera, a tutaj dostaje invalid_client.
+            // RFC 6749 §2.3.1: both halves are encoded with application/x-www-form-urlencoded
+            // BEFORE base64, so they must be decoded accordingly. Without this, a client whose
+            // secret contains '+', '%' or a space authenticates fine against a compliant
+            // server, but gets invalid_client here.
             return new ClientCredentials(
                     formDecode(decodedStr.substring(0, separator)),
                     formDecode(decodedStr.substring(separator + 1)));

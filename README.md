@@ -1,117 +1,114 @@
 # OAuth 2.1 / OpenID Connect Authorization Server
 
-Serwer autoryzacji zaimplementowany od zera (bez `spring-authorization-server`) — Authorization
-Code Flow + PKCE (obowiązkowe dla wszystkich klientów), Client Credentials, Refresh Token Rotation
-z detekcją kradzieży tokenów (reuse detection), JWKS z bezprzestojową rotacją kluczy, OIDC Core
-(ID Token, `/userinfo`, discovery), oraz panel administracyjny z live streamem zdarzeń
-bezpieczeństwa (SSE).
+An authorization server implemented from scratch (without `spring-authorization-server`) —
+Authorization Code Flow + PKCE (mandatory for all clients), Client Credentials, Refresh Token
+Rotation with theft detection (reuse detection), JWKS with zero-downtime key rotation, OIDC Core
+(ID Token, `/userinfo`, discovery), and an admin panel with a live security-event stream (SSE).
 
-Zbudowany jako portfolio na stanowisko senior full-stack. Decyzje architektoniczne wraz
-z uzasadnieniami w [`docs/adr/`](./docs/adr/), model zagrożeń w
-[`docs/threat-model.md`](./docs/threat-model.md).
+Built as a portfolio project for a senior full-stack role. Architectural decisions with rationale
+live in [`docs/adr/`](./docs/adr/), the threat model in [`docs/threat-model.md`](./docs/threat-model.md).
 
 ## Stack
 
-| Warstwa | Technologia |
+| Layer | Technology |
 |---|---|
-| Backend | Java 21, Spring Boot 4.1 (Spring Security wyłącznie do hashowania haseł/CSRF), Maven multi-moduł |
+| Backend | Java 21, Spring Boot 4.1 (Spring Security used only for password hashing/CSRF), Maven multi-module |
 | JWT | Nimbus JOSE+JWT (RS256/ES256) |
-| Baza danych | PostgreSQL 17 (Flyway) |
-| Cache/sesje | Valkey 8 (Redis-compatible, BSD-licencja — patrz [ADR-0003](./docs/adr/0003-valkey-over-redis.md)) |
+| Database | PostgreSQL 17 (Flyway) |
+| Cache/sessions | Valkey 8 (Redis-compatible, BSD license — see [ADR-0003](./docs/adr/0003-valkey-over-redis.md)) |
 | Frontend | React 19 + TypeScript 6 + Vite + Tailwind CSS |
-| Testy | JUnit 5, Mockito, AssertJ, Testcontainers (Postgres + Valkey na żywo) |
+| Tests | JUnit 5, Mockito, AssertJ, Testcontainers (live Postgres + Valkey) |
 
-## Architektura modułów
+## Module architecture
 
 ```
 backend/
-├── auth-core          # modele domenowe + porty repozytoriów — ZERO zależności od frameworków
-├── auth-jwt            # podpisywanie/weryfikacja JWT, JWKS, rotacja kluczy (Nimbus)
-├── auth-pipeline        # Chain of Responsibility — walidacja /authorize
-├── auth-flows           # Strategy + Template Method — 3 grant types + warstwa /authorize
+├── auth-core          # domain models + repository ports — ZERO framework dependencies
+├── auth-jwt            # JWT signing/verification, JWKS, key rotation (Nimbus)
+├── auth-pipeline        # Chain of Responsibility — /authorize validation
+├── auth-flows           # Strategy + Template Method — 3 grant types + the /authorize layer
 ├── auth-oidc             # ID Token, /userinfo, discovery document
-├── auth-persistence       # jedyny moduł, który zna Postgres/Valkey (adaptery portów z auth-core)
-├── auth-web                # kontrolery REST, Spring Security (CSRF/CORS), rate limiting
-├── auth-admin-api           # REST + SSE dla panelu admina (Observer -> live events)
-└── auth-app                  # spina wszystko: main class, application.yml, wiring, seed danych
+├── auth-persistence       # the only module that knows about Postgres/Valkey (adapters for auth-core ports)
+├── auth-web                # REST controllers, Spring Security (CSRF/CORS), rate limiting
+├── auth-admin-api           # REST + SSE for the admin panel (Observer -> live events)
+└── auth-app                  # wires everything together: main class, application.yml, wiring, demo seed data
 
 frontend/apps/
-├── console             # panel admina (dashboard + live SSE events) + JWT Inspector
-└── demo-client          # "Acme Notes" — fikcyjny public client (SPA + PKCE), przykład integracji
+├── console             # admin panel (dashboard + live SSE events) + JWT Inspector
+└── demo-client          # "Acme Notes" — a fictional public client (SPA + PKCE), an integration example
 ```
 
-`auth-core`, `auth-jwt`, `auth-pipeline`, `auth-flows`, `auth-oidc` nie mają (poza jednym,
-udokumentowanym wyjątkiem — `@Transactional` w `auth-flows`, potrzebnym do atomowości rotacji
-refresh tokenów) żadnej zależności od Springa — testowalne czystym JUnit-em, bez podnoszenia
-kontekstu aplikacji.
+`auth-core`, `auth-jwt`, `auth-pipeline`, `auth-flows`, `auth-oidc` have no dependency on Spring
+(with one documented exception — `@Transactional` in `auth-flows`, needed for refresh-token
+rotation atomicity) — testable with plain JUnit, with no need to bootstrap an application context.
 
-## Wzorce projektowe
+## Design patterns
 
-| Wzorzec | Gdzie |
+| Pattern | Where |
 |---|---|
-| Strategy | `TokenGrantStrategy` — po jednej implementacji na `authorization_code`/`client_credentials`/`refresh_token` |
+| Strategy | `TokenGrantStrategy` — one implementation each for `authorization_code`/`client_credentials`/`refresh_token` |
 | Template Method | `AbstractTokenFlow`: `validate → authenticate → authorize → buildTokens` |
-| Chain of Responsibility | `AuthorizeRequestHandler` — walidacja `/authorize` (Client → RedirectUri → ResponseType → Scope → PKCE) |
-| Factory | `TokenGrantStrategyFactory` — wybór strategii z `grant_type` |
-| Builder | `JwtBuilder` — fluent API do konstrukcji JWT |
-| Observer | `AuthEvent` — audyt (Postgres), live dashboard (SSE), log bezpieczeństwa i metryki to czterej niezależni słuchacze tego samego zdarzenia |
+| Chain of Responsibility | `AuthorizeRequestHandler` — `/authorize` validation (Client → RedirectUri → ResponseType → Scope → PKCE) |
+| Factory | `TokenGrantStrategyFactory` — selects a strategy from `grant_type` |
+| Builder | `JwtBuilder` — fluent API for constructing a JWT |
+| Observer | `AuthEvent` — audit (Postgres), the live dashboard (SSE), the security log, and metrics are four independent listeners on the same event |
 
-## Bezpieczeństwo — kluczowe decyzje
+## Security — key decisions
 
-Pełne uzasadnienia w `README` §6 i w ADR-ach. Skrót:
+Full rationale in this README and in the ADRs. Summary:
 
-- **PKCE (S256) obowiązkowe dla wszystkich klientów**, nie tylko public — [ADR-0004](./docs/adr/0004-pkce-required-for-all-clients.md).
-- **Redirect URI**: dokładne dopasowanie string-to-string, zero normalizacji/wildcardów — obrona przed open redirect.
-- **Authorization code**: hashowany w bazie (SHA-256), jednorazowy przez atomowy `UPDATE ... WHERE used = false RETURNING *`, TTL 60s.
-- **Refresh token rotation + reuse detection**: każde użycie rotuje token; użycie już-zrotowanego tokena unieważnia CAŁĄ rodzinę (`family_id`) i emituje `ReuseDetected`. Unieważnienie rodziny działa w niezależnej transakcji (`REQUIRES_NEW`) — inaczej rollback wywołany przez odrzucenie żądania cofnąłby też samo unieważnienie (błąd znaleziony i naprawiony podczas ręcznego testowania end-to-end).
-- **Access token (JWT) revocation**: `jti` na blackliście w Valkey z TTL = pozostały czas życia tokena.
-- **Key rotation bez przestoju**: nowy klucz ACTIVE (podpisuje), stary RETIRING (nadal w JWKS, tylko do weryfikacji) przez okno overlapu, potem RETIRED.
-- **CORS per zarejestrowany redirect_uri klienta** (nie `*`) dla `/token`/`/userinfo`; osobno skonfigurowany origin konsoli admina (`/admin/**`), bo to nie jest klient OAuth.
-- **Argon2id** do hashowania haseł/client_secret (Spring Security, jedyne miejsce gdzie framework robi coś więcej niż CSRF/sesję). Hash liczony jest ZAWSZE — także dla nieistniejącego użytkownika/klienta — bo inaczej różnica czasu odpowiedzi sama w sobie jest oracle'em enumeracji.
-- **`typ: at+jwt`** (RFC 9068) na access tokenach, weryfikowany na endpointach zasobowych: bez tego ID token i access token są nieodróżnialne (ten sam `iss`, `aud`, klucz podpisujący).
-- **Rewokacja i introspekcja tylko własnych tokenów** klienta (RFC 7009 §2.1, RFC 7662 §4) — inaczej dowolny zarejestrowany klient mógł zniszczyć cudzą rodzinę tokenów albo poznać `sub` cudzego użytkownika.
-- **Granice transakcji są zapisane, nie domyślane** — [ADR-0005](./docs/adr/0005-transaction-boundaries.md). Zapis, który jest skutkiem ubocznym ODRZUCENIA żądania (audyt reuse detection, zużycie authorization code, unieważnienie rodziny) działa w niezależnej transakcji, inaczej rollback cofa go w tym samym momencie, w którym miał zadziałać.
+- **PKCE (S256) is mandatory for every client**, not just public ones — [ADR-0004](./docs/adr/0004-pkce-required-for-all-clients.md).
+- **Redirect URI**: exact string-to-string match, zero normalization/wildcards — defense against open redirect.
+- **Authorization code**: hashed in the database (SHA-256), single-use via an atomic `UPDATE ... WHERE used = false RETURNING *`, 60s TTL.
+- **Refresh token rotation + reuse detection**: every use rotates the token; using an already-rotated token revokes the ENTIRE family (`family_id`) and emits `ReuseDetected`. Family revocation runs in an independent transaction (`REQUIRES_NEW`) — otherwise the rollback triggered by rejecting the request would also undo the revocation itself (a bug found and fixed during manual end-to-end testing).
+- **Access token (JWT) revocation**: `jti` blacklisted in Valkey with a TTL equal to the token's remaining lifetime.
+- **Zero-downtime key rotation**: a new ACTIVE key signs; the old key goes RETIRING (still in JWKS, verification-only) for an overlap window, then RETIRED.
+- **CORS scoped per client's registered redirect_uri** (not `*`) for `/token`/`/userinfo`; the admin console origin (`/admin/**`) is configured separately, since it isn't an OAuth client.
+- **Argon2id** for password/client_secret hashing (Spring Security, the only place the framework does more than CSRF/session handling). The hash is ALWAYS computed — even for a nonexistent user/client — because otherwise the response-time difference alone becomes an enumeration oracle.
+- **`typ: at+jwt`** (RFC 9068) on access tokens, verified at resource endpoints: without it, an ID token and an access token are indistinguishable (same `iss`, `aud`, signing key).
+- **Revocation and introspection only for a client's own tokens** (RFC 7009 §2.1, RFC 7662 §4) — otherwise any registered client could destroy another client's token family or learn another user's `sub`.
+- **Transaction boundaries are written down, not defaulted** — [ADR-0005](./docs/adr/0005-transaction-boundaries.md). A write that is a side effect of REJECTING a request (reuse-detection audit, authorization-code consumption, family revocation) runs in an independent transaction, otherwise the rollback undoes it at the exact moment it was supposed to take effect.
 
-## Zgodność ze specyfikacją
+## Specification compliance
 
 | RFC / spec | Status |
 |---|---|
-| RFC 6749 (OAuth 2.0 Core) | ✅ bez implicit/ROPC (usunięte zgodnie z duchem OAuth 2.1) |
-| RFC 7636 (PKCE) | ✅ S256 obowiązkowe |
-| RFC 7009 (Token Revocation) | ✅ z weryfikacją właściciela tokena (§2.1) |
-| RFC 7662 (Token Introspection) | ✅ wołający może sondować wyłącznie własne tokeny (§4) |
-| RFC 8414 (Authorization Server Metadata) | ✅ serwowane pod `/.well-known/oauth-authorization-server` i `/.well-known/openid-configuration` |
+| RFC 6749 (OAuth 2.0 Core) | ✅ no implicit/ROPC (removed in the spirit of OAuth 2.1) |
+| RFC 7636 (PKCE) | ✅ S256 mandatory |
+| RFC 7009 (Token Revocation) | ✅ with token-ownership verification (§2.1) |
+| RFC 7662 (Token Introspection) | ✅ caller may only probe its own tokens (§4) |
+| RFC 8414 (Authorization Server Metadata) | ✅ served at both `/.well-known/oauth-authorization-server` and `/.well-known/openid-configuration` |
 | OIDC Core 1.0 | ✅ ID Token, `/userinfo`, discovery |
-| RFC 9700 (BCP 240, OAuth Security) | ✅ rotacja refresh tokenów, exact redirect match, krótkie TTL kodów |
-| RFC 9068 (JWT Profile for Access Tokens) | ✅ `typ: at+jwt`, typ przypięty na endpointach zasobowych |
-| OpenID Foundation Conformance Suite | ⏳ konfiguracja gotowa w [`docs/conformance/`](./docs/conformance/), przebieg nieudokumentowany |
+| RFC 9700 (BCP 240, OAuth Security) | ✅ refresh token rotation, exact redirect match, short code TTLs |
+| RFC 9068 (JWT Profile for Access Tokens) | ✅ `typ: at+jwt`, type pinned at resource endpoints |
+| OpenID Foundation Conformance Suite | ⏳ configuration ready in [`docs/conformance/`](./docs/conformance/), run not yet documented |
 
-## Uruchomienie lokalnie
+## Running locally
 
-Wymagania: Docker. (Do budowania bez Dockera: Java 21+, Node 20.19+/22+ — Maven przez `./mvnw`.)
+Requirements: Docker. (To build without Docker: Java 21+, Node 20.19+/22+ — Maven via `./mvnw`.)
 
-### Wszystko jedną komendą
+### Everything in one command
 
 ```bash
 cd infra && docker compose up -d
 ```
 
-Podnosi Postgresa, Valkey i sam serwer (profil `demo`), z healthcheckami i właściwą
-kolejnością startu. Serwer na `:8080`, migruje bazę, generuje pierwszy klucz podpisujący
-i zasiewa dane demo: user `demo`/`demo1234`, klient `demo-client` (public + PKCE),
+Brings up Postgres, Valkey, and the server itself (`demo` profile), with healthchecks and correct
+startup ordering. Server on `:8080`, migrates the database, generates the first signing key,
+and seeds demo data: user `demo`/`demo1234`, client `demo-client` (public + PKCE),
 `service-client` (client_credentials).
 
 ### Frontend
 
 ```bash
 cd frontend && npm install
-VITE_ADMIN_API_KEY=local-demo-admin-key npm run dev:console   # :5173 — panel admina
+VITE_ADMIN_API_KEY=local-demo-admin-key npm run dev:console   # :5173 — admin panel
 npm run dev:demo                                              # :5174 — "Acme Notes"
 ```
 
-Klucz musi zgadzać się z `ADMIN_API_KEY` serwera (compose ustawia `local-demo-admin-key`).
+The key must match the server's `ADMIN_API_KEY` (compose sets it to `local-demo-admin-key`).
 
-### Backend bez Dockera
+### Backend without Docker
 
 ```bash
 ./mvnw -DskipTests install
@@ -119,48 +116,49 @@ SPRING_PROFILES_ACTIVE=demo ADMIN_API_KEY=local-demo-admin-key \
   java -jar backend/auth-app/target/auth-server.jar
 ```
 
-Poza profilem `demo` serwer **odmówi startu**, jeśli sekrety mają nadal wartości domyślne
-z repozytorium — patrz `SecretsGuard`.
+Outside the `demo` profile, the server **refuses to start** if the secrets still have their
+default repository values — see `SecretsGuard`.
 
-Potem: otwórz `http://localhost:5174`, zaloguj się jako `demo`/`demo1234`, zatwierdź zgodę.
-Panel admina na `http://localhost:5173/dashboard` pokazuje zdarzenia na żywo (spróbuj
-przycisku "Symuluj kradzież tokena" w Acme Notes), a `/keys` — oś czasu rotacji kluczy.
+Then: open `http://localhost:5174`, log in as `demo`/`demo1234`, approve consent.
+The admin panel at `http://localhost:5173/dashboard` shows live events (try the
+"Simulate token theft" button in Acme Notes), and `/keys` shows the key-rotation timeline.
 
-### Warto zajrzeć
+### Worth a look
 
-- `http://localhost:8080/swagger-ui.html` — interaktywna dokumentacja API
-- `http://localhost:8080/actuator/prometheus` — metryki (dashboard w `infra/grafana/`)
+- `http://localhost:8080/swagger-ui.html` — interactive API docs
+- `http://localhost:8080/actuator/prometheus` — metrics (dashboard in `infra/grafana/`)
 - `http://localhost:8080/.well-known/openid-configuration` — discovery document
 
-### Testy
+### Tests
 
 ```bash
-./mvnw verify                    # unit (Surefire) + integracyjne na realnym Postgresie/Valkey (Failsafe)
+./mvnw verify                    # unit (Surefire) + integration against a live Postgres/Valkey (Failsafe)
 cd frontend && npm run test      # vitest: decodeJwt, PKCE
-k6 run perf/token-throughput.js  # test wydajnościowy (patrz perf/README.md)
+k6 run perf/token-throughput.js  # load test (see perf/README.md)
 ```
 
-95 testów (73 jednostkowe + 22 integracyjne na realnym Postgresie/Valkey). Integracyjne obejmują m.in.: race condition na authorization code (20 równoległych
-wątków, dokładnie jeden sukces), dowód, że blokada `SELECT ... FOR UPDATE` faktycznie jest
-trzymana przez transakcję wołającego, oraz że zapisy oznaczone jako trwałe przeżywają
-rollback, który je wyzwolił (ADR-0005).
+95 tests (73 unit + 22 integration against a live Postgres/Valkey). The integration tests cover,
+among other things: an authorization-code race condition (20 concurrent threads, exactly one
+success), proof that the `SELECT ... FOR UPDATE` lock is actually held for the duration of the
+caller's transaction, and that writes marked as durable survive the rollback that triggered them
+(ADR-0005).
 
-## Czego świadomie brakuje (zakres portfolio, nie przeoczenie)
+## What's intentionally missing (portfolio scope, not an oversight)
 
-- **OpenID Foundation Conformance Suite** — konfiguracja i znane odchylenia opisane
-  w [`docs/conformance/`](./docs/conformance/), ale przebieg nie został jeszcze udokumentowany.
-  Wymaga publicznie osiągalnego issuera.
-- **Live deployment** — projekt jest skonteneryzowany i startuje jedną komendą, więc wdrożenie
-  na Fly.io/Railway jest odblokowane, ale nie zrobione w tej iteracji.
-- **`/admin/**` używa współdzielonego klucza API**, nie modelu ról. Proporcjonalne do instancji
-  demonstracyjnej; produkcyjnie potrzebna rola admina z prawdziwymi uprawnieniami.
-- **Sequence diagram** z pierwotnego planu zastąpiony live event timeline w dashboardzie —
-  ta sama architektura (Observer → SSE), prostsza wizualizacja.
+- **OpenID Foundation Conformance Suite** — configuration and known deviations are described
+  in [`docs/conformance/`](./docs/conformance/), but the run itself hasn't been documented yet.
+  Requires a publicly reachable issuer.
+- **Live deployment** — the project is containerized and starts with one command, so deploying
+  to Fly.io/Railway is unblocked, but hasn't been done in this iteration.
+- **`/admin/**` uses a shared API key**, not a role model. Proportionate for a demo
+  instance; production would need a real admin role with real permissions.
+- **The sequence diagram** from the original plan was replaced by a live event timeline in the
+  dashboard — same architecture (Observer → SSE), a simpler visualization.
 
-## Co zrobiłbym inaczej w produkcji
+## What I'd do differently in production
 
-- HSM/KMS zamiast klucza szyfrującego z ENV var do ochrony prywatnych kluczy podpisujących w bazie.
-- DPoP (RFC 9449) zamiast blacklisty `jti` w Valkey do rewokacji access tokenów — mniej round-tripów.
-- Rola admina z prawdziwym modelem uprawnień zamiast współdzielonego klucza API na `/admin/**`.
-- PAR (RFC 9126) i Device Authorization Grant (RFC 8628) jako rozszerzenia protokołu.
-- Formalny pentest przed jakimkolwiek produkcyjnym wdrożeniem.
+- HSM/KMS instead of an ENV-var encryption key to protect the private signing keys stored in the database.
+- DPoP (RFC 9449) instead of a `jti` blacklist in Valkey for access-token revocation — fewer round trips.
+- A real admin role with a real permission model instead of a shared API key on `/admin/**`.
+- PAR (RFC 9126) and Device Authorization Grant (RFC 8628) as protocol extensions.
+- A formal pentest before any production deployment.

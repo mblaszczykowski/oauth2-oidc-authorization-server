@@ -7,9 +7,9 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
 /**
- * Spina cache kluczy z rotacją. Cache po stronie auth-jwt jest świadomie "głupi" (bez TTL),
- * bo dokładnie wiadomo, kiedy staje się nieaktualny: przy rotacji. Ten sam seam Observer, co
- * audyt, SSE i metryki.
+ * Ties the key cache to rotation. The cache on the auth-jwt side is deliberately "dumb" (no
+ * TTL), because it's known exactly when it goes stale: on rotation. The same Observer seam as
+ * audit, SSE and metrics.
  */
 @Component
 class SigningKeyCacheInvalidator {
@@ -24,6 +24,15 @@ class SigningKeyCacheInvalidator {
 
     @EventListener
     void onKeyRotated(AuthEvent.KeyRotated event) {
+        invalidate();
+    }
+
+    @EventListener
+    void onKeyRetired(AuthEvent.KeyRetired event) {
+        invalidate();
+    }
+
+    private void invalidate() {
         signingKeyResolver.invalidate();
         jwksService.invalidate();
     }

@@ -5,9 +5,9 @@ import com.oauthserver.core.model.SigningKey;
 import java.time.Instant;
 
 /**
- * Widok klucza podpisującego dla konsoli. Celowo BEZ {@code privateKeyEncrypted} i bez
- * {@code publicKeyJwk} — konsola potrzebuje osi czasu cyklu życia, a nie materiału klucza;
- * część publiczna i tak jest dostępna pod {@code /.well-known/jwks.json}.
+ * Signing key view for the console. Deliberately WITHOUT {@code privateKeyEncrypted} or
+ * {@code publicKeyJwk} — the console needs the lifecycle timeline, not the key material;
+ * the public part is available under {@code /.well-known/jwks.json} anyway.
  */
 public record SigningKeyView(
         String kid,

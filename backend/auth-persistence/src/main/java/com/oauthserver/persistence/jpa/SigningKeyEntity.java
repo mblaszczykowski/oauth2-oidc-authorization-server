@@ -22,9 +22,9 @@ public class SigningKeyEntity {
     @Column(name = "public_key_jwk", nullable = false)
     private String publicKeyJwk;
 
-    // Hibernate 7 domyślnie mapuje byte[] na Postgresie przez duże obiekty (oid/bigint,
-    // pg_largeobject) niezależnie od @Lob — @JdbcTypeCode(VARBINARY) wymusza zwykłe bytea,
-    // zgodne z DDL z V1 migracji. Klucze RSA/EC to najwyżej kilka KB, nie potrzebują LOB.
+    // Hibernate 7 maps byte[] on Postgres through large objects (oid/bigint, pg_largeobject)
+    // by default regardless of @Lob — @JdbcTypeCode(VARBINARY) forces plain bytea, matching
+    // the V1 migration's DDL. RSA/EC keys are at most a few KB, they don't need a LOB.
     @JdbcTypeCode(SqlTypes.VARBINARY)
     @Column(name = "private_key_enc", nullable = false)
     private byte[] privateKeyEncrypted;

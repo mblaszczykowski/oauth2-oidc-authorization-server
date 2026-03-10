@@ -6,9 +6,10 @@ import com.oauthserver.core.model.CodeChallengeMethod;
 import java.util.Set;
 
 /**
- * Nośnik danych przechodzący przez cały łańcuch walidacji /authorize. Pola "raw*" to surowe
- * parametry requestu; pola "resolved" są dokładane przez kolejne handlery w miarę postępu
- * (np. {@code resolvedClient} pojawia się dopiero po {@link ClientValidationHandler}).
+ * Data carrier passed through the whole /authorize validation chain. The "raw*" fields are
+ * the raw request parameters; the "resolved" fields are filled in by successive handlers as
+ * validation progresses (e.g. {@code resolvedClient} only appears after
+ * {@link ClientValidationHandler}).
  */
 public final class AuthorizeRequestContext {
 

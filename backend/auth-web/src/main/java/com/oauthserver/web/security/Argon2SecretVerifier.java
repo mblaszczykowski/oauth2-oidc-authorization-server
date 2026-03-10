@@ -5,9 +5,9 @@ import org.springframework.security.crypto.argon2.Argon2PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 /**
- * Jedyne miejsce w systemie, gdzie Spring Security robi coś więcej niż sesję/CSRF — hashowanie
- * haseł/client_secret Argon2id (zwycięzca Password Hashing Competition, README §1). Client
- * i User w auth-core znają wynikowy hash, nigdy sam encoder.
+ * The only place in the system where Spring Security does more than session/CSRF — Argon2id
+ * password/client_secret hashing (winner of the Password Hashing Competition, see README §1).
+ * Client and User in auth-core only ever know the resulting hash, never the encoder itself.
  */
 @Component
 public class Argon2SecretVerifier implements SecretVerifier {

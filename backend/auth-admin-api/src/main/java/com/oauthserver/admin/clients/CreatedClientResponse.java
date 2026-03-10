@@ -1,6 +1,6 @@
 package com.oauthserver.admin.clients;
 
-/** {@code clientSecret} bywa {@code null} (public client) i jest widoczny TYLKO w tej jednej
- *  odpowiedzi — od tego momentu w bazie istnieje wyłącznie jego hash. */
+/** {@code clientSecret} may be {@code null} (public client) and is visible ONLY in this one
+ *  response — from this point on, only its hash exists in the database. */
 public record CreatedClientResponse(String clientId, String clientSecret) {
 }

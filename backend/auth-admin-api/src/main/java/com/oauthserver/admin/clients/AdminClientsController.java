@@ -25,9 +25,9 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * CRUD klientów. Dostęp chroniony współdzielonym kluczem API ({@code AdminApiKeyFilter}
- * w auth-web) — proporcjonalnie do instancji demonstracyjnej. Produkcyjnie: rola admina
- * z pełnym modelem uprawnień, patrz README.
+ * Client CRUD. Access is protected by a shared API key ({@code AdminApiKeyFilter} in
+ * auth-web) — proportionate to a demo instance. In production: an admin role with a full
+ * permission model, see README.
  */
 @RestController
 @RequestMapping("/admin/clients")
@@ -51,9 +51,9 @@ public class AdminClientsController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public CreatedClientResponse create(@Valid @RequestBody CreateClientRequest request) {
-        // GrantType.fromWireValue (i konstruktor Client) rzucają IllegalArgumentException dla
-        // niepoprawnych danych wejściowych — bez tego łapania request z literówką w grant_type
-        // kończył się gołym 500 zamiast czytelnego 400 (znalezione przy audycie).
+        // GrantType.fromWireValue (and the Client constructor) throw IllegalArgumentException
+        // for invalid input — without this catch, a request with a typo in grant_type ended
+        // up as a bare 500 instead of a readable 400 (found during audit).
         try {
             return doCreate(request);
         } catch (IllegalArgumentException e) {
@@ -62,9 +62,9 @@ public class AdminClientsController {
     }
 
     private CreatedClientResponse doCreate(CreateClientRequest request) {
-        // Bez toLowerCase(): randomToken() jest base64url, więc składanie wielkości liter
-        // wyrzucało entropię, a kolizja NIE kończyła się błędem — ClientRepositoryAdapter.save
-        // odnajduje wiersz po client_id i po cichu NADPISAŁBY istniejącego klienta.
+        // Without toLowerCase(): randomToken() is base64url, so case-folding threw away
+        // entropy, and a collision would NOT fail loudly — ClientRepositoryAdapter.save
+        // looks up the row by client_id and would silently OVERWRITE the existing client.
         String clientId = "client-" + Hashes.randomToken().substring(0, 16);
         String rawSecret = request.confidential() ? Hashes.randomToken() : null;
         String secretHash = rawSecret != null ? secretVerifier.encode(rawSecret) : null;
@@ -85,7 +85,7 @@ public class AdminClientsController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable String clientId) {
         if (clientRepository.findByClientId(clientId).isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Nieznany client_id");
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown client_id");
         }
         clientRepository.deleteByClientId(clientId);
     }

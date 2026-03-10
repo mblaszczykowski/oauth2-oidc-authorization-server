@@ -6,8 +6,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 
-/** OIDC Core 1.0 §5.3 — /userinfo. Zwraca claimy zależnie od scope przyznanego access tokenowi
- *  (weryfikowanego przez wołającego z auth-web na podstawie claimu "scope" z JWT). */
+/** OIDC Core 1.0 §5.3 — /userinfo. Returns claims depending on the scope granted to the access
+ *  token (verified by the caller in auth-web based on the JWT's "scope" claim). */
 public final class UserInfoService {
 
     public Map<String, Object> claims(User user, Set<String> scope) {

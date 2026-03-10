@@ -8,15 +8,15 @@ import tools.jackson.databind.module.SimpleModule;
 import tools.jackson.databind.ser.std.StdSerializer;
 
 /**
- * Enumy protokołu serializują się swoją wartością „na drucie”, nie nazwą stałej Javy.
+ * Protocol enums serialize as their wire value, not the Java constant name.
  * <p>
- * Konsola pokazywała {@code AUTHORIZATION_CODE} tam, gdzie czytelnik OAuth spodziewa się
- * {@code authorization_code} — a rejestracja klienta PRZYJMOWAŁA już wartość z drutu
- * ({@code GrantType.fromWireValue}), więc API było niesymetryczne: co innego przyjmowało,
- * a co innego zwracało.
+ * The console used to show {@code AUTHORIZATION_CODE} where an OAuth reader expects
+ * {@code authorization_code} — and client registration already ACCEPTED the wire value
+ * ({@code GrantType.fromWireValue}), so the API was asymmetric: it accepted one shape and
+ * returned another.
  * <p>
- * Konfiguracja stoi tutaj, a nie jako {@code @JsonValue} na enumie, bo {@code auth-core}
- * z założenia nie importuje żadnego frameworka (ADR-0001).
+ * This is configured here rather than as {@code @JsonValue} on the enum because
+ * {@code auth-core} deliberately imports no framework at all (ADR-0001).
  */
 @Configuration
 public class JacksonConfig {

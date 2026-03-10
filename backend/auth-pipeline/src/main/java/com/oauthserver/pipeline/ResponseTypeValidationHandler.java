@@ -5,9 +5,9 @@ import com.oauthserver.core.exception.OAuthException;
 import com.oauthserver.core.model.GrantType;
 
 /**
- * OAuth 2.1 nie zna response_type=token (implicit) — jedyna dopuszczalna wartość to "code".
- * Sprawdza też, że klient w ogóle ma prawo używać authorization_code grant. Od tego handlera
- * w dół błędy MOGĄ wracać przez redirect — redirect_uri jest już zaufany.
+ * OAuth 2.1 doesn't know response_type=token (implicit) — the only value allowed is "code".
+ * Also checks that the client is actually permitted to use the authorization_code grant.
+ * From this handler onward, errors MAY be returned via redirect — redirect_uri is now trusted.
  */
 public final class ResponseTypeValidationHandler extends AbstractAuthorizeRequestHandler {
 
@@ -15,11 +15,11 @@ public final class ResponseTypeValidationHandler extends AbstractAuthorizeReques
     protected void doHandle(AuthorizeRequestContext context) {
         if (!"code".equals(context.responseType())) {
             throw new OAuthException(OAuthErrorCode.UNSUPPORTED_RESPONSE_TYPE,
-                    "Obsługiwane jest wyłącznie response_type=code (OAuth 2.1 usuwa implicit grant)");
+                    "Only response_type=code is supported (OAuth 2.1 removes the implicit grant)");
         }
         if (!context.resolvedClient().supportsGrantType(GrantType.AUTHORIZATION_CODE)) {
             throw new OAuthException(OAuthErrorCode.UNAUTHORIZED_CLIENT,
-                    "Klient nie ma przyznanego authorization_code grant");
+                    "Client is not granted the authorization_code grant");
         }
     }
 }

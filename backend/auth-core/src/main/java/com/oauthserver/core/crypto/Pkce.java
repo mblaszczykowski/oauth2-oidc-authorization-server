@@ -7,8 +7,8 @@ import java.util.Base64;
 
 /**
  * RFC 7636 §4.6: code_challenge = BASE64URL-ENCODE(SHA256(ASCII(code_verifier))).
- * Tylko S256 jest tu obsługiwane — "plain" jest odrzucane wcześniej w pipeline walidacji
- * /authorize (patrz auth-pipeline PkceValidationHandler i ADR-0004).
+ * Only S256 is supported here — "plain" is rejected earlier in the /authorize validation
+ * pipeline (see auth-pipeline's PkceValidationHandler and ADR-0004).
  */
 public final class Pkce {
 
@@ -17,7 +17,7 @@ public final class Pkce {
 
     public static boolean verify(String codeVerifier, String expectedCodeChallenge) {
         if (codeVerifier == null || codeVerifier.length() < 43 || codeVerifier.length() > 128) {
-            return false; // długość code_verifier narzucona przez RFC 7636 §4.1
+            return false; // code_verifier length mandated by RFC 7636 §4.1
         }
         String computed = challengeFromVerifier(codeVerifier);
         return MessageDigest.isEqual(
@@ -31,7 +31,7 @@ public final class Pkce {
                     .digest(codeVerifier.getBytes(StandardCharsets.US_ASCII));
             return Base64.getUrlEncoder().withoutPadding().encodeToString(hash);
         } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 nie jest dostępne w tym środowisku", e);
+            throw new IllegalStateException("SHA-256 is not available in this environment", e);
         }
     }
 }

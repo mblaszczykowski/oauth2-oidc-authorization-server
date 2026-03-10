@@ -5,8 +5,8 @@ import java.time.Instant;
 
 public record SignedJwt(String compact, String jwtId, Instant issuedAt, Instant expiresAt) {
 
-    /** Wartość dla pola {@code expires_in} z RFC 6749 §4.2.2 — wcześniej liczona identycznie
-     *  w każdym z trzech flow. */
+    /** Value for the {@code expires_in} field from RFC 6749 §4.2.2 — previously computed
+     *  identically in each of the three flows. */
     public long expiresInSeconds() {
         return Duration.between(issuedAt, expiresAt).toSeconds();
     }

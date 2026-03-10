@@ -9,13 +9,13 @@ const STYLES: Record<string, string> = {
 }
 
 const LABELS: Record<string, string> = {
-  TOKEN_ISSUED: 'Token wydany',
-  TOKEN_REVOKED: 'Token odwołany',
-  REUSE_DETECTED: 'Reuse wykryty',
-  LOGIN_FAILED: 'Nieudane logowanie',
-  LOGIN_SUCCEEDED: 'Zalogowano',
-  CONSENT_GRANTED: 'Zgoda przyznana',
-  KEY_ROTATED: 'Rotacja klucza',
+  TOKEN_ISSUED: 'Token issued',
+  TOKEN_REVOKED: 'Token revoked',
+  REUSE_DETECTED: 'Reuse detected',
+  LOGIN_FAILED: 'Login failed',
+  LOGIN_SUCCEEDED: 'Login succeeded',
+  CONSENT_GRANTED: 'Consent granted',
+  KEY_ROTATED: 'Key rotated',
 }
 
 export function EventBadge({ type }: { type: string }) {

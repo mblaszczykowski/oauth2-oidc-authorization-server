@@ -71,7 +71,7 @@ class AuthorizePipelineTest {
     @Test
     void mismatchedRedirectUriIsRejectedAndNotRedirectable_evenWithExtraSegment() {
         when(clientRepository.findByClientId("demo-client")).thenReturn(Optional.of(confidentialClient()));
-        // Klasyczny wektor open redirect: dokładnie ten sam prefiks + dodatkowy segment.
+        // Classic open redirect vector: the exact same prefix plus an extra segment.
         AuthorizeRequestContext ctx = validContext(REGISTERED_REDIRECT + "/evil");
 
         assertThatThrownBy(() -> pipeline.handle(ctx))
@@ -92,6 +92,17 @@ class AuthorizePipelineTest {
                     assertThat(ex.errorCode()).isEqualTo(OAuthErrorCode.UNSUPPORTED_RESPONSE_TYPE);
                     assertThat(ex.isRedirectable()).isTrue();
                 });
+    }
+
+    @Test
+    void missingScopeIsRejected() {
+        when(clientRepository.findByClientId("demo-client")).thenReturn(Optional.of(confidentialClient()));
+        AuthorizeRequestContext ctx = new AuthorizeRequestContext("demo-client", REGISTERED_REDIRECT, "code",
+                "", "s", "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLM123", "S256", null);
+
+        assertThatThrownBy(() -> pipeline.handle(ctx))
+                .isInstanceOfSatisfying(OAuthException.class,
+                        ex -> assertThat(ex.errorCode()).isEqualTo(OAuthErrorCode.INVALID_SCOPE));
     }
 
     @Test

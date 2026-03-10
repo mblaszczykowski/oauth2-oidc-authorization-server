@@ -97,9 +97,9 @@ class TokenControllerTest {
 
         controller.token(Map.of("grant_type", "client_credentials"), basic);
 
-        // Asercje PO wywołaniu, przez captor. Wcześniej siedziały wewnątrz lambdy stuba, więc
-        // gdyby issueTokens nigdy nie zostało wywołane, lambda by się nie uruchomiła i test
-        // przechodziłby na zielono, nie sprawdzając niczego.
+        // Assertions AFTER the call, via a captor. They used to sit inside the stub's lambda,
+        // so if issueTokens were never invoked, the lambda would never run and the test would
+        // pass green without checking anything.
         ArgumentCaptor<TokenRequest> captor = ArgumentCaptor.forClass(TokenRequest.class);
         verify(strategy).issueTokens(captor.capture());
         assertThat(captor.getValue().clientId()).isEqualTo("demo-client");

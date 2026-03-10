@@ -18,7 +18,7 @@ public final class AesGcmKeyEncryptionService implements KeyEncryptionService {
 
     public AesGcmKeyEncryptionService(byte[] kekBytes) {
         if (kekBytes.length != 32) {
-            throw new IllegalArgumentException("Klucz szyfrujący (KEK) musi mieć 32 bajty (AES-256), ma: " + kekBytes.length);
+            throw new IllegalArgumentException("Encryption key (KEK) must be 32 bytes (AES-256), got: " + kekBytes.length);
         }
         this.kek = new SecretKeySpec(kekBytes, "AES");
     }
@@ -37,19 +37,19 @@ public final class AesGcmKeyEncryptionService implements KeyEncryptionService {
             System.arraycopy(ciphertext, 0, result, iv.length, ciphertext.length);
             return result;
         } catch (GeneralSecurityException e) {
-            throw new IllegalStateException("Szyfrowanie klucza podpisującego nie powiodło się", e);
+            throw new IllegalStateException("Failed to encrypt the signing key", e);
         }
     }
 
     @Override
     public byte[] decrypt(byte[] blob) {
         try {
-            // Arrays.copyOfRange dopuszcza `to > length` i po cichu dopełnia zerami, ale
-            // DRUGIE wywołanie (from > length) rzuca IllegalArgumentException — czyli NIE
-            // GeneralSecurityException, więc leciało poza catch jako surowe 500 zamiast
-            // "nie udało się odszyfrować".
+            // Arrays.copyOfRange allows `to > length` and silently zero-pads, but the SECOND
+            // call (from > length) throws IllegalArgumentException — i.e. NOT a
+            // GeneralSecurityException, so it used to escape the catch block as a raw 500
+            // instead of "failed to decrypt".
             if (blob == null || blob.length < IV_LENGTH_BYTES + TAG_LENGTH_BITS / 8) {
-                throw new IllegalStateException("Zaszyfrowany klucz jest za krótki, żeby był poprawny");
+                throw new IllegalStateException("Encrypted key is too short to be valid");
             }
             byte[] iv = Arrays.copyOfRange(blob, 0, IV_LENGTH_BYTES);
             byte[] ciphertext = Arrays.copyOfRange(blob, IV_LENGTH_BYTES, blob.length);
@@ -57,7 +57,7 @@ public final class AesGcmKeyEncryptionService implements KeyEncryptionService {
             cipher.init(Cipher.DECRYPT_MODE, kek, new GCMParameterSpec(TAG_LENGTH_BITS, iv));
             return cipher.doFinal(ciphertext);
         } catch (GeneralSecurityException e) {
-            throw new IllegalStateException("Odszyfrowanie klucza podpisującego nie powiodło się", e);
+            throw new IllegalStateException("Failed to decrypt the signing key", e);
         }
     }
 }

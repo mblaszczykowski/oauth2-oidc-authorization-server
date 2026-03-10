@@ -7,8 +7,8 @@ export default defineConfig({
   server: {
     port: 5173,
   },
-  // server.* NIE dotyczy `vite preview` — bez tego podgląd startował na :4173, gdzie
-  // zarejestrowany redirect_uri i allow-lista CORS już nie pasują.
+  // server.* does NOT apply to `vite preview` — without this, preview started on :4173,
+  // where the registered redirect_uri and CORS allow-list no longer match.
   preview: {
     port: 5173,
   },

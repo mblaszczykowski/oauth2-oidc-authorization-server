@@ -1,9 +1,9 @@
 package com.oauthserver.core.port;
 
 /**
- * Port do hashowania/weryfikacji client_secret i haseł użytkowników. Implementacja (Argon2id
- * przez Spring Security) żyje w auth-web — auth-flows i auth-pipeline zostają framework-free
- * i testowalne bez kontenera Spring (ADR-0001).
+ * Port for hashing/verifying client_secret values and user passwords. The implementation
+ * (Argon2id via Spring Security) lives in auth-web — auth-flows and auth-pipeline stay
+ * framework-free and testable without a Spring container (ADR-0001).
  */
 public interface SecretVerifier {
     boolean matches(String rawSecret, String encodedHash);

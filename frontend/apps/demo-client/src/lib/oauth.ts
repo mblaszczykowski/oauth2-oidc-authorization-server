@@ -1,9 +1,9 @@
 import { decodeJwt } from './jwt'
 import { deriveCodeChallenge, generateCodeVerifier, generateOpaqueValue } from './pkce'
 
-// "Acme Notes" to fikcyjna aplikacja trzecia strona — demo-client jest PUBLIC clientem
-// (żadnego client_secret, bo nie da się go bezpiecznie trzymać w kodzie SPA) i dlatego
-// PKCE jest tu jedyną obroną przed przechwyceniem authorization code (ADR-0004).
+// "Acme Notes" is a fictional third-party application — demo-client is a PUBLIC client
+// (no client_secret, since one can't be safely kept in SPA code), which is why PKCE is
+// the only defense here against authorization code interception (ADR-0004).
 export const AUTH_SERVER = import.meta.env.VITE_AUTH_SERVER ?? 'http://localhost:8080'
 export const CLIENT_ID = import.meta.env.VITE_CLIENT_ID ?? 'demo-client'
 export const REDIRECT_URI = import.meta.env.VITE_REDIRECT_URI ?? 'http://localhost:5174/callback'
@@ -41,9 +41,9 @@ export async function buildAuthorizeUrl(): Promise<string> {
 
   sessionStorage.setItem('pkce_verifier', verifier)
   sessionStorage.setItem('oauth_state', state)
-  // nonce był generowany i wysyłany, ale nigdzie nie zapamiętywany — więc nie dało się go
-  // sprawdzić w ID Tokenie. Serwer uczciwie go przepisuje aż do claimu, klient po prostu
-  // nigdy nie patrzył (OIDC Core §3.1.3.7).
+  // The nonce used to be generated and sent, but never stored anywhere — so it could
+  // never be checked against the ID Token. The server faithfully echoes it through to
+  // the claim; the client simply never looked (OIDC Core §3.1.3.7).
   sessionStorage.setItem('oidc_nonce', nonce)
 
   const params = new URLSearchParams({
@@ -103,30 +103,32 @@ export async function fetchUserInfo(accessToken: string): Promise<UserInfo> {
   const res = await fetch(`${AUTH_SERVER}/userinfo`, {
     headers: { Authorization: `Bearer ${accessToken}` },
   })
-  // Przez parseErrorOrThrow, tak jak /token: serwer zwraca tu {error, error_description}
-  // zgodne z RFC 6749, a poprzednia wersja wyrzucała je i zostawiała gołe HTTP 401.
+  // Via parseErrorOrThrow, same as /token: the server returns {error, error_description}
+  // per RFC 6749 here too, and the previous version discarded them and left a bare
+  // HTTP 401.
   if (!res.ok) await parseErrorOrThrow(res)
   return res.json()
 }
 
 /**
- * Walidacja ID Tokena po stronie klienta. Podpisu NIE sprawdzamy i jest to zgodne z
- * OIDC Core §3.1.3.7: token przyszedł bezpośrednio z token endpointu po TLS, więc kanał
- * jest zaufany. Claimy natomiast trzeba sprawdzić — a klient nie sprawdzał żadnego.
+ * Client-side ID Token validation. We do NOT verify the signature, which is compliant
+ * with OIDC Core §3.1.3.7: the token arrived directly from the token endpoint over TLS,
+ * so the channel is trusted. The claims, however, must be checked — and the client used
+ * to check none of them.
  */
 export function validateIdToken(idToken: string, expectedNonce: string | null): void {
   const claims = decodeJwt(idToken)?.payload
-  if (!claims) throw new Error('ID token jest nieczytelny')
-  if (claims.iss !== AUTH_SERVER) throw new Error('ID token: nieoczekiwany issuer')
+  if (!claims) throw new Error('ID token is unreadable')
+  if (claims.iss !== AUTH_SERVER) throw new Error('ID token: unexpected issuer')
 
   const audience = Array.isArray(claims.aud) ? claims.aud : [claims.aud]
-  if (!audience.includes(CLIENT_ID)) throw new Error('ID token: nieoczekiwany audience')
+  if (!audience.includes(CLIENT_ID)) throw new Error('ID token: unexpected audience')
 
   if (typeof claims.exp !== 'number' || claims.exp * 1000 <= Date.now()) {
-    throw new Error('ID token wygasł')
+    throw new Error('ID token has expired')
   }
   if (expectedNonce !== null && claims.nonce !== expectedNonce) {
-    throw new Error('ID token: nonce nie zgadza się z żądaniem (możliwy replay)')
+    throw new Error('ID token: nonce does not match the request (possible replay)')
   }
 }
 
@@ -138,9 +140,10 @@ export async function revokeToken(token: string): Promise<void> {
   })
 }
 
-/** Wylogowanie unieważnia OBA tokeny. Wcześniej odwoływany był tylko refresh token, a access
- *  token JWT działał dalej przez pełne 10 minut TTL — przy komunikacie "wylogowano po stronie
- *  serwera". Serwer od początku wspiera rewokację access tokena (blacklista jti). */
+/** Logout revokes BOTH tokens. Previously only the refresh token was revoked, while the
+ *  access token JWT kept working for its full 10-minute TTL — despite the "logged out
+ *  server-side" message. The server has supported access-token revocation (jti
+ *  blacklist) from the start. */
 export function revokeSession(tokens: TokenSet): Promise<PromiseSettledResult<void>[]> {
   return Promise.allSettled([
     tokens.refresh_token ? revokeToken(tokens.refresh_token) : Promise.resolve(),

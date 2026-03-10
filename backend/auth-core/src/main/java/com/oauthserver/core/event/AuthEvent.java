@@ -4,24 +4,24 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Observer pattern (ADR-0006): każdy flow emituje zdarzenie zamiast wołać bezpośrednio
- * audyt/SSE. Trzej niezależni słuchacze (audyt w Postgresie, broadcast po SSE do admin
- * dashboardu, log bezpieczeństwa) reagują na to samo zdarzenie bez wzajemnej wiedzy o sobie.
+ * Observer pattern (ADR-0006): every flow emits an event instead of calling audit/SSE
+ * directly. Three independent listeners (Postgres audit log, SSE broadcast to the admin
+ * dashboard, security log) react to the same event with no knowledge of each other.
  */
 public sealed interface AuthEvent {
 
     Instant at();
 
     /**
-     * Kanoniczna nazwa na drucie. Definiowana TUTAJ, bo wcześniej każdy konsument wyprowadzał
-     * ją sobie sam: SSE emitowało {@code TOKEN_ISSUED}, a adapter audytu zapisywał
-     * {@code getClass().getSimpleName()}, czyli {@code TokenIssued}. Ten sam event miał więc
-     * dwie różne nazwy i dashboard pokazywał obok siebie "Token wydany" (panel live) i
-     * "TokenIssued" (tabela audytu).
+     * The canonical wire name. Defined HERE, because previously every consumer derived its
+     * own: SSE emitted {@code TOKEN_ISSUED}, while the audit adapter stored
+     * {@code getClass().getSimpleName()}, i.e. {@code TokenIssued}. The same event therefore
+     * had two different names, and the dashboard showed "Token issued" (live panel) right
+     * next to "TokenIssued" (audit table).
      */
     String type();
 
-    /** Klient, którego dotyczy zdarzenie — {@code null} dla zdarzeń nie związanych z klientem. */
+    /** The client this event concerns — {@code null} for events not tied to a client. */
     default String clientId() {
         return null;
     }
@@ -72,6 +72,18 @@ public sealed interface AuthEvent {
         @Override
         public String type() {
             return "KEY_ROTATED";
+        }
+    }
+
+    /**
+     * A RETIRING key's overlap window elapsed and it moved to RETIRED — distinct from
+     * {@link KeyRotated} (no new key was created here, an old one just aged out of JWKS).
+     * Listeners must not conflate the two: a retirement is not a rotation.
+     */
+    record KeyRetired(String kid, Instant at) implements AuthEvent {
+        @Override
+        public String type() {
+            return "KEY_RETIRED";
         }
     }
 }

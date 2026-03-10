@@ -1,99 +1,102 @@
-# ADR-0005: Granice transakcji — które zapisy przeżywają odrzucenie żądania
+# ADR-0005: Transaction boundaries — which writes survive a rejected request
 
 ## Status
-Zaakceptowane
+Accepted
 
-## Kontekst
+## Context
 
-`AbstractTokenFlow.issueTokens()` jest `@Transactional`, a protokół OAuth często wymaga
-**zapisania czegoś, a następnie odrzucenia żądania**. To dwa sprzeczne wymagania: odrzucenie
-to `RuntimeException`, a `RuntimeException` domyślnie robi rollback całej transakcji — razem
-z zapisem, który miał być skutkiem ubocznym tego odrzucenia.
+`AbstractTokenFlow.issueTokens()` is `@Transactional`, and the OAuth protocol often requires
+**writing something and then rejecting the request**. These are two conflicting requirements: a
+rejection is a `RuntimeException`, and a `RuntimeException` by default rolls back the entire
+transaction — including the write that was supposed to be a side effect of that rejection.
 
-Znaleźliśmy ten sam błąd w **pięciu** miejscach, każde odkryte osobno:
+We found the same bug in **five** places, each discovered independently:
 
-| Miejsce | Co ginęło przy rollbacku |
+| Location | What was lost on rollback |
 |---|---|
-| `RefreshTokenFlow.handleReuse()` | zdarzenie audytu `ReuseDetected` — jedyny trwały ślad wykrytej kradzieży tokena |
-| `RefreshTokenFlow` (absolutny TTL rodziny) | `markRevoked(EXPIRED)` — token nigdy nie był faktycznie oznaczany |
-| `AuthorizationCodeFlow` | zużycie authorization code — kod stawał się z powrotem ważny po nieudanej wymianie |
-| `revokeFamily()` | unieważnienie rodziny (naprawione wcześniej, `REQUIRES_NEW`) |
-| `ClientJpaRepository.deleteByClientId` | brak transakcji w ogóle — endpoint był w 100% niedziałający |
+| `RefreshTokenFlow.handleReuse()` | the `ReuseDetected` audit event — the only durable trace of a detected token theft |
+| `RefreshTokenFlow` (family absolute TTL) | `markRevoked(EXPIRED)` — the token was never actually marked |
+| `AuthorizationCodeFlow` | authorization-code consumption — the code became valid again after a failed exchange |
+| `revokeFamily()` | family revocation (fixed earlier, `REQUIRES_NEW`) |
+| `ClientJpaRepository.deleteByClientId` | no transaction at all — the endpoint was 100% non-functional |
 
-Cztery z pięciu to ta sama myśl zastosowana w jednym miejscu i pominięta w pozostałych. To nie
-jest zbiór niezależnych błędów, tylko brak **konwencji**.
+Four of the five are the same idea applied in one place and missed in the others. This isn't a
+set of independent bugs — it's the absence of a **convention**.
 
-## Decyzja
+## Decision
 
-Każdy zapis w systemie należy do jednej z dwóch kategorii, a kategoria jest **zapisana w
-javadocu portu**, nie domyślana z kodu adaptera.
+Every write in the system belongs to one of two categories, and the category is **recorded in
+the port's javadoc**, not left to default from the adapter's code.
 
-### 1. Zapisy transakcyjne (domyślne, `REQUIRED`)
+### 1. Transactional writes (default, `REQUIRED`)
 
-Zapis jest częścią jednostki pracy wołającego i **ma** zostać cofnięty razem z nią.
+The write is part of the caller's unit of work and **should** be rolled back along with it.
 
-- `RefreshTokenRepository.markRevoked` — stary token przy rotacji. Nieudana rotacja nie może
-  unieważnić starego, wciąż ważnego tokena.
-- `RefreshTokenRepository.save`, `save` encji — zwykłe zapisy dziedzinowe.
+- `RefreshTokenRepository.markRevoked` — the old token during rotation. A failed rotation must
+  not revoke the old, still-valid token.
+- `RefreshTokenRepository.save`, entity `save` — ordinary domain writes.
 
-### 2. Zapisy trwałe (`REQUIRES_NEW`)
+### 2. Durable writes (`REQUIRES_NEW`)
 
-Zapis jest **skutkiem ubocznym odrzucenia** i musi je przeżyć. Wołający zaraz potem rzuca
-wyjątkiem; bez własnej transakcji zapis znika w tym samym momencie, w którym miał zadziałać.
+The write is a **side effect of rejecting the request** and must survive it. The caller throws an
+exception right afterward; without its own transaction, the write disappears at the exact moment
+it was supposed to take effect.
 
-- `AuditEventRepository.save` — audyt nigdy nie jest cofany przez transakcję, którą obserwuje.
-- `AuthorizationCodeRepository.consumeByCodeHash` — zużycie kodu jest trwałe niezależnie od
-  wyniku wymiany (RFC 6749 §4.1.2: kod jest jednorazowy, także przy nieudanej próbie).
+- `AuditEventRepository.save` — an audit entry is never rolled back by the transaction it's
+  observing.
+- `AuthorizationCodeRepository.consumeByCodeHash` — code consumption is durable regardless of the
+  exchange's outcome (RFC 6749 §4.1.2: a code is single-use, even on a failed attempt).
 - `RefreshTokenRepository.revokeFamily` — reuse detection.
-- `RefreshTokenRepository.revokeIndependently` — pojedynczy token na ścieżce odrzucenia.
+- `RefreshTokenRepository.revokeIndependently` — a single token on the rejection path.
 
-### 3. Zdarzenia domenowe
+### 3. Domain events
 
-`AuthEvent` ma dwóch słuchaczy o różnych wymaganiach:
+`AuthEvent` has two listeners with different requirements:
 
-- **audyt** (trwałość) — `REQUIRES_NEW` na adapterze repozytorium.
-- **broadcast SSE** (efekt zewnętrzny) — `@TransactionalEventListener(AFTER_COMMIT)`, żeby
-  dashboard nigdy nie pokazał zdarzenia z transakcji, która się nie zacommitowała, i żeby
-  wolny/rozłączony klient SSE nie mógł wywrócić wydawania tokena.
+- **audit** (durability) — `REQUIRES_NEW` on the repository adapter.
+- **SSE broadcast** (external effect) — `@TransactionalEventListener(AFTER_COMMIT)`, so the
+  dashboard never shows an event from a transaction that didn't commit, and a slow/disconnected
+  SSE client can never break token issuance.
 
-### 4. Blokady pesymistyczne
+### 4. Pessimistic locks
 
-- `findByTokenHashForUpdate` jest `MANDATORY`. Przy `REQUIRED` wywołanie bez aktywnej transakcji
-  otwierało własną i natychmiast ją commitowało, **zwalniając blokadę przed powrotem z metody** —
-  kontrakt przestawał obowiązywać po cichu. `MANDATORY` zamienia to w głośny błąd.
-- Wołający trzymający `FOR UPDATE` **nie może** wywołać metody `REQUIRES_NEW`, która dotknęłaby
-  tego samego wiersza: transakcja wewnętrzna czekałaby na blokadę trzymaną przez własną
-  transakcję zewnętrzną, a Postgres nie rozpozna tego jako deadlocku (w grafie blokad jest tylko
-  jeden oczekujący). Żądanie wisi do `lock_timeout`.
-- Dlatego `lock_timeout = 3s` jest ustawiony na poziomie połączenia (`application.yml`).
-  Domyślne `0` Postgresa oznacza czekanie w nieskończoność — pod obciążeniem to kaskadowa awaria,
-  bo każde zablokowane żądanie parkuje wątek Tomcata **i** połączenie z puli na zawsze.
+- `findByTokenHashForUpdate` is `MANDATORY`. Under `REQUIRED`, calling it without an active
+  transaction would open its own and immediately commit it, **releasing the lock before the
+  method returned** — the contract silently stopped holding. `MANDATORY` turns that into a loud
+  failure instead.
+- A caller holding a `FOR UPDATE` lock **cannot** call a `REQUIRES_NEW` method that touches the
+  same row: the inner transaction would wait on a lock held by its own outer transaction, and
+  Postgres won't recognize this as a deadlock (the lock graph only shows one waiter). The request
+  hangs until `lock_timeout`.
+- That's why `lock_timeout = 3s` is set at the connection level (`application.yml`). Postgres's
+  default of `0` means waiting forever — under load that's a cascading failure, since every
+  blocked request parks a Tomcat thread **and** a pool connection forever.
 
-## Konsekwencje
+## Consequences
 
-**Dobre.** Reguła jest jedna i sprawdzalna: *„czy ten zapis ma sens, jeśli żądanie zostanie
-odrzucone?”*. Jeśli tak — `REQUIRES_NEW` i zapis w javadocu portu. Każdy z tych seamów ma test
-w `TransactionalDurabilityIT`, który odtwarza **produkcyjny kształt transakcji** (praca wewnątrz
-transakcji, która potem robi rollback), a nie wygodny kształt autocommit.
+**Good.** There's a single, checkable rule: *"does this write still make sense if the request
+gets rejected?"* If yes — `REQUIRES_NEW`, recorded in the port's javadoc. Every one of these seams
+has a test in `TransactionalDurabilityIT` that reproduces the **production transaction shape**
+(work inside a transaction that later rolls back), not the convenient autocommit shape.
 
-**Kosztowne.** `REQUIRES_NEW` zawiesza transakcję zewnętrzną i pobiera **drugie** połączenie
-z puli. Przy domyślnym HikariCP (10 połączeń) to bezpieczne, ale pula musi mieć zapas ponad
-liczbę równoległych żądań, inaczej grozi zagłodzenie. Dlatego `REQUIRES_NEW` jest świadomie
-rzadki — cztery metody, wszystkie wymienione wyżej.
+**Costly.** `REQUIRES_NEW` suspends the outer transaction and acquires a **second** connection
+from the pool. With the default HikariCP settings (10 connections) this is safe, but the pool
+needs headroom above the number of concurrent requests, or it risks starvation. That's why
+`REQUIRES_NEW` is deliberately rare — four methods, all listed above.
 
-**Do zapamiętania.** Predykat `and t.revoked = false` w `revokeFamily` jest **nośny dla
-bezpieczeństwa blokad**, nie jest optymalizacją. Reuse detection trzyma `FOR UPDATE` na wierszu,
-który ma już `revoked = true`, więc predykat wyklucza go, zanim Postgres spróbuje go zablokować.
-Usunięcie predykatu (np. przy „ulepszaniu”, żeby nadpisać `revoked_reason`) reaktywuje
-zakleszczenie opisane wyżej. Jest to zapisane w komentarzu przy samym zapytaniu.
+**Worth remembering.** The `and t.revoked = false` predicate in `revokeFamily` is **load-bearing
+for lock safety**, not an optimization. Reuse detection holds `FOR UPDATE` on a row that already
+has `revoked = true`, so the predicate excludes it before Postgres tries to lock it. Removing the
+predicate (e.g. while "improving" it to overwrite `revoked_reason`) reactivates the deadlock
+described above. This is recorded in a comment right next to the query itself.
 
-## Alternatywy odrzucone
+## Alternatives rejected
 
-- **`@Transactional(noRollbackFor = OAuthException.class)`** — odwraca domyślne zachowanie dla
-  całego flow, więc zapisy, które *powinny* być cofnięte (np. `markRevoked` przy nieudanej
-  rotacji), przestałyby być. Zbyt gruboziarniste.
-- **Kolejka zdarzeń / outbox** — poprawne i standardowe w systemach rozproszonych, ale wymaga
-  tabeli outbox, relayera i obsługi at-least-once w konsumentach. Nieproporcjonalne do skali
-  tego projektu; `REQUIRES_NEW` daje tu tę samą gwarancję przy zerowej infrastrukturze.
-- **Ręczne `TransactionTemplate` w miejscach wywołania** — działa, ale rozprasza decyzję o
-  trwałości po kodzie dziedzinowym zamiast trzymać ją przy kontrakcie portu.
+- **`@Transactional(noRollbackFor = OAuthException.class)`** — inverts the default behavior for
+  the entire flow, so writes that *should* be rolled back (e.g. `markRevoked` on a failed
+  rotation) would stop being rolled back. Too coarse-grained.
+- **Event queue / outbox** — correct and standard in distributed systems, but requires an outbox
+  table, a relayer, and at-least-once handling in consumers. Disproportionate to this project's
+  scale; `REQUIRES_NEW` gives the same guarantee here with zero extra infrastructure.
+- **Manual `TransactionTemplate` at call sites** — works, but scatters the durability decision
+  across domain code instead of keeping it at the port contract.

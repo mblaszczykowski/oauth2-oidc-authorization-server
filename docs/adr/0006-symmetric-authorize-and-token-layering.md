@@ -1,11 +1,11 @@
-# ADR-0006: Symetryczne warstwowanie /authorize i /token
+# ADR-0006: Symmetric layering of /authorize and /token
 
 ## Status
-Zaakceptowane
+Accepted
 
-## Kontekst
+## Context
 
-Strona `/token` była od początku porządnie warstwowa:
+The `/token` side was properly layered from the start:
 
 ```
 TokenController  →  TokenGrantStrategyFactory  →  TokenGrantStrategy
@@ -13,32 +13,32 @@ TokenController  →  TokenGrantStrategyFactory  →  TokenGrantStrategy
                                                     └─ RefreshTokenIssuer
 ```
 
-Kontroler parsuje request, wybiera strategię i serializuje wynik. Cała logika dziedzinowa —
-walidacja grantu, rotacja, wydawanie tokenów — żyje w `auth-flows` i jest testowalna czystym
-JUnitem, bez kontekstu Springa.
+The controller parses the request, picks a strategy, and serializes the result. All the domain
+logic — grant validation, rotation, token issuance — lives in `auth-flows` and is testable with
+plain JUnit, without a Spring context.
 
-Strona `/authorize` **nie** była. `auth-pipeline` robił wyłącznie walidację parametrów, a
-wszystko, co dzieje się potem — cykl życia sesji autoryzacji, uwierzytelnienie użytkownika,
-zapamiętywanie zgody, wydanie authorization code, polityka TTL — siedziało wprost w
-`LoginController` i `ConsentController`.
+The `/authorize` side **wasn't**. `auth-pipeline` did nothing but parameter validation, and
+everything that happened afterward — the authorization session lifecycle, user authentication,
+remembering consent, issuing the authorization code, TTL policy — lived directly in
+`LoginController` and `ConsentController`.
 
-To nie była kwestia estetyki. Z dziewięciu błędów blokujących znalezionych w audycie
-**cztery** były w tych dwóch plikach:
+This wasn't a matter of aesthetics. Of the nine blocking bugs found in the audit, **four** were
+in these two files:
 
-- `POST /consent` nie sprawdzał, czy sesja jest uwierzytelniona (GET sprawdzał) — jedyną
-  obroną przed wydaniem kodu bez logowania był constraint `NOT NULL` w bazie;
-- ponowna zgoda wywalała się na `UNIQUE (user_id, client_id)`, bo kontroler generował nowy
-  UUID zamiast trafić w istniejący wiersz;
-- redirect sukcesu nie enkodował parametrów, choć redirect odmowy 20 linii wyżej enkodował;
-- czasy życia sesji, kodu i zgody były stałymi w kontrolerach, niewidocznymi dla operatora.
+- `POST /consent` didn't check whether the session was authenticated (the GET did) — the only
+  defense against issuing a code without login was a `NOT NULL` constraint in the database;
+- re-consenting failed on `UNIQUE (user_id, client_id)`, because the controller generated a new
+  UUID instead of hitting the existing row;
+- the success redirect didn't encode its parameters, even though the denial redirect 20 lines
+  above did;
+- the session, code, and consent lifetimes were constants in the controllers, invisible to the operator.
 
-Każdy z nich to błąd, którego **kształt** nie mógł się wydarzyć po stronie `/token` —
-bo tam decyzje dziedzinowe nie mieszkają w warstwie HTTP.
+Every one of these is a bug whose **shape** couldn't have happened on the `/token` side — because
+domain decisions don't live in the HTTP layer there.
 
-## Decyzja
+## Decision
 
-Wprowadzamy w `auth-flows` pakiet `authorize`, będący odpowiednikiem istniejącej maszynerii
-`/token`:
+We introduce an `authorize` package in `auth-flows`, mirroring the existing `/token` machinery:
 
 | /token | /authorize |
 |---|---|
@@ -46,43 +46,42 @@ Wprowadzamy w `auth-flows` pakiet `authorize`, będący odpowiednikiem istnieją
 | `AccessTokenIssuer`, `RefreshTokenIssuer` | `AuthorizationCodeIssuer` |
 | `TokenResponse` | `AuthorizationDecision`, `LoginOutcome` |
 
-`AuthorizationRequestService` posiada cały cykl życia żądania autoryzacji:
+`AuthorizationRequestService` owns the entire authorization-request lifecycle:
 `startSession` → `authenticate` → `hasRememberedConsent` / `rememberConsent` → `approve`.
 
-Kontrolery redukują się do parsowania, delegacji i renderowania. `ConsentController` nie zna
-już `AuthorizationCodeRepository`, `ConsentRepository` ani `Clock`; `LoginController` nie zna
-`UserRepository`, `SecretVerifier` ani `LoginAttemptStore`.
+The controllers are reduced to parsing, delegating, and rendering. `ConsentController` no longer
+knows about `AuthorizationCodeRepository`, `ConsentRepository`, or `Clock`; `LoginController` no
+longer knows about `UserRepository`, `SecretVerifier`, or `LoginAttemptStore`.
 
-`LoginOutcome` jest sealed, więc kontroler **musi** obsłużyć każdy przypadek — wcześniej
-rozróżnienie „zablokowany / złe hasło / ok” było ciągiem ifów, w którym łatwo było o pominiętą
-gałąź (i taka pominięta gałąź to dokładnie brakujący `isAuthenticated()` w POST /consent).
+`LoginOutcome` is sealed, so the controller **must** handle every case — previously the "locked
+out / wrong password / ok" distinction was a chain of ifs, where it was easy to miss a branch
+(and that missing branch is exactly the missing `isAuthenticated()` in `POST /consent`).
 
-## Konsekwencje
+## Consequences
 
-**Dobre.**
-- Logika dziedzinowa `/authorize` jest testowalna bez kontekstu Springa, tak jak `/authorize`
-  od dawna deklarował, a `/token` faktycznie robił.
-- Polityka jest w jednym miejscu: dummy-hash przy nieznanym użytkowniku (wyrównanie czasu
-  odpowiedzi), publikacja zdarzeń `LoginSucceeded`/`LoginFailed`/`ConsentGranted`, TTL-e
-  z konfiguracji.
-- Cztery zdarzenia z `AuthEvent`, które wcześniej nie miały żadnego producenta, mają go teraz
-  naturalnie — bo istnieje warstwa, w której jest sens je emitować.
-- Nowa reguła jest prosta: **kontroler w `auth-web` nie wstrzykuje portu z `auth-core`.**
-  Jeśli wstrzykuje, logika dziedzinowa wyciekła do warstwy HTTP.
+**Good.**
+- The `/authorize` domain logic is testable without a Spring context, the way `/authorize` had
+  long claimed to be and `/token` actually was.
+- Policy lives in one place: dummy-hash on an unknown user (response-time equalization),
+  publishing `LoginSucceeded`/`LoginFailed`/`ConsentGranted` events, TTLs from configuration.
+- Four `AuthEvent` variants that previously had no producer now have one naturally — because
+  there's now a layer where it makes sense to emit them.
+- The new rule is simple: **a controller in `auth-web` does not inject a port from
+  `auth-core`.** If it does, domain logic has leaked into the HTTP layer.
 
-**Kosztowne.**
-- `auth-flows` przestaje być wyłącznie „grant types” i staje się warstwą aplikacyjną dla obu
-  endpointów. Nazwa modułu jest teraz odrobinę węższa niż jego zawartość; alternatywą był
-  osobny moduł `auth-authorize`, ale to trzy pliki i dodatkowy węzeł w grafie zależności —
-  nieproporcjonalne.
-- Jeden dodatkowy poziom pośredni dla ekranów, które są celowo prowizoryczne (`SimplePage`).
-  Akceptujemy to, bo błędy siedziały właśnie w tej „prowizorce”.
+**Costly.**
+- `auth-flows` stops being purely "grant types" and becomes the application layer for both
+  endpoints. The module's name is now a bit narrower than its contents; the alternative was a
+  separate `auth-authorize` module, but that's three files and an extra node in the dependency
+  graph — disproportionate.
+- One extra layer of indirection for screens that are deliberately provisional (`SimplePage`).
+  We accept this, because the bugs lived exactly in that "provisional" code.
 
-## Alternatywy odrzucone
+## Alternatives rejected
 
-- **Zostawić logikę w kontrolerach i tylko dołożyć brakujące sprawdzenia.** Naprawiłoby cztery
-  konkretne błędy i zostawiło strukturę, która je wyprodukowała.
-- **Wepchnąć logikę do `auth-pipeline`.** Ten moduł jest Chain of Responsibility do walidacji
-  jednego requestu; dokładanie do niego stanu sesji i decyzji o zgodzie zaburzyłoby wzorzec.
-- **Osobny moduł `auth-authorize`.** Czystsze na diagramie, ale trzy klasy nie uzasadniają
-  kolejnego modułu Mavena.
+- **Leave the logic in the controllers and just add the missing checks.** Would have fixed the
+  four specific bugs and left in place the structure that produced them.
+- **Push the logic into `auth-pipeline`.** That module is a Chain of Responsibility for
+  validating a single request; adding session state and consent decisions to it would break the pattern.
+- **A separate `auth-authorize` module.** Cleaner on a diagram, but three classes don't justify
+  another Maven module.
