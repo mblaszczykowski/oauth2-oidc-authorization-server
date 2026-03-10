@@ -9,9 +9,9 @@
   "panels": [
     {
       "id": 1,
-      "title": "Reuse detection (kradzież refresh tokena)",
+      "title": "Reuse detection (refresh-token theft)",
       "type": "timeseries",
-      "description": "KAŻDY niezerowy słupek zasługuje na uwagę. Reuse detection odpala się wyłącznie wtedy, gdy zrotowany refresh token zostaje użyty ponownie — czyli gdy dwie strony trzymają ten sam token.",
+      "description": "ANY non-zero bar deserves attention. Reuse detection fires only when a rotated refresh token gets used again — that is, when two parties hold the same token.",
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
       "targets": [
         { "expr": "increase(oauth_reuse_detected_total[5m])", "legendFormat": "reuse detected" }
@@ -31,18 +31,18 @@
     },
     {
       "id": 2,
-      "title": "Nieudane logowania",
+      "title": "Failed logins",
       "type": "timeseries",
-      "description": "Nagły wzrost przy stałej liczbie sukcesów = password spraying. Lockout jest per-username, więc rozproszony atak nie podniesie tej metryki gwałtownie na pojedynczym koncie.",
+      "description": "A sudden spike with a steady success count = password spraying. Lockout is per-username, so a distributed attack won't spike this metric sharply on a single account.",
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
       "targets": [
-        { "expr": "rate(oauth_login_failed_total[5m])", "legendFormat": "nieudane" },
-        { "expr": "rate(oauth_login_succeeded_total[5m])", "legendFormat": "udane" }
+        { "expr": "rate(oauth_login_failed_total[5m])", "legendFormat": "failed" },
+        { "expr": "rate(oauth_login_succeeded_total[5m])", "legendFormat": "succeeded" }
       ]
     },
     {
       "id": 3,
-      "title": "Wydane tokeny wg grant type",
+      "title": "Tokens issued by grant type",
       "type": "timeseries",
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
       "targets": [
@@ -51,9 +51,9 @@
     },
     {
       "id": 4,
-      "title": "Latencja /token",
+      "title": "/token latency",
       "type": "timeseries",
-      "description": "Argon2id (m=16 MiB, t=2) celowo dominuje ten wykres dla client_credentials. Zmiana kształtu tej krzywej BEZ zmiany parametrów Argon2 zwykle oznacza regresję w rozwiązywaniu klucza podpisującego.",
+      "description": "Argon2id (m=16 MiB, t=2) deliberately dominates this chart for client_credentials. A change in the shape of this curve WITHOUT a change in the Argon2 parameters usually signals a regression in signing-key resolution.",
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
       "targets": [
         { "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{uri=\"/token\"}[5m])))", "legendFormat": "p95" },
@@ -62,7 +62,7 @@
     },
     {
       "id": 5,
-      "title": "Rewokacje tokenów",
+      "title": "Token revocations",
       "type": "timeseries",
       "gridPos": { "h": 6, "w": 8, "x": 0, "y": 16 },
       "targets": [
@@ -71,15 +71,15 @@
     },
     {
       "id": 6,
-      "title": "Rotacje kluczy podpisujących",
+      "title": "Signing-key rotations",
       "type": "stat",
-      "description": "Powinno rosnąć mniej więcej raz na miesiąc. Płaska linia oznacza, że rotacja przestała działać — awaria, którą inaczej zauważa się dopiero po wygaśnięciu kluczy.",
+      "description": "Should tick up roughly once a month. A flat line means rotation has stopped working — a failure that would otherwise go unnoticed until the keys expire.",
       "gridPos": { "h": 6, "w": 8, "x": 8, "y": 16 },
       "targets": [{ "expr": "oauth_keys_rotated_total" }]
     },
     {
       "id": 7,
-      "title": "Odpowiedzi 429 (rate limit)",
+      "title": "429 responses (rate limit)",
       "type": "timeseries",
       "gridPos": { "h": 6, "w": 8, "x": 16, "y": 16 },
       "targets": [

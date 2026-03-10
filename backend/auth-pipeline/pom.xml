@@ -14,7 +14,7 @@
     <artifactId>auth-pipeline</artifactId>
     <packaging>jar</packaging>
     <name>auth-pipeline</name>
-    <description>Chain of Responsibility — walidacja requestów do /authorize.</description>
+    <description>Chain of Responsibility — validation of /authorize requests.</description>
 
     <dependencies>
         <dependency>

@@ -92,9 +92,13 @@ database access can modify it. In production: ship it to an external SIEM.
 deliberately lock that account out for 15 minutes. A deliberate trade-off; in production,
 username+IP combined, or a CAPTCHA, instead of a hard lockout.
 
-**Not covered:** rate limiting is in-memory, so with multiple instances the effective limit
-multiplies by the number of replicas. Key rotation and seeding are already single-writer
-(advisory lock).
+**Not covered:** rate limiting is distributed by default (`RateLimitConfig`, buckets shared via
+Valkey/bucket4j-lettuce), so the limit no longer multiplies across replicas in normal operation.
+The remaining gap is the fallback path: if Valkey is unreachable, `ValkeyBucketStore` degrades to
+an in-memory bucket for that instance rather than rejecting traffic, so during a Valkey outage the
+effective limit again multiplies by the number of replicas until it recovers — a deliberate
+trade-off, since a temporarily looser limiter is safer than an authorization server that goes down
+with its rate-limit backend. Key rotation and seeding are already single-writer (advisory lock).
 
 ---
 

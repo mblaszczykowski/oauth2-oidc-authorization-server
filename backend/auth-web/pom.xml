@@ -14,7 +14,7 @@
     <artifactId>auth-web</artifactId>
     <packaging>jar</packaging>
     <name>auth-web</name>
-    <description>Kontrolery REST: /authorize /login /consent /token /userinfo /.well-known/*, konfiguracja Spring Security (tylko sesja + CSRF, nie OAuth).</description>
+    <description>REST controllers: /authorize /login /consent /token /userinfo /.well-known/*, Spring Security configuration (session + CSRF only, not OAuth).</description>
 
     <dependencies>
         <dependency>
@@ -52,36 +52,36 @@
             <artifactId>spring-boot-starter-security</artifactId>
         </dependency>
         <dependency>
-            <!-- Spring Security's Argon2PasswordEncoder deleguje faktyczną implementację Argon2
-                 do BouncyCastle — nie jest dociągana transytywnie, trzeba dodać jawnie. -->
+            <!-- Spring Security's Argon2PasswordEncoder delegates the actual Argon2
+                 implementation to BouncyCastle — it is not pulled in transitively, so it must be added explicitly. -->
             <groupId>org.bouncycastle</groupId>
             <artifactId>bcprov-jdk18on</artifactId>
             <version>1.85.2</version>
         </dependency>
         <dependency>
-            <!-- In-memory na start (ochrona przed brute-force) — kubełki per client_id/IP w ConcurrentHashMap. Wystarczające dla
-                 pojedynczej instancji, lettuce-backed dla wielu — wybór w RateLimitConfig; opisany
-                 następny krok w README, nie coś udającego gotowość na produkcję już teraz. -->
+            <!-- In-memory to start with (brute-force protection) — buckets per client_id/IP in a ConcurrentHashMap. Sufficient for
+                 a single instance, lettuce-backed for many — the choice is made in RateLimitConfig; described as the
+                 next step in the README, not something pretending to be production-ready already. -->
             <groupId>com.bucket4j</groupId>
             <artifactId>bucket4j_jdk17-core</artifactId>
             <version>${bucket4j.version}</version>
         </dependency>
-        <!-- Rozproszony rate limiting oparty o Valkey: przy wielu instancjach limit in-memory
-             mnoży się przez liczbę replik. -->
+        <!-- Distributed rate limiting backed by Valkey: with multiple instances, an in-memory limit
+             multiplies by the number of replicas. -->
         <dependency>
             <groupId>com.bucket4j</groupId>
             <artifactId>bucket4j_jdk17-lettuce</artifactId>
             <version>${bucket4j.version}</version>
         </dependency>
         <dependency>
-            <!-- Caffeine zamiast gołego ConcurrentHashMap w RateLimitFilter — bez wygasania
-                 wpisów atakujący mógłby rosnąć mapę w nieskończoność, spamując requesty
-                 ze zmiennym client_id / spoofowanym X-Forwarded-For (znalezione przy audycie). -->
+            <!-- Caffeine instead of a bare ConcurrentHashMap in RateLimitFilter — without entry
+                 expiration an attacker could grow the map without bound by spamming requests
+                 with a varying client_id / spoofed X-Forwarded-For (found during the audit). -->
             <groupId>com.github.ben-manes.caffeine</groupId>
             <artifactId>caffeine</artifactId>
         </dependency>
-        <!-- Używane wprost w kontrolerach (JWTClaimsSet); wcześniej dociągane tylko
-             tranzytywnie przez auth-jwt, więc refaktor tamtego modułu psuł kompilację tutaj. -->
+        <!-- Used directly in the controllers (JWTClaimsSet); previously pulled in only
+             transitively via auth-jwt, so refactoring that module broke compilation here. -->
         <dependency>
             <groupId>com.nimbusds</groupId>
             <artifactId>nimbus-jose-jwt</artifactId>

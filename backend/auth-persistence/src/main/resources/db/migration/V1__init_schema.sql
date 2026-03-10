@@ -23,7 +23,7 @@ CREATE TABLE users (
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- Authorization code: przechowywany WYŁĄCZNIE jako hash (SHA-256 hex), analogicznie do haseł.
+-- Authorization code: stored ONLY as a hash (SHA-256 hex), analogous to passwords.
 CREATE TABLE authorization_codes (
     id                      UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     code_hash               VARCHAR(64) NOT NULL UNIQUE,
@@ -40,7 +40,7 @@ CREATE TABLE authorization_codes (
 );
 CREATE INDEX idx_auth_codes_lookup ON authorization_codes(code_hash) WHERE used = false;
 
--- Refresh token: family_id spina cały łańcuch rotacji -> klucz do reuse detection.
+-- Refresh token: family_id ties together the whole rotation chain -> key to reuse detection.
 CREATE TABLE refresh_tokens (
     id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     token_hash          VARCHAR(64) NOT NULL UNIQUE,
@@ -58,7 +58,7 @@ CREATE TABLE refresh_tokens (
 CREATE INDEX idx_refresh_family ON refresh_tokens(family_id);
 CREATE INDEX idx_refresh_lookup ON refresh_tokens(token_hash) WHERE revoked = false;
 
--- Klucze podpisujące JWT. Prywatny klucz szyfrowany AES-GCM kluczem z env/KMS.
+-- JWT signing keys. Private key encrypted with AES-GCM using a key from env/KMS.
 CREATE TABLE signing_keys (
     kid             VARCHAR(64) PRIMARY KEY,
     algorithm       VARCHAR(10) NOT NULL,
@@ -70,7 +70,7 @@ CREATE TABLE signing_keys (
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- Zapamiętana zgoda użytkownika na scope'y dla danego klienta.
+-- Remembered user consent for a given client's scopes.
 CREATE TABLE consents (
     id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id     UUID NOT NULL REFERENCES users(id),
@@ -81,7 +81,7 @@ CREATE TABLE consents (
     UNIQUE (user_id, client_id)
 );
 
--- Audyt zdarzeń bezpieczeństwa -> zasila admin dashboard.
+-- Security event audit trail -> feeds the admin dashboard.
 CREATE TABLE audit_events (
     id          BIGSERIAL PRIMARY KEY,
     event_type  VARCHAR(50) NOT NULL,

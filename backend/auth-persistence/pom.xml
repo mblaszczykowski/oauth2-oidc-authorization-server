@@ -14,7 +14,7 @@
     <artifactId>auth-persistence</artifactId>
     <packaging>jar</packaging>
     <name>auth-persistence</name>
-    <description>Implementacje portów z auth-core: JPA/PostgreSQL (dane trwałe) + Redis/Valkey (dane krótkożyciowe).</description>
+    <description>Implementations of the ports from auth-core: JPA/PostgreSQL (durable data) + Redis/Valkey (short-lived data).</description>
 
     <dependencies>
         <dependency>
@@ -37,9 +37,9 @@
             <scope>runtime</scope>
         </dependency>
         <dependency>
-            <!-- Spring Boot 4 wydzielił autokonfigurację Flyway do osobnego startera
-                 (wcześniej była częścią spring-boot-starter-data-jpa) — bez tego Flyway
-                 w ogóle się nie uruchamia, mimo że flyway-core jest na classpath. -->
+            <!-- Spring Boot 4 split Flyway autoconfiguration out into its own starter
+                 (previously part of spring-boot-starter-data-jpa) — without this, Flyway
+                 does not run at all, even though flyway-core is on the classpath. -->
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-flyway</artifactId>
         </dependency>

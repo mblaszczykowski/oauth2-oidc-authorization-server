@@ -98,6 +98,12 @@ startup ordering. Server on `:8080`, migrates the database, generates the first 
 and seeds demo data: user `demo`/`demo1234`, client `demo-client` (public + PKCE),
 `service-client` (client_credentials).
 
+> **Upgrading from an earlier checkout?** The Flyway migration comments were rewritten (Polish →
+> English), which changes the checksum Flyway validates over each migration file. If you already
+> have a Postgres volume from a previous run, `docker compose down -v` once to drop the
+> `oauth-postgres-data` volume, then bring the stack back up — otherwise Flyway will refuse to
+> start with a checksum mismatch.
+
 ### Frontend
 
 ```bash
@@ -137,11 +143,14 @@ cd frontend && npm run test      # vitest: decodeJwt, PKCE
 k6 run perf/token-throughput.js  # load test (see perf/README.md)
 ```
 
-95 tests (73 unit + 22 integration against a live Postgres/Valkey). The integration tests cover,
+114 tests (84 unit + 30 integration against a live Postgres/Valkey). The integration tests cover,
 among other things: an authorization-code race condition (20 concurrent threads, exactly one
 success), proof that the `SELECT ... FOR UPDATE` lock is actually held for the duration of the
-caller's transaction, and that writes marked as durable survive the rollback that triggered them
-(ADR-0005).
+caller's transaction, that writes marked as durable survive the rollback that triggered them
+(ADR-0005), and — one of them driving the application over real HTTP through the actual Spring
+Security filter chain rather than calling a controller method directly — that percent-encoded
+paths can't slip past the admin API key filter or rate limiting, and that CSRF doesn't block the
+`POST /userinfo` endpoint required by OIDC Core §5.3.1.
 
 ## What's intentionally missing (portfolio scope, not an oversight)
 

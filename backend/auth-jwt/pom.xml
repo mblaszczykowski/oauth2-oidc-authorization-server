@@ -14,7 +14,7 @@
     <artifactId>auth-jwt</artifactId>
     <packaging>jar</packaging>
     <name>auth-jwt</name>
-    <description>Podpisywanie/weryfikacja JWT, JWKS, rotacja kluczy (Nimbus JOSE+JWT).</description>
+    <description>JWT signing/verification, JWKS, key rotation (Nimbus JOSE+JWT).</description>
 
     <dependencies>
         <dependency>
@@ -31,8 +31,8 @@
 
     <build>
         <plugins>
-            <!-- InMemorySigningKeyRepository był skopiowany w trzech modułach testowych.
-                 Publikacja test-jara zostawia jedną kopię, w module, do którego należy. -->
+            <!-- InMemorySigningKeyRepository used to be copy-pasted across three test modules.
+                 Publishing a test-jar leaves a single copy, in the module it belongs to. -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-jar-plugin</artifactId>

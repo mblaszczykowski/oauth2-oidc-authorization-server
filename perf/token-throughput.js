@@ -1,15 +1,15 @@
-// k6 load test — przepustowość wydawania tokenów.
+// k6 load test — token-issuance throughput.
 //
 //   docker compose -f ../infra/docker-compose.yml up -d
 //   k6 run perf/token-throughput.js
 //
-// Mierzy grant client_credentials, bo izoluje DOKŁADNIE gorącą ścieżkę kryptograficzną:
-// uwierzytelnienie klienta (Argon2id) + rozwiązanie klucza podpisującego + podpis JWT,
-// bez sesji przeglądarki i bez rotacji refresh tokenów.
+// Measures the client_credentials grant, because it isolates EXACTLY the hot cryptographic path:
+// client authentication (Argon2id) + signing-key resolution + JWT signing,
+// with no browser session and no refresh-token rotation.
 //
-// Kluczowy wniosek z profilowania: przed cache'owaniem materiału klucza KAŻDE wydanie tokena
-// robiło round-trip do bazy + odszyfrowanie AES-GCM + KeyFactory.generatePrivate() (parsowanie
-// PKCS#8 z parametrami CRT). To był dominujący koszt, nie sam podpis.
+// Key finding from profiling: before caching the key material, EVERY token issuance
+// did a round-trip to the database + AES-GCM decryption + KeyFactory.generatePrivate() (parsing
+// PKCS#8 with CRT parameters). That was the dominant cost, not the signing itself.
 
 import http from 'k6/http'
 import { check } from 'k6'
@@ -37,8 +37,8 @@ export const options = {
     },
   },
   thresholds: {
-    // Argon2id jest CELOWO wolny (m=16MiB, t=2), więc uwierzytelnienie klienta dominuje
-    // budżet czasu. Progi są ustawione pod ten koszt, a nie pod "goły podpis JWT".
+    // Argon2id is DELIBERATELY slow (m=16MiB, t=2), so client authentication dominates the
+    // time budget. The thresholds are set for that cost, not for a "bare JWT signature".
     http_req_failed: ['rate<0.01'],
     token_latency: ['p(95)<500', 'p(99)<1000'],
   },
@@ -64,10 +64,10 @@ export default function () {
 
   check(res, {
     'status 200': (r) => r.status === 200,
-    'zwrócono access_token': (r) => Boolean(r.json('access_token')),
+    'returned access_token': (r) => Boolean(r.json('access_token')),
     'token_type Bearer': (r) => r.json('token_type') === 'Bearer',
-    // Cache-Control: no-store jest wymagane przez RFC 6749 §5.1 — sprawdzamy przy okazji,
-    // bo regresja nagłówka nie objawia się niczym innym.
+    // Cache-Control: no-store is required by RFC 6749 §5.1 — we check it while we're at it,
+    // because a header regression wouldn't show up as anything else.
     'Cache-Control no-store': (r) => (r.headers['Cache-Control'] || '').includes('no-store'),
   })
 }

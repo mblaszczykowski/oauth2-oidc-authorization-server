@@ -1,5 +1,5 @@
-# Multi-stage: warstwa zależności jest cache'owana osobno od źródeł, więc zmiana kodu
-# nie powoduje ponownego pobierania całego drzewa Mavena.
+# Multi-stage: the dependency layer is cached separately from the sources, so a code change
+# doesn't trigger re-downloading the entire Maven tree.
 FROM eclipse-temurin:21-jdk AS build
 WORKDIR /build
 
@@ -22,7 +22,7 @@ RUN ./mvnw -B -q -DskipTests package
 FROM eclipse-temurin:21-jre AS runtime
 WORKDIR /app
 
-# Nie-root: kontener nie potrzebuje uprawnień, których nie używa.
+# Non-root: the container doesn't need permissions it doesn't use.
 RUN useradd --system --uid 10001 --create-home authserver
 USER authserver
 

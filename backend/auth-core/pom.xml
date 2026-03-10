@@ -14,5 +14,5 @@
     <artifactId>auth-core</artifactId>
     <packaging>jar</packaging>
     <name>auth-core</name>
-    <description>Modele domenowe i porty (interfejsy repozytoriów) — zero zależności frameworkowych.</description>
+    <description>Domain models and ports (repository interfaces) — zero framework dependencies.</description>
 </project>
