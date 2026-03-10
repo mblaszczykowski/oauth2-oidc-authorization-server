@@ -17,12 +17,15 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -56,6 +59,9 @@ class AuthorizationAndRefreshTokenPersistenceIT {
     private AuthorizationCodeRepository codeRepository;
     @Autowired
     private RefreshTokenRepository refreshTokenRepository;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     private Client seedClient(String clientId) {
         return clientRepository.save(new Client(clientId, "secret-hash", "Test client", true,
@@ -143,11 +149,11 @@ class AuthorizationAndRefreshTokenPersistenceIT {
 
         RefreshToken root = refreshTokenRepository.save(new RefreshToken(UUID.randomUUID(),
                 Hashes.hmacSha256Hex("pepper", "root-token"), familyId, null, client.clientId(), user.id(),
-                Set.of("openid"), now, now, now, now.plusSeconds(3600), false, null));
+                Set.of("openid"), now, now, now, now.plusSeconds(3600), false, null, null));
 
         RefreshToken child = refreshTokenRepository.save(new RefreshToken(UUID.randomUUID(),
                 Hashes.hmacSha256Hex("pepper", "child-token"), familyId, root.id(), client.clientId(), user.id(),
-                Set.of("openid"), now, now, now, now.plusSeconds(3600), false, null));
+                Set.of("openid"), now, now, now, now.plusSeconds(3600), false, null, null));
 
         refreshTokenRepository.markRevoked(root.id(), RevocationReason.ROTATED);
 
@@ -176,5 +182,33 @@ class AuthorizationAndRefreshTokenPersistenceIT {
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
+    }
+
+    @Test
+    void refreshTokenAuthTimeAndExpiryLandInTheColumnsTheyName() {
+        Client client = seedClient("column-order-client");
+        User user = seedUser("column-order-user");
+        Instant authenticatedAt = Instant.parse("2026-08-01T09:00:00Z");
+        Instant expiresAt = Instant.parse("2026-08-31T09:00:00Z");
+        String tokenHash = Hashes.hmacSha256Hex("pepper", "column-order-token");
+
+        refreshTokenRepository.save(new RefreshToken(UUID.randomUUID(), tokenHash, UUID.randomUUID(), null,
+                client.clientId(), user.id(), Set.of("openid"),
+                authenticatedAt, authenticatedAt, authenticatedAt, expiresAt, false, null, null));
+
+        // Reads the raw columns rather than the mapped record on purpose. The adapter maps in
+        // both directions, so a mix-up applied consistently on write and read round-trips
+        // cleanly and stays invisible — while the stored rows are wrong. Retention deletes on
+        // expires_at, idx_refresh_expires indexes it, and an operator querying either column
+        // gets the other one's meaning.
+        Map<String, Object> row = jdbcTemplate.queryForMap(
+                "SELECT auth_time, expires_at FROM refresh_tokens WHERE token_hash = ?", tokenHash);
+
+        assertThat(((Timestamp) row.get("auth_time")).toInstant())
+                .as("auth_time must hold the moment the user authenticated")
+                .isEqualTo(authenticatedAt);
+        assertThat(((Timestamp) row.get("expires_at")).toInstant())
+                .as("expires_at must hold the moment the token stops being valid")
+                .isEqualTo(expiresAt);
     }
 }

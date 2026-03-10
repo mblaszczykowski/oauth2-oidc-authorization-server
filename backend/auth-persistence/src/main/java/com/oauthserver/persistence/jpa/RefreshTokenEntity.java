@@ -65,6 +65,9 @@ public class RefreshTokenEntity implements Persistable<UUID> {
     @Column(name = "revoked_reason")
     private String revokedReason;
 
+    @Column(name = "dpop_jkt")
+    private String dpopKeyThumbprint;
+
     @Transient
     private boolean isNew = true;
 
@@ -74,7 +77,8 @@ public class RefreshTokenEntity implements Persistable<UUID> {
 
     public RefreshTokenEntity(UUID id, String tokenHash, UUID familyId, UUID parentTokenId, String clientId,
                                UUID userId, String[] scope, Instant issuedAt, Instant familyIssuedAt,
-                               Instant authTime, Instant expiresAt, boolean revoked, String revokedReason) {
+                               Instant authTime, Instant expiresAt, boolean revoked, String revokedReason,
+                               String dpopKeyThumbprint) {
         this.id = id;
         this.tokenHash = tokenHash;
         this.familyId = familyId;
@@ -88,6 +92,7 @@ public class RefreshTokenEntity implements Persistable<UUID> {
         this.expiresAt = expiresAt;
         this.revoked = revoked;
         this.revokedReason = revokedReason;
+        this.dpopKeyThumbprint = dpopKeyThumbprint;
     }
 
     @Override
@@ -160,5 +165,9 @@ public class RefreshTokenEntity implements Persistable<UUID> {
 
     public Instant getAuthTime() {
         return authTime;
+    }
+
+    public String getDpopKeyThumbprint() {
+        return dpopKeyThumbprint;
     }
 }

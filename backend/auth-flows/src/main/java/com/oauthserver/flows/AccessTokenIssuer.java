@@ -8,6 +8,7 @@ import com.oauthserver.jwt.SigningKeyResolver;
 
 import java.time.Clock;
 import java.time.Duration;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -33,7 +34,18 @@ public final class AccessTokenIssuer {
     /** {@code client_id} used to be appended identically by each of the three flows, always
      *  with the same value as {@code audience} — it belongs to the issuer, not to the strategy. */
     SignedJwt issue(String subject, String audience, Set<String> scope) {
-        return JwtBuilder.create()
+        return issue(subject, audience, scope, null);
+    }
+
+    /**
+     * @param dpopKeyThumbprint when non-null, the token is sender-constrained: {@code cnf.jkt}
+     *                          records the RFC 7638 thumbprint of the key the client proved it
+     *                          holds (RFC 9449 §6), and a resource endpoint will refuse the token
+     *                          unless the caller can prove possession of that same key. This is
+     *                          what turns a stolen access token from usable into worthless.
+     */
+    SignedJwt issue(String subject, String audience, Set<String> scope, String dpopKeyThumbprint) {
+        JwtBuilder builder = JwtBuilder.create()
                 .issuer(issuer)
                 .subject(subject)
                 .audience(audience)
@@ -41,8 +53,11 @@ public final class AccessTokenIssuer {
                 .claim("client_id", audience)
                 .type(JwtType.ACCESS_TOKEN)
                 .expiresIn(accessTokenTtl)
-                .clock(clock)
-                .signWith(signingKeyResolver.resolveActiveSigningKey())
-                .build();
+                .clock(clock);
+
+        if (dpopKeyThumbprint != null) {
+            builder.claim("cnf", Map.of("jkt", dpopKeyThumbprint));
+        }
+        return builder.signWith(signingKeyResolver.resolveActiveSigningKey()).build();
     }
 }

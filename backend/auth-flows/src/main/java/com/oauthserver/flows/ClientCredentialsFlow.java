@@ -47,7 +47,7 @@ public class ClientCredentialsFlow extends AbstractTokenFlow<ClientCredentialsFl
         if (!client.allowsAllScopes(requestedScope)) {
             throw new OAuthException(OAuthErrorCode.INVALID_SCOPE, "Requested scope exceeds the client's permissions");
         }
-        return new ClientCredentialsFlowContext(client, requestedScope);
+        return new ClientCredentialsFlowContext(client, requestedScope, request.dpopKeyThumbprint());
     }
 
     @Override
@@ -62,7 +62,8 @@ public class ClientCredentialsFlow extends AbstractTokenFlow<ClientCredentialsFl
 
     @Override
     protected TokenResponse buildTokens(Client client, ClientCredentialsFlowContext context) {
-        SignedJwt accessToken = accessTokenIssuer.issue(client.clientId(), client.clientId(), context.scope());
+        SignedJwt accessToken = accessTokenIssuer.issue(client.clientId(), client.clientId(), context.scope(),
+                context.dpopKeyThumbprint());
 
         publishTokenIssued(client.clientId(), null, accessToken.jwtId(), "client_credentials");
 

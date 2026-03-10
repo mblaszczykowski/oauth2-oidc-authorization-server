@@ -79,12 +79,12 @@ class RefreshTokenFlowTest {
     }
 
     private TokenRequest refreshRequest(String rawToken) {
-        return new TokenRequest("refresh_token", client.clientId(), "secret123", null, null, null, rawToken, null);
+        return new TokenRequest("refresh_token", client.clientId(), "secret123", null, null, null, rawToken, null, null);
     }
 
     @Test
     void rotatesTokenOnSuccessfulUse() {
-        IssuedRefreshToken issued = refreshTokenIssuer.issueNew(client.clientId(), user.id(), Set.of("openid", "profile"), clock.instant());
+        IssuedRefreshToken issued = refreshTokenIssuer.issueNew(client.clientId(), user.id(), Set.of("openid", "profile"), clock.instant(), null);
 
         TokenResponse response = flow.issueTokens(refreshRequest(issued.rawValue()));
 
@@ -104,7 +104,7 @@ class RefreshTokenFlowTest {
 
     @Test
     void reusingRotatedTokenRevokesEntireFamilyAndEmitsReuseDetected() {
-        IssuedRefreshToken first = refreshTokenIssuer.issueNew(client.clientId(), user.id(), Set.of("openid"), clock.instant());
+        IssuedRefreshToken first = refreshTokenIssuer.issueNew(client.clientId(), user.id(), Set.of("openid"), clock.instant(), null);
         TokenResponse afterFirstRefresh = flow.issueTokens(refreshRequest(first.rawValue()));
         assertThat(afterFirstRefresh.refreshToken()).isNotBlank();
 
@@ -125,7 +125,7 @@ class RefreshTokenFlowTest {
 
     @Test
     void expiredTokenIsRejected() {
-        IssuedRefreshToken issued = refreshTokenIssuer.issueNew(client.clientId(), user.id(), Set.of("openid"), clock.instant());
+        IssuedRefreshToken issued = refreshTokenIssuer.issueNew(client.clientId(), user.id(), Set.of("openid"), clock.instant(), null);
         Clock later = Clock.offset(clock, Duration.ofDays(15)); // idleTtl = 14 days
 
         RefreshTokenFlow expiredFlow = flowWithClock(later);
@@ -136,9 +136,9 @@ class RefreshTokenFlowTest {
 
     @Test
     void scopeCannotBeWidenedOnRefresh() {
-        IssuedRefreshToken issued = refreshTokenIssuer.issueNew(client.clientId(), user.id(), Set.of("openid"), clock.instant());
+        IssuedRefreshToken issued = refreshTokenIssuer.issueNew(client.clientId(), user.id(), Set.of("openid"), clock.instant(), null);
         TokenRequest wider = new TokenRequest("refresh_token", client.clientId(), "secret123",
-                null, null, null, issued.rawValue(), "openid profile");
+                null, null, null, issued.rawValue(), "openid profile", null);
 
         assertThatThrownBy(() -> flow.issueTokens(wider))
                 .isInstanceOfSatisfying(OAuthException.class,

@@ -63,7 +63,7 @@ class RevocationControllerTest {
     private RefreshToken tokenOwnedBy(String clientId, String raw) {
         return new RefreshToken(UUID.randomUUID(), Hashes.hmacSha256Hex(PEPPER, raw), UUID.randomUUID(),
                 null, clientId, UUID.randomUUID(), Set.of("openid"), NOW, NOW, NOW,
-                NOW.plusSeconds(3600), false, null);
+                NOW.plusSeconds(3600), false, null, null);
     }
 
     @Test

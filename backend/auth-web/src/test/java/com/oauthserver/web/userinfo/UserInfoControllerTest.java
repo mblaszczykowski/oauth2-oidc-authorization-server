@@ -9,6 +9,10 @@ import com.oauthserver.core.port.UserRepository;
 import com.oauthserver.jwt.JwtVerificationException;
 import com.oauthserver.jwt.JwtVerifier;
 import com.oauthserver.oidc.UserInfoService;
+import com.oauthserver.jwt.DPoPProofValidator;
+import com.oauthserver.web.security.DPoPVerifier;
+import jakarta.servlet.http.HttpServletRequest;
+import java.time.Clock;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -27,9 +31,9 @@ class UserInfoControllerTest {
     @Test
     void missingAuthorizationHeaderIsRejected() {
         UserInfoController controller = new UserInfoController(mock(JwtVerifier.class), mock(TokenRevocationStore.class),
-                new UserInfoService(), mock(UserRepository.class), "https://auth.test");
+                new UserInfoService(), mock(UserRepository.class), dpopVerifier(), "https://auth.test");
 
-        assertThatThrownBy(() -> controller.userinfo(null))
+        assertThatThrownBy(() -> controller.userinfo(request(), null, null))
                 .isInstanceOfSatisfying(OAuthException.class,
                         e -> assertThat(e.errorCode()).isEqualTo(OAuthErrorCode.INVALID_TOKEN));
     }
@@ -44,9 +48,9 @@ class UserInfoControllerTest {
         when(revocationStore.isRevoked("jti-1")).thenReturn(true);
 
         UserInfoController controller = new UserInfoController(verifier, revocationStore,
-                new UserInfoService(), mock(UserRepository.class), "https://auth.test");
+                new UserInfoService(), mock(UserRepository.class), dpopVerifier(), "https://auth.test");
 
-        assertThatThrownBy(() -> controller.userinfo("Bearer good-token"))
+        assertThatThrownBy(() -> controller.userinfo(request(), "Bearer good-token", null))
                 .isInstanceOfSatisfying(OAuthException.class,
                         e -> assertThat(e.errorCode()).isEqualTo(OAuthErrorCode.INVALID_TOKEN));
     }
@@ -64,9 +68,9 @@ class UserInfoControllerTest {
                 new User(userId, "alice", "alice@example.com", "hash", true, Instant.now())));
 
         UserInfoController controller = new UserInfoController(verifier, mock(TokenRevocationStore.class),
-                new UserInfoService(), userRepository, "https://auth.test");
+                new UserInfoService(), userRepository, dpopVerifier(), "https://auth.test");
 
-        var result = controller.userinfo("Bearer good-token");
+        var result = controller.userinfo(request(), "Bearer good-token", null);
 
         assertThat(result).containsEntry("sub", userId.toString())
                 .containsEntry("preferred_username", "alice")
@@ -79,10 +83,26 @@ class UserInfoControllerTest {
         when(verifier.verify(any(), any(), any(), any())).thenThrow(new JwtVerificationException("bad signature"));
 
         UserInfoController controller = new UserInfoController(verifier, mock(TokenRevocationStore.class),
-                new UserInfoService(), mock(UserRepository.class), "https://auth.test");
+                new UserInfoService(), mock(UserRepository.class), dpopVerifier(), "https://auth.test");
 
-        assertThatThrownBy(() -> controller.userinfo("Bearer garbage"))
+        assertThatThrownBy(() -> controller.userinfo(request(), "Bearer garbage", null))
                 .isInstanceOfSatisfying(OAuthException.class,
                         e -> assertThat(e.errorCode()).isEqualTo(OAuthErrorCode.INVALID_TOKEN));
+    }
+
+    /**
+     * A verifier wired to a replay store that accepts everything: these tests are about the
+     * controller's behaviour, and DPoP proof validation itself is covered in auth-jwt.
+     */
+    private static DPoPVerifier dpopVerifier() {
+        return new DPoPVerifier(new DPoPProofValidator(Clock.systemUTC()), (jwtId, ttl) -> true,
+                "https://auth.test");
+    }
+
+    /** Only consulted for a DPoP-bound token; an unbound one never reaches it. */
+    private static HttpServletRequest request() {
+        HttpServletRequest request = mock(HttpServletRequest.class);
+        when(request.getMethod()).thenReturn("GET");
+        return request;
     }
 }

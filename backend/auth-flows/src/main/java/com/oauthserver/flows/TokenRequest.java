@@ -9,6 +9,9 @@ public record TokenRequest(
         String redirectUri,
         String codeVerifier,
         String refreshToken,
-        String scope
+        String scope,
+        /** RFC 9449 {@code cnf.jkt} of the key the client proved it holds, or {@code null} when
+         *  the client asked for a plain bearer token. */
+        String dpopKeyThumbprint
 ) {
 }

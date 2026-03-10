@@ -13,7 +13,11 @@ public enum OAuthErrorCode {
     SERVER_ERROR("server_error", 500),
     TEMPORARILY_UNAVAILABLE("temporarily_unavailable", 503),
     /** RFC 6750 §3.1 (Bearer Token Usage) — token missing/invalid/expired/revoked on /userinfo. */
-    INVALID_TOKEN("invalid_token", 401);
+    INVALID_TOKEN("invalid_token", 401),
+    /** RFC 9449 §5.2 — the DPoP proof is absent, malformed, or does not match the request or
+     *  the token it was presented with. Distinct from invalid_request so a client can tell
+     *  "retry with a fresh proof" apart from "your request was wrong". */
+    INVALID_DPOP_PROOF("invalid_dpop_proof", 400);
 
     private final String wireValue;
     private final int defaultHttpStatus;
