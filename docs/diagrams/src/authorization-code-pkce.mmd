@@ -1,0 +1,26 @@
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant C as Client (SPA)
+    participant S as Auth Server
+    participant D as Postgres / Valkey
+
+    C->>C: generate code_verifier<br/>code_challenge = SHA256(code_verifier)
+    C->>U: redirect to /authorize?...&code_challenge&state
+    U->>S: GET /authorize
+    S->>S: validate client_id, redirect_uri,<br/>response_type, scope, PKCE (pipeline)
+    S->>D: start authorization session
+    S-->>U: 302 /login?session=...
+    U->>S: POST /login (username, password)
+    S->>D: verify Argon2id hash,<br/>check lockout (Valkey)
+    S-->>U: 302 /consent?session=...
+    U->>S: POST /consent (approved=true)
+    S->>D: issue authorization code<br/>(hashed, single-use, 60s TTL)
+    S-->>U: 302 redirect_uri?code&state&iss
+    U->>C: authorization code
+    C->>S: POST /token<br/>code + code_verifier (no client_secret)
+    S->>S: code_challenge == SHA256(code_verifier) ?
+    S->>D: atomically consume code, issue tokens
+    S-->>C: access_token (JWT) + refresh_token (opaque) + id_token
+    C->>S: GET /userinfo (Bearer access_token)
+    S-->>C: claims

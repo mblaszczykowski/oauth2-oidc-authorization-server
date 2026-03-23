@@ -1,0 +1,20 @@
+sequenceDiagram
+    autonumber
+    participant C as Client (holds private key)
+    participant S as Auth Server
+    participant R as Resource endpoint (/userinfo)
+    participant V as Valkey (jti replay cache)
+
+    C->>C: generate ephemeral keypair<br/>build DPoP proof JWT (htm, htu, iat, jti, jwk)
+    C->>S: POST /token (+ DPoP proof header)
+    S->>S: verify proof signature against embedded jwk
+    S->>S: bind access_token: cnf.jkt = thumbprint(jwk)
+    S-->>C: DPoP-bound access_token + refresh_token
+
+    C->>C: build a NEW DPoP proof for this request<br/>(htm, htu, iat, jti, ath = hash(access_token))
+    C->>R: GET /userinfo<br/>Authorization: DPoP token<br/>DPoP: proof
+    R->>V: SET jti NX (reject if already seen)
+    R->>R: verify proof signature,<br/>thumbprint(jwk) == token.cnf.jkt ?
+    R-->>C: 200 claims
+
+    Note over R: A stolen access_token replayed as plain<br/>"Bearer" is refused — binding is enforced<br/>by the token, not opt-in by the caller

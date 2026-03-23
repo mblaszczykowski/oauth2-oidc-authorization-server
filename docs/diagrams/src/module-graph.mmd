@@ -1,0 +1,46 @@
+flowchart TB
+    subgraph domain["Domain core — zero framework dependencies"]
+        core["auth-core<br/>models + repository ports"]
+    end
+
+    subgraph crosscutting["Crypto"]
+        jwt["auth-jwt<br/>JWT sign/verify, JWKS, key rotation"]
+    end
+
+    subgraph appLayer["Application / domain services"]
+        pipeline["auth-pipeline<br/>Chain of Responsibility<br/>/authorize validation"]
+        flows["auth-flows<br/>Strategy + Template Method<br/>grant types, authorize lifecycle"]
+        oidc["auth-oidc<br/>ID Token, /userinfo, discovery"]
+    end
+
+    subgraph adapters["Adapters"]
+        persistence["auth-persistence<br/>Postgres + Valkey"]
+        web["auth-web<br/>REST controllers, Security, rate limiting"]
+        admin["auth-admin-api<br/>REST + SSE for the admin panel"]
+    end
+
+    subgraph root["Composition root"]
+        app["auth-app<br/>main class, wiring, application.yml"]
+    end
+
+    jwt --> core
+    pipeline --> core
+    flows --> core
+    flows --> jwt
+    oidc --> core
+    oidc --> jwt
+    persistence --> core
+    web --> core
+    web --> pipeline
+    web --> flows
+    web --> oidc
+    web --> jwt
+    admin --> core
+    app --> core
+    app --> jwt
+    app --> pipeline
+    app --> flows
+    app --> oidc
+    app --> persistence
+    app --> web
+    app --> admin

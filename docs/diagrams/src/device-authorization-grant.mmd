@@ -1,0 +1,23 @@
+sequenceDiagram
+    autonumber
+    participant Dev as Device (no browser)
+    actor U as User
+    participant Br as User's phone/laptop browser
+    participant S as Auth Server
+
+    Dev->>S: POST /device_authorization (client_id)
+    S-->>Dev: device_code, user_code, verification_uri, interval
+
+    Dev->>U: display user_code + verification_uri
+    U->>Br: open verification_uri, type user_code
+    Br->>S: login + consent (same screens as /authorize)
+    Br->>S: approve
+
+    loop every `interval` seconds
+        Dev->>S: POST /token grant_type=device_code
+        S-->>Dev: authorization_pending
+    end
+    Dev->>S: POST /token grant_type=device_code
+    S-->>Dev: access_token + refresh_token
+
+    Note over Dev,S: also returns slow_down (interval too fast),<br/>expired_token, or access_denied

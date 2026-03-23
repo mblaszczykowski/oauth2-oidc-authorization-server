@@ -1,0 +1,21 @@
+sequenceDiagram
+    autonumber
+    participant C as Legitimate client
+    participant A as Attacker (stole token A)
+    participant S as Auth Server
+    participant D as Postgres
+
+    C->>S: POST /token grant_type=refresh_token (token A)
+    S->>D: SELECT ... FOR UPDATE (token A)
+    S->>D: mark A used, insert token B (same family_id)
+    S-->>C: access_token + refresh_token B
+
+    A->>S: POST /token grant_type=refresh_token (token A, already used)
+    S->>D: SELECT ... FOR UPDATE (token A) -> used = true
+    S->>D: revoke ENTIRE family (A, B, ...) [independent transaction]
+    S->>S: publish ReuseDetected event
+    S-->>A: invalid_grant (identical response to "unknown token")
+
+    C->>S: POST /token grant_type=refresh_token (token B)
+    Note over C,S: B was revoked as part of the family —<br/>the legitimate client is logged out too
+    S-->>C: invalid_grant

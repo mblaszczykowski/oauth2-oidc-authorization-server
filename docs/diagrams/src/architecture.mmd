@@ -1,0 +1,26 @@
+flowchart LR
+    user(("User"))
+
+    subgraph frontend["Frontend — React 19 + Vite"]
+        demo["Acme Notes<br/>demo-client SPA · :5174<br/>(public client, PKCE)"]
+        console["MyAuth Console<br/>admin SPA · :5173<br/>(public client, PKCE, admin scope)"]
+    end
+
+    subgraph server["Authorization Server — Spring Boot 4.1 · :8080"]
+        endpoints["/authorize · /login · /consent<br/>/token · /userinfo · /par<br/>/device_authorization · /admin/**<br/>/.well-known/openid-configuration"]
+    end
+
+    subgraph stores["Data stores"]
+        pg[("PostgreSQL 17<br/>clients · users · tokens<br/>consents · audit_events")]
+        redis[("Valkey 8<br/>authz sessions · rate limits<br/>revocation · PAR · device codes")]
+    end
+
+    obs["Prometheus / Grafana<br/>/actuator/prometheus"]
+
+    user --> demo
+    user --> console
+    demo -- "Authorization Code + PKCE<br/>/userinfo (Bearer)" --> endpoints
+    console -- "Authorization Code + PKCE<br/>/admin/** (Bearer, admin scope)" --> endpoints
+    endpoints --> pg
+    endpoints --> redis
+    endpoints -. metrics .-> obs
