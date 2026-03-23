@@ -25,32 +25,28 @@ import java.time.Instant;
  * because a device with no browser has no other channel to learn what the user did. §3.5's four
  * codes are produced below, in the one order that makes each of them mean what it says.
  *
- * <h2>PKCE does not apply here, and that is not an oversight</h2>
- * PKCE is mandatory for every client, public and confidential alike. It is enforced
- * in exactly two places, both of which belong to the authorization code grant:
- * {@code PkceValidationHandler}, which is a link in the {@code /authorize} chain, and
- * {@code AuthorizationCodeFlow.resolveGrant}, which verifies the {@code code_verifier} against
- * the challenge stored with the code. This flow goes through neither, so it is not accidentally
- * subject to PKCE — and it must not be, because PKCE has nothing to bind to here. What PKCE
- * defends is the front channel: the authorization code comes back through a browser redirect to
- * a {@code redirect_uri}, where another application on the same device can intercept it, and the
- * verifier proves the redemption comes from whoever started the request. RFC 8628 has no
- * redirect and no front channel at all — the device code never leaves the back channel, and
- * travels only over the same TLS connection that carried the client's authentication. Requiring
- * a {@code code_challenge} at {@code /device_authorization} would add a value with nothing to
- * protect and would make every conformant device client fail. The property PKCE would have
- * given us is provided instead by the device code being unguessable, single-use, short-lived,
- * and bound to the client that requested it (checked below).
- *
- * <h2>Which writes must survive the rejection</h2>
+ * <p>
+ * PKCE is mandatory for every client, public and confidential alike, but it is enforced in
+ * exactly two places, both belonging to the authorization code grant: {@code PkceValidationHandler},
+ * a link in the {@code /authorize} chain, and {@code AuthorizationCodeFlow.resolveGrant}, which
+ * verifies the {@code code_verifier} against the challenge stored with the code. This flow goes
+ * through neither, and must not, because PKCE has nothing to bind to here: what it defends is the
+ * front channel, where the authorization code comes back through a browser redirect and another
+ * application on the same device could intercept it, with the verifier proving the redemption
+ * comes from whoever started the request. RFC 8628 has no redirect and no front channel — the
+ * device code never leaves the back channel, over the same TLS connection that carried the
+ * client's authentication — so requiring a {@code code_challenge} at
+ * {@code /device_authorization} would protect nothing and break every conformant device client.
+ * The property PKCE would have given us instead comes from the device code being unguessable,
+ * single-use, short-lived, and bound to the client that requested it (checked below).
+ * <p>
  * {@code issueTokens} is {@code @Transactional} and this flow throws on nearly every call, so
- * the question — "does this write still make sense if the request gets rejected?" — has to
- * be asked of each one. Both are Valkey writes: recording the poll and consuming the device
- * code. Both answers are yes, and both get it for free, because Valkey is not enrolled in the
- * JDBC transaction. That is worth stating rather than assuming: a rolled-back poll record would
- * make {@code slow_down} unenforceable (every rejection would erase the evidence of the poll
- * that caused it), and a rolled-back consumption would make the device code reusable after a
- * failed exchange — the same hazard {@code consumeByCodeHash} guards against by running as
+ * each write inside it has to keep making sense after a rejection. Both writes here are to
+ * Valkey — recording the poll and consuming the device code — and both do, for free, because
+ * Valkey is not enrolled in the JDBC transaction: a rolled-back poll record would make
+ * {@code slow_down} unenforceable, since every rejection would erase the evidence of the poll
+ * that caused it, and a rolled-back consumption would make the device code reusable after a
+ * failed exchange, the same hazard {@code consumeByCodeHash} guards against by running as
  * {@code REQUIRES_NEW}.
  */
 // Not "final" — see the comment in AuthorizationCodeFlow (CGLIB proxy for @Transactional).

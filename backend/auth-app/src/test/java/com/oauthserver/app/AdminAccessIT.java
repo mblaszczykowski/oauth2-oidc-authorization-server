@@ -30,13 +30,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  * {@code /authorize -> /login -> /consent -> /token} flow as any other client and presenting
  * the resulting access token.
  * <p>
- * The two negative cases are the point of the design, and neither is redundant:
- * <ul>
- *   <li>an admin-scoped token for a user WITHOUT the role is refused — otherwise any user could
- *       consent to an admin-scoped client and become an administrator;</li>
- *   <li>a token for the admin user WITHOUT the admin scope is refused — otherwise any client
- *       that administrator ever signed into could act with their full authority.</li>
- * </ul>
+ * The two negative cases are the point of the design, and neither is redundant: an admin-scoped
+ * token for a user without the role is refused, or any user could consent to an admin-scoped
+ * client and become an administrator; a token for the admin user without the admin scope is
+ * refused, or any client that administrator ever signed into could act with their full authority.
  */
 @Testcontainers
 @ActiveProfiles("demo")

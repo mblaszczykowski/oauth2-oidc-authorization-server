@@ -42,8 +42,7 @@ public class UserInfoController {
         try {
             Set<String> scope = Scopes.parse(claims.getStringClaim("scope"));
             // OIDC Core §5.3.1: /userinfo is an OpenID Connect resource, so a token without
-            // `openid` is not entitled to it — a token with only `profile` used to get claims
-            // here regardless.
+            // `openid` is not entitled to it, even if it carries `profile` or other scopes.
             if (!scope.contains("openid")) {
                 throw new OAuthException(OAuthErrorCode.INVALID_TOKEN, "Token is missing the openid scope");
             }

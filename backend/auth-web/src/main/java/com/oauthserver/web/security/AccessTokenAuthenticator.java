@@ -15,9 +15,9 @@ import org.springframework.stereotype.Component;
  * <p>
  * Everything an endpoint must check before believing a token lives here, in one order, once:
  * the scheme, the signature, the RFC 9068 type, and revocation. There are two callers today
- * ({@code /userinfo} and the {@code /admin/**} filter) and they used to be one; the moment there
- * were two, the checks needed a single home, because the failure mode of a second copy is not a
- * compile error but an endpoint that quietly enforces less than the other one.
+ * ({@code /userinfo} and the {@code /admin/**} filter), and keeping the checks in one place
+ * matters as soon as there's more than one: the failure mode of a second copy isn't a compile
+ * error, it's an endpoint that quietly enforces less than the other one.
  */
 @Component
 public class AccessTokenAuthenticator {

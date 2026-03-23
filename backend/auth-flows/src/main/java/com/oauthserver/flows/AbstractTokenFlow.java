@@ -48,12 +48,11 @@ public abstract class AbstractTokenFlow<C, P> implements TokenGrantStrategy {
     }
 
     /**
-     * Formal validation, client authentication, and FETCHING/CONSUMING the resource (the
+     * Formal validation, client authentication, and fetching/consuming the resource (the
      * code, the refresh token). The name says "resolve", not "validate", because this step
-     * has SIDE EFFECTS: it burns a one-time authorization code and takes out a row lock held
-     * until the end of the transaction. The previous name implied a side-effect-free method —
-     * and that exact assumption caused a bug where rejecting the request undid the code's
-     * consumption.
+     * has side effects: it burns a one-time authorization code and takes out a row lock held
+     * until the end of the transaction. A name implying otherwise would invite code that undoes
+     * that consumption when it rejects the request.
      */
     protected abstract C resolveGrant(TokenRequest request);
 

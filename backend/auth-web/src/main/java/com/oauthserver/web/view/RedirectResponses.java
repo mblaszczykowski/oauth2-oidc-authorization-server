@@ -11,18 +11,13 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * The only place that builds a redirect back to the OAuth client. There are two ways to get this
- * wrong at once, which is why it lives in exactly one place:
- * <ul>
- *   <li>not encoding query values lets a {@code state} containing a space or a quote (both
- *       allowed by RFC 6749 §A.5: {@code VSCHAR = %x20-7E}) blow up {@code URI.create()} with a
- *       500 — and if that happens after the code was already saved and the session deleted,
- *       the user can't even retry;</li>
- *   <li>calling {@code .encode()} on the whole URI instead double-encodes a registered
- *       redirect_uri that already contains percent signs ({@code %20} → {@code %2520}).</li>
- * </ul>
- * The correct shape is: encode each <em>value</em> individually, and leave the base URI
- * untouched ({@code build(true)} = "components are already encoded").
+ * The only place that builds a redirect back to the OAuth client. Not encoding query values lets
+ * a {@code state} containing a space or a quote (both allowed by RFC 6749 §A.5:
+ * {@code VSCHAR = %x20-7E}) blow up {@code URI.create()} with a 500 — unrecoverable if it happens
+ * after the code was already saved and the session deleted. Calling {@code .encode()} on the
+ * whole URI instead double-encodes a registered redirect_uri that already contains percent signs
+ * ({@code %20} → {@code %2520}). The correct shape is: encode each <em>value</em> individually,
+ * and leave the base URI untouched ({@code build(true)} = "components are already encoded").
  * <p>
  * Every authorization response also carries {@code iss} (RFC 9207). A client registered with
  * more than one authorization server cannot otherwise tell which of them a redirect came from,

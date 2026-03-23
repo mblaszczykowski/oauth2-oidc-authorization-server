@@ -8,12 +8,11 @@ import tools.jackson.databind.module.SimpleModule;
 import tools.jackson.databind.ser.std.StdSerializer;
 
 /**
- * Protocol enums serialize as their wire value, not the Java constant name.
- * <p>
- * The console used to show {@code AUTHORIZATION_CODE} where an OAuth reader expects
- * {@code authorization_code} — and client registration already ACCEPTED the wire value
- * ({@code GrantType.fromWireValue}), so the API was asymmetric: it accepted one shape and
- * returned another.
+ * Protocol enums serialize as their wire value, not the Java constant name: without this,
+ * {@code GrantType} and {@code TokenEndpointAuthMethod} would come back as
+ * {@code AUTHORIZATION_CODE} where an OAuth reader expects {@code authorization_code}, even
+ * though client registration already accepts the wire value ({@code GrantType.fromWireValue}) —
+ * an API that takes one shape and returns another.
  * <p>
  * This is configured here rather than as {@code @JsonValue} on the enum because
  * {@code auth-core} deliberately imports no framework at all.

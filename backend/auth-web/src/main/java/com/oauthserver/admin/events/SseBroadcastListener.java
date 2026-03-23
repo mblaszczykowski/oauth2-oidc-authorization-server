@@ -17,18 +17,11 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * Observer, the second (audit-independent) listener of the same {@link AuthEvent} — pushes
  * events live to connected SSE clients (the console dashboard).
  * <p>
- * {@code AFTER_COMMIT} + {@code @Async} are critical here, not cosmetic. Previously
- * {@code @EventListener} ran synchronously, ON THE TOKEN-ISSUING THREAD and INSIDE its
- * transaction, which caused three separate problems:
- * <ol>
- *   <li>{@code emitter.send()} throws {@code IllegalStateException} (not {@code IOException})
- *       when the emitter is already closed — and we only caught {@code IOException}. Closing
- *       a browser tab at the wrong moment turned a legitimate token exchange into a 500.</li>
- *   <li>{@code send()} blocks: a slow SSE consumer stalled token issuance while holding the
- *       {@code SELECT ... FOR UPDATE} lock on the refresh token row.</li>
- *   <li>The broadcast ran BEFORE the commit, so the dashboard could show an event from a
- *       transaction that ultimately never committed.</li>
- * </ol>
+ * {@code AFTER_COMMIT} + {@code @Async} matter here, not cosmetic: running on the token-issuing
+ * thread and inside its transaction would let a closed emitter's {@code IllegalStateException}
+ * surface as a 500 from an otherwise successful token exchange, let a slow SSE consumer stall
+ * token issuance while holding the {@code SELECT ... FOR UPDATE} lock on the refresh token row,
+ * and let the dashboard show an event from a transaction that never actually committed.
  * {@code fallbackExecution = true} preserves behavior for events published outside a
  * transaction (e.g. key rotation from the scheduler).
  */

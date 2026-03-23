@@ -29,8 +29,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
         }
     }
 
-    // EXACT match, not prefix: with startsWith("/token"), /token/introspect and /token/revoke
-    // used to fall into the /token bucket and share its budget (and so would /tokenfoo).
+    // Exact match, not prefix — startsWith("/token") would put /token/introspect,
+    // /token/revoke, and /tokenfoo into the /token bucket, sharing its budget instead of
+    // getting their own.
     private static final List<Rule> RULES = List.of(
             new Rule("/token", 30, Duration.ofMinutes(1)),
             new Rule("/token/introspect", 60, Duration.ofMinutes(1)),
@@ -41,8 +42,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
             // way none of the other endpoints' inputs are, so it gets the tightest budget here:
             // without one, the whole user-code space is walkable from a single host.
             new Rule("/device", 20, Duration.ofMinutes(1)),
-            // /login wasn't rate-limited at all: lockout is per-username, so one password
-            // sprayed across thousands of logins sailed through with zero throttling.
+            // /login needs its own limit because lockout is keyed per-username: without this,
+            // a password sprayed across thousands of usernames from one host hits no throttling.
             new Rule("/login", 20, Duration.ofMinutes(1)));
 
     private final BucketStore bucketStore;
@@ -64,10 +65,10 @@ public class RateLimitFilter extends OncePerRequestFilter {
             return;
         }
 
-        // Both dimensions, not either/or: client_id is UNAUTHENTICATED at this point and fully
-        // controlled by the caller, so a random client_id per request produced a fresh bucket
-        // every time — the limit on /token was effectively unbounded. The per-IP bucket is
-        // ALWAYS consulted; the per-client bucket only narrows it further.
+        // Both dimensions, not either/or: client_id is unauthenticated at this point and fully
+        // controlled by the caller, so relying on it alone would let a random client_id per
+        // request draw a fresh bucket every time, making the limit effectively unbounded. The
+        // per-IP bucket is always consulted; the per-client bucket only narrows it further.
         ConsumptionProbe byIp = bucketStore.tryConsume(key(rule, "ip", clientIp(request)), rule.configuration());
         if (!byIp.isConsumed()) {
             tooManyRequests(response, byIp);
@@ -105,7 +106,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
     }
 
     /**
-     * Exclusively {@code request.getRemoteAddr()} — DELIBERATELY without X-Forwarded-For. That
+     * Exclusively {@code request.getRemoteAddr()} — deliberately without X-Forwarded-For. That
      * header is set by the calling client, so without deploying behind a trusted reverse proxy
      * (which would overwrite it) any caller could set an arbitrary value, bypassing the rate
      * limit while also growing the cache with phantom keys. Deploying behind a load balancer

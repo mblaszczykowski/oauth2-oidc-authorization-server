@@ -65,14 +65,14 @@ public class ClientRedirectUriCorsConfigurationSource implements CorsConfigurati
             return configuration(clientOrigins(), List.of("GET", "POST", "OPTIONS"));
         }
         // null = no CORS. /authorize, /login and /consent are browser navigations, not XHR;
-        // this same configuration used to apply to ALL paths, so any registered client's origin
-        // could also script /admin/**.
+        // applying this same configuration to every path would let any registered client's
+        // origin also script /admin/**.
         return null;
     }
 
     private CorsConfiguration configuration(List<String> origins, List<String> methods) {
         CorsConfiguration config = new CorsConfiguration();
-        // setAllowedOrigins, not setAllowedOriginPatterns: these are EXACT origins, and the
+        // setAllowedOrigins, not setAllowedOriginPatterns: these are exact origins, and the
         // "Patterns" variant interprets '*', so a misconfigured CONSOLE_ORIGIN or redirect_uri
         // containing an asterisk would silently turn an exact match into a wildcard.
         config.setAllowedOrigins(origins);

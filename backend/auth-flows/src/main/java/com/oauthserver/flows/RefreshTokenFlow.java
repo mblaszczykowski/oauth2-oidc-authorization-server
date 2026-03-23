@@ -74,10 +74,10 @@ public class RefreshTokenFlow extends AbstractTokenFlow<RefreshTokenFlowContext,
 
         Instant now = clock.instant();
         if (stored.revoked()) {
-            // Reuse detection ONLY for a token that had a successor. A token revoked via
+            // Reuse detection only for a token that had a successor: a token revoked via
             // logout or by an admin is normal client behavior (a stale tab retries the
-            // request), not theft — previously every such case emitted a false ReuseDetected
-            // alarm and overwrote the honest revoked_reason.
+            // request), not theft, and treating it as reuse would emit a false ReuseDetected
+            // alarm and overwrite the honest revoked_reason.
             if (stored.revokedReason() == null || stored.revokedReason() == RevocationReason.ROTATED) {
                 handleReuse(client, stored, now);
             }

@@ -70,10 +70,8 @@ public class ConsentController {
         }
         AuthorizationSession authzSession = maybeSession.get();
 
-        // CRITICAL: GET checked this, POST didn't. A CSRF token is issued to anyone who does a
-        // GET, so "POST requires CSRF, therefore must already be logged in" was flawed
-        // reasoning — you could reach here without logging in, with the only defense being the
-        // NOT NULL constraint on user_id in the database.
+        // A CSRF token is issued to anyone who does a GET, so it says nothing about whether the
+        // caller is authenticated — this has to be checked directly, on POST just as on GET.
         if (!authzSession.isAuthenticated()) {
             return ResponseEntity.status(HttpStatus.FOUND).location(URI.create("/login?session=" + session)).build();
         }

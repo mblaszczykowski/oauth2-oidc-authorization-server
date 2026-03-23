@@ -59,11 +59,11 @@ public class KeyRotationScheduler implements InitializingBean {
     }
 
     /**
-     * Postgres advisory lock instead of ShedLock — zero new dependencies, and it's enough:
-     * with multiple instances, each one used to fire the same cron, so N new ACTIVE keys got
-     * created, of which one was then degraded.
+     * Postgres advisory lock instead of ShedLock — zero new dependencies, and it's enough: with
+     * multiple instances, each one firing the same cron unguarded would create N new ACTIVE keys,
+     * of which only one should end up correctly degraded.
      * <p>
-     * A session-level lock (not {@code _xact_}) held explicitly on a SINGLE connection via
+     * A session-level lock (not {@code _xact_}) held explicitly on a single connection via
      * {@link ConnectionCallback}: {@code pg_try_advisory_xact_lock} would release immediately,
      * because without a surrounding transaction every JdbcTemplate query is its own autocommit,
      * and two separate calls have no guarantee of landing on the same pooled connection.

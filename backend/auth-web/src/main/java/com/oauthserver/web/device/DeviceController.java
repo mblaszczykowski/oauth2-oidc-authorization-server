@@ -24,17 +24,14 @@ import java.util.Optional;
  * with {@code /login} and {@code /consent} this controller is HTTP only — it parses a form,
  * asks {@link DeviceVerificationService}, and renders; every decision lives in the domain layer.
  * <p>
- * <b>Why the code and the credentials are on one form.</b> {@code /login} exists to authenticate
- * for a specific {@code /authorize} session and redirects to {@code /consent} when it succeeds,
- * which issues an authorization code and 302s to the client's {@code redirect_uri} — a device
- * authorization has neither, so it cannot borrow that page. And this design deliberately does
- * not model a persistent browser session (see {@code LoginController}), so there is no signed-in
- * user to inherit from a previous request: the credentials have to arrive with the code.
- * <b>The mechanism is still the shared one</b> — {@code UserAuthenticator}, hence the same
- * lockout, the same constant-time comparison and the same LoginSucceeded/LoginFailed events —
- * and the authenticated session is the device authorization's own
- * {@code userId}/{@code authenticatedAt}, checked with {@code isAuthenticated()} the way
- * {@code ConsentController} checks it.
+ * The code and the credentials arrive on one form because {@code /login} exists to authenticate
+ * for a specific {@code /authorize} session and redirects to {@code /consent}, which a device
+ * authorization has neither of, and because this design deliberately does not model a persistent
+ * browser session, so there is no signed-in user to inherit from a previous request. The
+ * authentication mechanism itself is still the shared {@code UserAuthenticator} — same lockout,
+ * same constant-time comparison, same LoginSucceeded/LoginFailed events — with the authenticated
+ * session held on the device authorization's own {@code userId}/{@code authenticatedAt}, checked
+ * with {@code isAuthenticated()} the way {@code ConsentController} checks it.
  * <p>
  * EVERY dynamic value below goes through {@link SimplePage#esc} — client names and scope names
  * come from a client registration, i.e. from outside this code, and this page holds both the

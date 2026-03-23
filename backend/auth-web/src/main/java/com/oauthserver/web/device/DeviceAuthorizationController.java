@@ -19,7 +19,7 @@ import java.util.Map;
  * {@code TokenController} makes, so a device authenticates with
  * client_secret_basic or client_secret_post exactly as it will a moment later at
  * {@code /token} — §3.1 requires precisely that, and a second, subtly different parser here is
- * how the three copies this method used to have ended up disagreeing (see the comment on
+ * exactly the kind of drift a shared implementation exists to prevent (see the comment on
  * {@code ClientCredentials}).
  * <p>
  * Nothing in the response is a URI the caller supplied: {@code verification_uri} is built from

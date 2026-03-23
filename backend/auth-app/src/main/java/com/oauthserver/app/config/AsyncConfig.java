@@ -10,9 +10,9 @@ import java.util.concurrent.ThreadPoolExecutor;
 
 /**
  * Pool for the SSE broadcast. Deliberately small, with a {@code DiscardOldestPolicy}: dropping
- * a frame on the dashboard is always better than slowing down token issuance. The broadcast
- * used to run synchronously on the token-issuing thread, so a single slow SSE consumer could
- * stall {@code /token} — while holding a row lock at the same time.
+ * a frame on the dashboard is always better than slowing down token issuance. Running the
+ * broadcast synchronously on the token-issuing thread would let a single slow SSE consumer stall
+ * {@code /token} while it holds a row lock.
  */
 @Configuration
 @EnableAsync

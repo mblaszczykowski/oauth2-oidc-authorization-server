@@ -23,8 +23,9 @@ public class DiscoveryController {
         this.jwksService = jwksService;
     }
 
-    /** RFC 8414 §3 registers the /.well-known/oauth-authorization-server path; a pure-OAuth
-     *  client looking for metadata there used to get a 404, even though it's the same document. */
+    /** Both paths serve the same document: RFC 8414 §3 registers
+     *  /.well-known/oauth-authorization-server, and a pure-OAuth client looking for metadata
+     *  there shouldn't get a 404 just because it isn't asking the OIDC path. */
     @GetMapping({"/.well-known/openid-configuration", "/.well-known/oauth-authorization-server"})
     public ResponseEntity<Map<String, Object>> discovery() {
         return cacheable(discoveryDocumentService.document());

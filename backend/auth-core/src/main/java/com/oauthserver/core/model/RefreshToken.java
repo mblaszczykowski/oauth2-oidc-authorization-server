@@ -19,21 +19,20 @@ public record RefreshToken(
         UUID userId,
         Set<String> scope,
         Instant issuedAt,
-        /** The moment the FIRST token in the family was issued — copied on every rotation
+        /** The moment the first token in the family was issued — copied on every rotation
          *  (a deliberate denormalization), so the absolute 30-day limit can be enforced
          *  without an extra query. */
         Instant familyIssuedAt,
-        /** The moment of the ORIGINAL authentication — copied on every rotation, so the ID
+        /** The moment of the original authentication — copied on every rotation, so the ID
          *  Token issued on refresh carries the real auth_time (OIDC Core §12.2), not the
          *  moment of issuance. Without this, an RP enforcing max_age could be kept
          *  "freshly logged in" indefinitely.
          *  <p>
-         *  Declared BEFORE expiresAt to match the column order in refresh_tokens and every
-         *  construction site. It previously came after, and every one of the six callers passed
-         *  the two the other way round — so the values were written into each other's columns.
-         *  The adapter mapped them back symmetrically on read, which is why the flows behaved
-         *  correctly and nothing failed: the damage was confined to the stored rows, where
-         *  retention and any operator query read expires_at and got an authentication time. */
+         *  Declared before expiresAt to match the column order in refresh_tokens and every
+         *  construction site: swapping the two here would swap auth_time and expires_at into
+         *  each other's columns, which round-trips fine through the adapter on read (so the
+         *  flows themselves keep working) while corrupting what retention and any operator
+         *  query actually see. */
         Instant authTime,
         Instant expiresAt,
         boolean revoked,

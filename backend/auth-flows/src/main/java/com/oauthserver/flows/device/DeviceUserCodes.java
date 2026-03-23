@@ -7,22 +7,21 @@ import java.util.Locale;
  * The user code from RFC 8628 §3.2 — the string a television prints and a human retypes on a
  * phone. Every property here is driven by that one sentence.
  * <p>
- * <b>The alphabet.</b> 20 upper-case letters with every pair that survives a bad screen, a
- * camera phone or sloppy handwriting removed: no {@code O} (zero), no {@code I} or {@code L}
- * (one), no {@code S} (five), no {@code Z} (two), and no digits at all, so none of those pairs
- * can even arise. {@code U} is dropped as well, because it and {@code V} are the same glyph in
- * a condensed font. RFC 8628 §6.1 suggests exactly this kind of reduced set; the cost of a
- * mistyped character is a user who gives up, not a security event, but it is the failure mode
- * that actually happens.
+ * The alphabet is 20 upper-case letters with every pair that survives a bad screen, a camera
+ * phone or sloppy handwriting removed: no {@code O} (zero), no {@code I} or {@code L} (one), no
+ * {@code S} (five), no {@code Z} (two), and no digits at all, so none of those pairs can even
+ * arise. {@code U} is dropped too, since it and {@code V} are the same glyph in a condensed font
+ * — RFC 8628 §6.1 suggests exactly this kind of reduced set, because a mistyped character should
+ * cost a user giving up, not a security event.
  * <p>
- * <b>The length.</b> 8 characters is 20^8 ≈ 34.5 bits — far below a device code and
- * deliberately so, because nobody types 256 bits off a screen. §5.1 is explicit that this is
- * only safe when guessing is throttled, which is why the verification endpoint has to be rate
- * limited and why the code dies with the 10-minute device authorization rather than lingering.
+ * The length, 8 characters, is 20^8 ≈ 34.5 bits — far below a device code, and deliberately so,
+ * because nobody types 256 bits off a screen. §5.1 is explicit that this is only safe when
+ * guessing is throttled, which is why the verification endpoint is rate limited and why the code
+ * dies with the 10-minute device authorization rather than lingering.
  * <p>
- * <b>The dash.</b> Presentation only. It is inserted for the user and stripped again on the
- * way in, so a user who omits it, or types the code in lower case, still gets in — the store
- * only ever sees the normalized spelling.
+ * The dash is presentation only: inserted for the user and stripped again on the way in, so a
+ * user who omits it, or types the code in lower case, still gets in — the store only ever sees
+ * the normalized spelling.
  */
 public final class DeviceUserCodes {
 

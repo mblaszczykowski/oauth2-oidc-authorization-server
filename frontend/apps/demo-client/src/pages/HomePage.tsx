@@ -70,10 +70,9 @@ export function HomePage() {
       appendLog('info', 'POST /token (grant_type=refresh_token) — rotating…')
       const previous = tokens.refresh_token
       const next = await refreshTokens(previous)
-      // We stash the old token ONLY after a successful rotation. Previously this
-      // happened before the call, so a failed refresh left a token in storage that was
-      // STILL VALID — which meant the "theft simulation" would succeed and the app
-      // would wrongly accuse a working backend of an implementation bug.
+      // The old token is stashed only after a successful rotation — stashing it before the
+      // call would leave a still-valid token in storage on a failed refresh, making the
+      // "theft simulation" below succeed against a perfectly working backend.
       stashPreviousRefreshToken(previous)
       saveTokens(next)
       setTokens(next)

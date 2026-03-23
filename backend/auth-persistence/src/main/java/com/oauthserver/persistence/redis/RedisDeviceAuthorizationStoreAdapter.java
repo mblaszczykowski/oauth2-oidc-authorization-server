@@ -24,14 +24,11 @@ import java.util.function.Consumer;
  * {@link RedisAuthorizationSessionStoreAdapter}: flat fields, so HSET/HGETALL beats dragging
  * Jackson in for one small record.
  * <p>
- * Three keys per authorization, and each one exists for a reason:
- * <ul>
- *   <li>{@code device_auth:{hash}} — the record itself, keyed by the device code's SHA-256, so
- *       the polling client's secret is never a key name in a store an operator can list;</li>
- *   <li>{@code device_user_code:{code}} — the index the verification page resolves. The user
- *       types the short code, and only the device knows the long one;</li>
- *   <li>{@code device_poll:{hash}} — the poll gate, described on {@link #registerPoll}.</li>
- * </ul>
+ * Three keys per authorization: {@code device_auth:{hash}} is the record itself, keyed by the
+ * device code's SHA-256 so the polling client's secret is never a listable key name;
+ * {@code device_user_code:{code}} is the index the verification page resolves, since the user
+ * only ever types the short code; {@code device_poll:{hash}} is the poll gate described on
+ * {@link #registerPoll}.
  */
 @Component
 public class RedisDeviceAuthorizationStoreAdapter implements DeviceAuthorizationStore {

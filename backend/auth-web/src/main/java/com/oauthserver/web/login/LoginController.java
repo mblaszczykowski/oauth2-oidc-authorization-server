@@ -45,9 +45,8 @@ public class LoginController {
                                          @RequestParam String username,
                                          @RequestParam String password,
                                          CsrfToken csrfToken) {
-        // Session validated BEFORE rendering anything — the lockout branch used to render the
-        // form with an unverified `session` parameter, which was the only reflected XSS sink
-        // in this file.
+        // Session validated before rendering anything: every branch below echoes `session` back
+        // into the form, and an unverified value there would be a reflected-XSS sink.
         Optional<AuthorizationSession> authzSession = authorizationRequestService.findSession(session);
         if (authzSession.isEmpty()) {
             return SimplePage.sessionExpired();

@@ -34,15 +34,12 @@ import java.util.UUID;
  * carried no identity, so every administrative action landed in the audit trail attributed to
  * "whoever had the key". Rotating it meant redeploying every console.
  * <p>
- * Two independent conditions now have to hold, and they are not redundant:
- * <ul>
- *   <li>the token carries the {@code admin} scope — the USER agreed that THIS client may act
- *       administratively on their behalf;</li>
- *   <li>the token's subject holds {@link Role#ADMIN} — that user is actually an administrator.</li>
- * </ul>
- * Checking only the scope would let any user log into an admin-scoped client and be treated as
- * an admin. Checking only the role would let any client an administrator ever signed into wield
- * their full authority. Delegation and authority are different questions.
+ * Two independent conditions now have to hold, and they are not redundant: the token carries the
+ * {@code admin} scope, meaning the user agreed that this client may act administratively on
+ * their behalf, and the token's subject holds {@link Role#ADMIN}, meaning that user is actually
+ * an administrator. Checking only the scope would let any user log into an admin-scoped client
+ * and be treated as an admin. Checking only the role would let any client an administrator ever
+ * signed into wield their full authority. Delegation and authority are different questions.
  * <p>
  * Roles are read from the database on each request rather than trusted from a claim in the
  * token, so revoking someone's admin rights takes effect immediately instead of when their

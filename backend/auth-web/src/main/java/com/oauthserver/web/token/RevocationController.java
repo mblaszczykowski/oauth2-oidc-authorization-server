@@ -66,10 +66,9 @@ public class RevocationController {
         ClientCredentials credentials = ClientCredentials.resolve(authorizationHeader, clientIdParam, clientSecretParam);
         Client caller = clientAuthenticator.authenticateConfidential(credentials.clientId(), credentials.clientSecret());
 
-        // Deliberately findByTokenHash (WITHOUT FOR UPDATE) — revokeFamily() below runs in its
-        // own transaction (REQUIRES_NEW); holding a lock here on the same row would deadlock
-        // (this method used to call findByTokenHashForUpdate and the request would hang
-        // forever).
+        // Deliberately findByTokenHash, without FOR UPDATE — revokeFamily() below runs in its
+        // own transaction (REQUIRES_NEW), so holding a lock here on the same row would deadlock
+        // the request against itself.
         Optional<RefreshToken> asRefreshToken = refreshTokenRepository
                 .findByTokenHash(Hashes.hmacSha256Hex(tokenPepper, token));
         if (asRefreshToken.isPresent()) {

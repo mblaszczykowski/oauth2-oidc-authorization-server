@@ -10,11 +10,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Map;
 
 /**
- * Daily cleanup of expired data. Previously NOTHING in the system deleted a single row —
- * the repository had exactly two {@code @Scheduled} jobs, and both were about key rotation.
- * <p>
- * Advisory lock just like key rotation: with multiple instances, the purge should run once,
- * not N times in parallel.
+ * Daily cleanup of expired data, guarded by the same advisory-lock pattern as key rotation: with
+ * multiple instances, the purge should run once, not N times in parallel.
  */
 @Component
 public class RetentionScheduler {

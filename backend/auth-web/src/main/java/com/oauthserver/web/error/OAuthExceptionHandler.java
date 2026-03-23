@@ -87,9 +87,9 @@ public class OAuthExceptionHandler {
     }
 
     /**
-     * Last line of defense. An unexpected exception on an OAuth endpoint used to come back in
-     * Boot's format and — worse — was NOT LOGGED ANYWHERE: a server_error went to the client
-     * and vanished without a trace. This was the biggest observability gap in the whole module.
+     * Last line of defense — without this, an unexpected exception on an OAuth endpoint would
+     * come back in Boot's default format and go entirely unlogged: a server_error reaching the
+     * client with no trace anywhere of what actually caused it.
      */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, String>> handleUnexpected(Exception e) {

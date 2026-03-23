@@ -33,8 +33,8 @@ export function useOAuthCallback({ config, storage, onSuccess }: OAuthCallbackOp
     exchangeStarted.current = true
 
     const params = new URLSearchParams(window.location.search)
-    // The code disappears from the address bar and history IMMEDIATELY, before anything
-    // else happens — previously it stayed there indefinitely on all four error paths.
+    // The code is cleared from the address bar and history immediately, before the exchange
+    // even starts — clearing it only on success would leave it there on every error path.
     window.history.replaceState(null, '', window.location.pathname)
 
     completeAuthorization(config, storage, params)
