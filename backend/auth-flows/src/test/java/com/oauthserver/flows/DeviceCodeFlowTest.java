@@ -81,7 +81,7 @@ class DeviceCodeFlowTest {
         KeyEncryptionService encryptionService = new AesGcmKeyEncryptionService(kek);
         keyRepository.save(new SigningKeyFactory(encryptionService, clock).generate(SigningAlgorithm.RS256));
         accessTokenIssuer = new AccessTokenIssuer(
-                new SigningKeyResolver(keyRepository, encryptionService, clock), "https://auth.test",
+                new SigningKeyResolver(keyRepository, encryptionService), "https://auth.test",
                 Duration.ofMinutes(10), clock);
         refreshTokenIssuer = new RefreshTokenIssuer(new InMemoryRefreshTokenRepository(), "pepper",
                 Duration.ofDays(14), Duration.ofDays(30), clock);
@@ -176,8 +176,7 @@ class DeviceCodeFlowTest {
         approve(deviceCode);
 
         // Valkey would normally have evicted it; the flow must not depend on that having
-        // happened yet, which is the same belt-and-braces check PushedAuthorizationRequestService
-        // makes against its own TTL.
+        // happened yet.
         assertThatThrownBy(() -> flowAt(NOW.plus(DEVICE_CODE_TTL).plusSeconds(1))
                 .issueTokens(poll("tv-client", deviceCode)))
                 .isInstanceOfSatisfying(DeviceGrantException.class, ex ->
@@ -292,7 +291,7 @@ class DeviceCodeFlowTest {
     /** The single place that knows {@code TokenRequest}'s shape. */
     private TokenRequest poll(String clientId, String deviceCode) {
         return new TokenRequest(GrantType.DEVICE_CODE.wireValue(), clientId, "secret",
-                null, null, null, null, deviceCode, null, null);
+                null, null, null, null, deviceCode, null);
     }
 
     private String startDeviceAuthorization(String clientId, String scope) {

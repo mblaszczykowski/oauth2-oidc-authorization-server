@@ -1,9 +1,7 @@
 package com.oauthserver.web.authorize;
 
 import com.oauthserver.core.exception.OAuthException;
-import com.oauthserver.core.model.PushedAuthorizationRequest;
 import com.oauthserver.flows.authorize.AuthorizationRequestService;
-import com.oauthserver.flows.authorize.PushedAuthorizationRequestService;
 import com.oauthserver.pipeline.AuthorizePipelineFactory;
 import com.oauthserver.pipeline.AuthorizeRequestContext;
 import com.oauthserver.pipeline.AuthorizeRequestHandler;
@@ -35,16 +33,13 @@ public class AuthorizeController {
 
     private final AuthorizeRequestHandler pipeline;
     private final AuthorizationRequestService authorizationRequestService;
-    private final PushedAuthorizationRequestService pushedAuthorizationRequestService;
     private final String issuer;
 
     public AuthorizeController(AuthorizePipelineFactory pipelineFactory,
                                 AuthorizationRequestService authorizationRequestService,
-                                PushedAuthorizationRequestService pushedAuthorizationRequestService,
                                 @Value("${oauth.issuer}") String issuer) {
         this.pipeline = pipelineFactory.build();
         this.authorizationRequestService = authorizationRequestService;
-        this.pushedAuthorizationRequestService = pushedAuthorizationRequestService;
         this.issuer = issuer;
     }
 
@@ -58,20 +53,10 @@ public class AuthorizeController {
             @RequestParam(value = "code_challenge", required = false) String codeChallenge,
             @RequestParam(value = "code_challenge_method", required = false) String codeChallengeMethod,
             @RequestParam(value = "nonce", required = false) String nonce,
-            @RequestParam(value = "request_uri", required = false) String requestUri,
             @RequestHeader(value = "Accept", required = false) String accept) {
 
-        AuthorizeRequestContext context;
-        try {
-            context = requestUri == null
-                    ? new AuthorizeRequestContext(clientId, redirectUri, responseType, scope, state,
-                            codeChallenge, codeChallengeMethod, nonce)
-                    : fromPushedRequest(requestUri, clientId);
-        } catch (OAuthException e) {
-            // A bad request_uri cannot be reported by redirecting: we have no validated
-            // redirect_uri to redirect to. Same rule as an unknown client_id (ADR-0004).
-            return nonRedirectableError(e, accept);
-        }
+        AuthorizeRequestContext context = new AuthorizeRequestContext(clientId, redirectUri, responseType, scope,
+                state, codeChallenge, codeChallengeMethod, nonce);
 
         try {
             pipeline.handle(context);
@@ -98,19 +83,6 @@ public class AuthorizeController {
         return ResponseEntity.status(HttpStatus.FOUND)
                 .location(URI.create("/login?session=" + sessionId))
                 .build();
-    }
-
-    /**
-     * RFC 9126: the pushed request replaces the query parameters wholesale. Anything else the
-     * client put in the URL alongside {@code request_uri} is ignored rather than merged — a
-     * merge would let the front channel alter parameters the client had already committed to
-     * over an authenticated back channel, which is the exact property PAR exists to provide.
-     */
-    private AuthorizeRequestContext fromPushedRequest(String requestUri, String clientId) {
-        PushedAuthorizationRequest pushed = pushedAuthorizationRequestService.consume(requestUri, clientId);
-        return new AuthorizeRequestContext(pushed.clientId(), pushed.redirectUri(), pushed.responseType(),
-                pushed.scope(), pushed.state(), pushed.codeChallenge(), pushed.codeChallengeMethod(),
-                pushed.nonce());
     }
 
     /**

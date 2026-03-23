@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { accessTokenExpiresAt, isAccessTokenExpiring, type TokenSet } from '@oauth-server/shared/oauth'
 
-/** The console's whole session gate — pre-flight renewal, the proactive timer that keeps
- *  the SSE stream alive — rests on this arithmetic, and it is the one part of auth.ts that
- *  can be exercised without a browser. */
+/** The console's whole session gate — whether a call renews before firing — rests on this
+ *  arithmetic, and it is the one part of auth.ts that can be exercised without a browser. */
 function tokenSet(overrides: Partial<TokenSet> = {}): TokenSet {
   return {
     access_token: 'header.payload.signature',

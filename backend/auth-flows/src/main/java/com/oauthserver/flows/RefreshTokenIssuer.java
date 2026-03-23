@@ -34,15 +34,14 @@ public final class RefreshTokenIssuer {
     }
 
     /** First token in a new family (e.g. from the authorization_code flow). */
-    IssuedRefreshToken issueNew(String clientId, UUID userId, Set<String> scope, Instant authTime,
-                                 String dpopKeyThumbprint) {
+    IssuedRefreshToken issueNew(String clientId, UUID userId, Set<String> scope, Instant authTime) {
         Instant now = clock.instant();
         String raw = Hashes.randomToken();
         String hash = Hashes.hmacSha256Hex(tokenPepper, raw);
         UUID familyId = UUID.randomUUID();
 
         RefreshToken token = new RefreshToken(UUID.randomUUID(), hash, familyId, null, clientId, userId,
-                scope, now, now, authTime, now.plus(idleTtl), false, null, dpopKeyThumbprint);
+                scope, now, now, authTime, now.plus(idleTtl), false, null);
         repository.save(token);
         return new IssuedRefreshToken(raw, token);
     }
@@ -60,7 +59,7 @@ public final class RefreshTokenIssuer {
         // authTime is copied, not refreshed: rotation is not a re-authentication.
         RefreshToken next = new RefreshToken(UUID.randomUUID(), hash, current.familyId(), current.id(),
                 current.clientId(), current.userId(), scope, now, current.familyIssuedAt(),
-                current.authTime(), expiresAt, false, null, current.dpopKeyThumbprint());
+                current.authTime(), expiresAt, false, null);
         repository.save(next);
         return new IssuedRefreshToken(raw, next);
     }

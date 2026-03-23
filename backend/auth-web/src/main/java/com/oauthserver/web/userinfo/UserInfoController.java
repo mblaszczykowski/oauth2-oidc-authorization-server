@@ -1,7 +1,6 @@
 package com.oauthserver.web.userinfo;
 
 import com.nimbusds.jwt.JWTClaimsSet;
-import jakarta.servlet.http.HttpServletRequest;
 import com.oauthserver.core.exception.OAuthErrorCode;
 import com.oauthserver.core.exception.OAuthException;
 import com.oauthserver.core.model.User;
@@ -36,10 +35,9 @@ public class UserInfoController {
 
     // OIDC Core 1.0 §5.3.1: the endpoint MUST support both GET and POST.
     @RequestMapping(value = "/userinfo", method = {RequestMethod.GET, RequestMethod.POST})
-    public Map<String, Object> userinfo(HttpServletRequest request,
-                                         @RequestHeader(value = "Authorization", required = false) String authorizationHeader,
-                                         @RequestHeader(value = "DPoP", required = false) String dpopProof) {
-        JWTClaimsSet claims = accessTokenAuthenticator.authenticate(request, authorizationHeader, dpopProof, "/userinfo");
+    public Map<String, Object> userinfo(
+            @RequestHeader(value = "Authorization", required = false) String authorizationHeader) {
+        JWTClaimsSet claims = accessTokenAuthenticator.authenticate(authorizationHeader);
 
         try {
             Set<String> scope = Scopes.parse(claims.getStringClaim("scope"));

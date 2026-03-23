@@ -77,7 +77,7 @@ public class ClientRedirectUriCorsConfigurationSource implements CorsConfigurati
         // containing an asterisk would silently turn an exact match into a wildcard.
         config.setAllowedOrigins(origins);
         config.setAllowedMethods(methods);
-        config.setAllowedHeaders(List.of("Content-Type", "Authorization", "DPoP", "X-XSRF-TOKEN"));
+        config.setAllowedHeaders(List.of("Content-Type", "Authorization", "X-XSRF-TOKEN"));
         config.setAllowCredentials(false);
         config.setMaxAge(300L);
         return config;

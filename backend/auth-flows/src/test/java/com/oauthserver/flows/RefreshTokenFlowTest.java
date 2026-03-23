@@ -67,7 +67,7 @@ class RefreshTokenFlowTest {
         SigningKeyFactory keyFactory = new SigningKeyFactory(encryptionService, clock);
         keyRepository.save(keyFactory.generate(com.oauthserver.core.model.SigningAlgorithm.RS256));
         AccessTokenIssuer accessTokenIssuer = new AccessTokenIssuer(
-                new SigningKeyResolver(keyRepository, encryptionService, clock), "https://auth.test", Duration.ofMinutes(10), clock);
+                new SigningKeyResolver(keyRepository, encryptionService), "https://auth.test", Duration.ofMinutes(10), clock);
         refreshTokenIssuer = new RefreshTokenIssuer(refreshTokenRepository, TOKEN_PEPPER,
                 Duration.ofDays(14), Duration.ofDays(30), clock);
 
@@ -79,12 +79,12 @@ class RefreshTokenFlowTest {
     }
 
     private TokenRequest refreshRequest(String rawToken) {
-        return new TokenRequest("refresh_token", client.clientId(), "secret123", null, null, null, rawToken, null, null, null);
+        return new TokenRequest("refresh_token", client.clientId(), "secret123", null, null, null, rawToken, null, null);
     }
 
     @Test
     void rotatesTokenOnSuccessfulUse() {
-        IssuedRefreshToken issued = refreshTokenIssuer.issueNew(client.clientId(), user.id(), Set.of("openid", "profile"), clock.instant(), null);
+        IssuedRefreshToken issued = refreshTokenIssuer.issueNew(client.clientId(), user.id(), Set.of("openid", "profile"), clock.instant());
 
         TokenResponse response = flow.issueTokens(refreshRequest(issued.rawValue()));
 
@@ -104,7 +104,7 @@ class RefreshTokenFlowTest {
 
     @Test
     void reusingRotatedTokenRevokesEntireFamilyAndEmitsReuseDetected() {
-        IssuedRefreshToken first = refreshTokenIssuer.issueNew(client.clientId(), user.id(), Set.of("openid"), clock.instant(), null);
+        IssuedRefreshToken first = refreshTokenIssuer.issueNew(client.clientId(), user.id(), Set.of("openid"), clock.instant());
         TokenResponse afterFirstRefresh = flow.issueTokens(refreshRequest(first.rawValue()));
         assertThat(afterFirstRefresh.refreshToken()).isNotBlank();
 
@@ -125,7 +125,7 @@ class RefreshTokenFlowTest {
 
     @Test
     void expiredTokenIsRejected() {
-        IssuedRefreshToken issued = refreshTokenIssuer.issueNew(client.clientId(), user.id(), Set.of("openid"), clock.instant(), null);
+        IssuedRefreshToken issued = refreshTokenIssuer.issueNew(client.clientId(), user.id(), Set.of("openid"), clock.instant());
         Clock later = Clock.offset(clock, Duration.ofDays(15)); // idleTtl = 14 days
 
         RefreshTokenFlow expiredFlow = flowWithClock(later);
@@ -136,9 +136,9 @@ class RefreshTokenFlowTest {
 
     @Test
     void scopeCannotBeWidenedOnRefresh() {
-        IssuedRefreshToken issued = refreshTokenIssuer.issueNew(client.clientId(), user.id(), Set.of("openid"), clock.instant(), null);
+        IssuedRefreshToken issued = refreshTokenIssuer.issueNew(client.clientId(), user.id(), Set.of("openid"), clock.instant());
         TokenRequest wider = new TokenRequest("refresh_token", client.clientId(), "secret123",
-                null, null, null, issued.rawValue(), null, "openid profile", null);
+                null, null, null, issued.rawValue(), null, "openid profile");
 
         assertThatThrownBy(() -> flow.issueTokens(wider))
                 .isInstanceOfSatisfying(OAuthException.class,

@@ -12,9 +12,7 @@ import com.oauthserver.core.port.SecretVerifier;
 import com.oauthserver.core.port.UserRepository;
 import com.oauthserver.flows.AccessTokenIssuer;
 import com.oauthserver.flows.AuthorizationCodeFlow;
-import com.oauthserver.core.port.PushedAuthorizationRequestStore;
 import com.oauthserver.flows.ClientAuthenticator;
-import com.oauthserver.flows.authorize.PushedAuthorizationRequestService;
 import com.oauthserver.flows.ClientCredentialsFlow;
 import com.oauthserver.flows.DefaultTokenGrantStrategyFactory;
 import com.oauthserver.flows.DeviceCodeFlow;
@@ -55,13 +53,6 @@ public class FlowsConfig {
     }
 
     @Bean
-    public PushedAuthorizationRequestService pushedAuthorizationRequestService(
-            ClientAuthenticator clientAuthenticator, PushedAuthorizationRequestStore store,
-            Clock clock, OAuthProperties properties) {
-        return new PushedAuthorizationRequestService(clientAuthenticator, store, clock, properties.parRequestTtl());
-    }
-
-    @Bean
     public AccessTokenIssuer accessTokenIssuer(SigningKeyResolver signingKeyResolver, OAuthProperties properties, Clock clock) {
         return new AccessTokenIssuer(signingKeyResolver, properties.issuer(), properties.accessTokenTtl(), clock);
     }
@@ -97,8 +88,7 @@ public class FlowsConfig {
                 accessTokenIssuer, refreshTokenIssuer, eventPublisher, properties.refreshTokenPepper(), clock);
     }
 
-    /** RFC 8628 §3.1–3.2 — the device-side half, and the back-channel counterpart to
-     *  {@link PushedAuthorizationRequestService}: the client is authenticated before anything
+    /** RFC 8628 §3.1–3.2 — the device-side half: the client is authenticated before anything
      *  reaches the user's browser. */
     @Bean
     public DeviceAuthorizationService deviceAuthorizationService(ClientAuthenticator clientAuthenticator,

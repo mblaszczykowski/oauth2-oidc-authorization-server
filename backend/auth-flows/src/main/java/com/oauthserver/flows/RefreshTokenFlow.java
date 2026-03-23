@@ -72,15 +72,6 @@ public class RefreshTokenFlow extends AbstractTokenFlow<RefreshTokenFlowContext,
             throw new OAuthException(OAuthErrorCode.INVALID_GRANT, "Token was issued for a different client");
         }
 
-        // RFC 9449 §5: a bound refresh token may only be exchanged by the holder of the key it
-        // was bound to. Without this the binding is escapable in one step — steal the refresh
-        // token, exchange it with no proof, receive a fresh UNBOUND access token.
-        if (stored.dpopKeyThumbprint() != null
-                && !stored.dpopKeyThumbprint().equals(request.dpopKeyThumbprint())) {
-            throw new OAuthException(OAuthErrorCode.INVALID_GRANT,
-                    "refresh_token is bound to a different DPoP key");
-        }
-
         Instant now = clock.instant();
         if (stored.revoked()) {
             // Reuse detection ONLY for a token that had a successor. A token revoked via
@@ -117,7 +108,7 @@ public class RefreshTokenFlow extends AbstractTokenFlow<RefreshTokenFlowContext,
             throw new OAuthException(OAuthErrorCode.INVALID_SCOPE, "Cannot widen scope when refreshing a token");
         }
 
-        return new RefreshTokenFlowContext(client, stored, requestedScope, request.dpopKeyThumbprint());
+        return new RefreshTokenFlowContext(client, stored, requestedScope);
     }
 
     /** Always ends in an exception — this method exists separately purely for readability. */
@@ -143,7 +134,7 @@ public class RefreshTokenFlow extends AbstractTokenFlow<RefreshTokenFlowContext,
     @Override
     protected TokenResponse buildTokens(User user, RefreshTokenFlowContext context) {
         SignedJwt accessToken = accessTokenIssuer.issue(user.id().toString(), context.client().clientId(),
-                context.scope(), context.dpopKeyThumbprint());
+                context.scope());
         // Rotate using the STORED scope, not the narrowed one from the request: RFC 6749 §6
         // only forbids widening. Narrowing the refresh token itself meant a single request
         // for a smaller scope permanently clipped the grant for the rest of the family's

@@ -44,7 +44,7 @@ class ClientCredentialsFlowTest {
         KeyEncryptionService encryptionService = new AesGcmKeyEncryptionService(kek);
         keyRepository.save(new SigningKeyFactory(encryptionService, clock).generate(com.oauthserver.core.model.SigningAlgorithm.RS256));
         AccessTokenIssuer accessTokenIssuer = new AccessTokenIssuer(
-                new SigningKeyResolver(keyRepository, encryptionService, clock), "https://auth.test", Duration.ofMinutes(10), clock);
+                new SigningKeyResolver(keyRepository, encryptionService), "https://auth.test", Duration.ofMinutes(10), clock);
 
         ClientAuthenticator clientAuthenticator = new ClientAuthenticator(clientRepository, new PlainSecretVerifier());
         publishedEvents = new ArrayList<>();
@@ -59,7 +59,7 @@ class ClientCredentialsFlowTest {
                 TokenEndpointAuthMethod.CLIENT_SECRET_BASIC, Instant.now(), Instant.now()));
 
         TokenResponse response = flow.issueTokens(
-                new TokenRequest("client_credentials", "service-client", "secret", null, null, null, null, null, "reports:read", null));
+                new TokenRequest("client_credentials", "service-client", "secret", null, null, null, null, null, "reports:read"));
 
         assertThat(response.accessToken()).isNotBlank();
         assertThat(response.refreshToken()).isNull();
@@ -80,7 +80,7 @@ class ClientCredentialsFlowTest {
                 TokenEndpointAuthMethod.NONE, Instant.now(), Instant.now()));
 
         assertThatThrownBy(() -> flow.issueTokens(
-                new TokenRequest("client_credentials", "public-client", null, null, null, null, null, null, null, null)))
+                new TokenRequest("client_credentials", "public-client", null, null, null, null, null, null, null)))
                 .isInstanceOfSatisfying(OAuthException.class,
                         ex -> assertThat(ex.errorCode()).isEqualTo(OAuthErrorCode.UNAUTHORIZED_CLIENT));
     }
@@ -92,7 +92,7 @@ class ClientCredentialsFlowTest {
                 TokenEndpointAuthMethod.CLIENT_SECRET_BASIC, Instant.now(), Instant.now()));
 
         assertThatThrownBy(() -> flow.issueTokens(
-                new TokenRequest("client_credentials", "service-client", "secret", null, null, null, null, null, "reports:write", null)))
+                new TokenRequest("client_credentials", "service-client", "secret", null, null, null, null, null, "reports:write")))
                 .isInstanceOfSatisfying(OAuthException.class,
                         ex -> assertThat(ex.errorCode()).isEqualTo(OAuthErrorCode.INVALID_SCOPE));
     }

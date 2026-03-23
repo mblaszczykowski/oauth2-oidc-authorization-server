@@ -59,18 +59,10 @@
             <version>1.85.2</version>
         </dependency>
         <dependency>
-            <!-- In-memory to start with (brute-force protection) — buckets per client_id/IP in a ConcurrentHashMap. Sufficient for
-                 a single instance, lettuce-backed for many — the choice is made in RateLimitConfig; described as the
-                 next step in the README, not something pretending to be production-ready already. -->
+            <!-- Brute-force protection (RateLimitFilter) — buckets per client_id/IP in memory,
+                 scoped to this single instance. -->
             <groupId>com.bucket4j</groupId>
             <artifactId>bucket4j_jdk17-core</artifactId>
-            <version>${bucket4j.version}</version>
-        </dependency>
-        <!-- Distributed rate limiting backed by Valkey: with multiple instances, an in-memory limit
-             multiplies by the number of replicas. -->
-        <dependency>
-            <groupId>com.bucket4j</groupId>
-            <artifactId>bucket4j_jdk17-lettuce</artifactId>
             <version>${bucket4j.version}</version>
         </dependency>
         <dependency>

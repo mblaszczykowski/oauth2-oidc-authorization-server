@@ -72,7 +72,7 @@ class AuthorizationCodeFlowTest {
         SigningKeyFactory keyFactory = new SigningKeyFactory(encryptionService, clock);
         keyRepository.save(keyFactory.generate(com.oauthserver.core.model.SigningAlgorithm.RS256));
         AccessTokenIssuer accessTokenIssuer = new AccessTokenIssuer(
-                new SigningKeyResolver(keyRepository, encryptionService, clock), "https://auth.test", Duration.ofMinutes(10), clock);
+                new SigningKeyResolver(keyRepository, encryptionService), "https://auth.test", Duration.ofMinutes(10), clock);
         RefreshTokenIssuer refreshTokenIssuer = new RefreshTokenIssuer(refreshTokenRepository, "pepper",
                 Duration.ofDays(14), Duration.ofDays(30), clock);
 
@@ -93,7 +93,7 @@ class AuthorizationCodeFlowTest {
 
     private TokenRequest tokenRequest(String code, String redirectUri, String codeVerifier) {
         return new TokenRequest("authorization_code", client.clientId(), "secret123",
-                code, redirectUri, codeVerifier, null, null, null, null);
+                code, redirectUri, codeVerifier, null, null, null);
     }
 
     @Test
@@ -148,7 +148,7 @@ class AuthorizationCodeFlowTest {
     void wrongClientSecretIsRejected() {
         issueCode(REDIRECT_URI, "raw-code-5");
         TokenRequest badAuth = new TokenRequest("authorization_code", client.clientId(), "totally-wrong",
-                "raw-code-5", REDIRECT_URI, CODE_VERIFIER, null, null, null, null);
+                "raw-code-5", REDIRECT_URI, CODE_VERIFIER, null, null, null);
 
         assertThatThrownBy(() -> flow.issueTokens(badAuth))
                 .isInstanceOfSatisfying(OAuthException.class,

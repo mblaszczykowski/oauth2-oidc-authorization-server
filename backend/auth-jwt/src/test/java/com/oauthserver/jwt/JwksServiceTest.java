@@ -51,7 +51,7 @@ class JwksServiceTest {
     void publishesActiveAndRetiringKeysButNotRetiredOnes() {
         SigningKey active = factory.generate(SigningAlgorithm.RS256);
         repository.save(active);
-        SigningKey retiring = factory.generate(SigningAlgorithm.ES256);
+        SigningKey retiring = factory.generate(SigningAlgorithm.RS256);
         repository.save(retiring);
         repository.updateStatus(retiring.kid(), SigningKeyStatus.RETIRING, Instant.parse("2026-08-24T10:00:00Z"));
 

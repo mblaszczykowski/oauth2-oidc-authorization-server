@@ -174,13 +174,9 @@ public class DeviceCodeFlow extends AbstractTokenFlow<DeviceCodeFlowContext, Use
         // this is the grant that most wants a refresh token — but handing one to a client
         // registered without refresh_token would create a credential it is not allowed to
         // redeem, which is worse than not having one.
-        // null binding: DPoP (RFC 9449) is not wired into this grant. The device polls the token
-        // endpoint from a machine that may have no key material set up, and RFC 8628 has no way
-        // to carry a proof through the user-facing half of the flow, so binding here would be
-        // half a guarantee. The other three grants bind normally.
         String refreshToken = context.client().supportsGrantType(GrantType.REFRESH_TOKEN)
                 ? refreshTokenIssuer.issueNew(context.client().clientId(), user.id(),
-                        authorization.requestedScope(), authorization.authenticatedAt(), null).rawValue()
+                        authorization.requestedScope(), authorization.authenticatedAt()).rawValue()
                 : null;
 
         publishTokenIssued(context.client().clientId(), user.id().toString(), accessToken.jwtId(),

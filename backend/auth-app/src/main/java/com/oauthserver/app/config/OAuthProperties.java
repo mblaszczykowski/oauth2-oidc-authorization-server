@@ -32,7 +32,6 @@ public record OAuthProperties(
         @NotNull Duration authorizationSessionTtl,
         @NotNull Duration authorizationCodeTtl,
         @NotNull Duration consentTtl,
-        @NotNull Duration parRequestTtl,
         /** RFC 8628 §3.2 {@code expires_in} — how long the device code AND the user code live.
          *  Longer than an authorization code by two orders of magnitude, because the clock is
          *  measuring a human walking to another device and typing eight characters. */
@@ -65,7 +64,6 @@ public record OAuthProperties(
         requirePositive("authorization-session-ttl", authorizationSessionTtl);
         requirePositive("authorization-code-ttl", authorizationCodeTtl);
         requirePositive("consent-ttl", consentTtl);
-        requirePositive("par-request-ttl", parRequestTtl);
         requirePositive("device-code-ttl", deviceCodeTtl);
         requirePositive("device-polling-interval", devicePollingInterval);
     }

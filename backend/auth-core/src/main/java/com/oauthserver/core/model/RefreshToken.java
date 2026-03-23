@@ -37,10 +37,7 @@ public record RefreshToken(
         Instant authTime,
         Instant expiresAt,
         boolean revoked,
-        RevocationReason revokedReason,
-        /** RFC 9449 {@code cnf.jkt} this token is bound to, or {@code null} for a bearer token.
-         *  A bound refresh token may only be exchanged by proving possession of the same key. */
-        String dpopKeyThumbprint
+        RevocationReason revokedReason
 ) {
 
     public RefreshToken {

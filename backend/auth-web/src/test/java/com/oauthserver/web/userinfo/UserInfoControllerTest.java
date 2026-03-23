@@ -9,11 +9,7 @@ import com.oauthserver.core.port.UserRepository;
 import com.oauthserver.jwt.JwtVerificationException;
 import com.oauthserver.jwt.JwtVerifier;
 import com.oauthserver.oidc.UserInfoService;
-import com.oauthserver.jwt.DPoPProofValidator;
 import com.oauthserver.web.security.AccessTokenAuthenticator;
-import com.oauthserver.web.security.DPoPVerifier;
-import jakarta.servlet.http.HttpServletRequest;
-import java.time.Clock;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -34,7 +30,7 @@ class UserInfoControllerTest {
     void missingAuthorizationHeaderIsRejected() {
         UserInfoController controller = new UserInfoController(authenticator(mock(JwtVerifier.class), mock(TokenRevocationStore.class)), new UserInfoService(), mock(UserRepository.class));
 
-        assertThatThrownBy(() -> controller.userinfo(request(), null, null))
+        assertThatThrownBy(() -> controller.userinfo(null))
                 .isInstanceOfSatisfying(OAuthException.class,
                         e -> assertThat(e.errorCode()).isEqualTo(OAuthErrorCode.INVALID_TOKEN));
     }
@@ -50,7 +46,7 @@ class UserInfoControllerTest {
 
         UserInfoController controller = new UserInfoController(authenticator(verifier, revocationStore), new UserInfoService(), mock(UserRepository.class));
 
-        assertThatThrownBy(() -> controller.userinfo(request(), "Bearer good-token", null))
+        assertThatThrownBy(() -> controller.userinfo("Bearer good-token"))
                 .isInstanceOfSatisfying(OAuthException.class,
                         e -> assertThat(e.errorCode()).isEqualTo(OAuthErrorCode.INVALID_TOKEN));
     }
@@ -69,7 +65,7 @@ class UserInfoControllerTest {
 
         UserInfoController controller = new UserInfoController(authenticator(verifier, mock(TokenRevocationStore.class)), new UserInfoService(), userRepository);
 
-        var result = controller.userinfo(request(), "Bearer good-token", null);
+        var result = controller.userinfo("Bearer good-token");
 
         assertThat(result).containsEntry("sub", userId.toString())
                 .containsEntry("preferred_username", "alice")
@@ -83,28 +79,12 @@ class UserInfoControllerTest {
 
         UserInfoController controller = new UserInfoController(authenticator(verifier, mock(TokenRevocationStore.class)), new UserInfoService(), mock(UserRepository.class));
 
-        assertThatThrownBy(() -> controller.userinfo(request(), "Bearer garbage", null))
+        assertThatThrownBy(() -> controller.userinfo("Bearer garbage"))
                 .isInstanceOfSatisfying(OAuthException.class,
                         e -> assertThat(e.errorCode()).isEqualTo(OAuthErrorCode.INVALID_TOKEN));
     }
 
-    /**
-     * A verifier wired to a replay store that accepts everything: these tests are about the
-     * controller's behaviour, and DPoP proof validation itself is covered in auth-jwt.
-     */
-    private static DPoPVerifier dpopVerifier() {
-        return new DPoPVerifier(new DPoPProofValidator(Clock.systemUTC()), (jwtId, ttl) -> true,
-                "https://auth.test");
-    }
-
-    /** Only consulted for a DPoP-bound token; an unbound one never reaches it. */
-    private static HttpServletRequest request() {
-        HttpServletRequest request = mock(HttpServletRequest.class);
-        when(request.getMethod()).thenReturn("GET");
-        return request;
-    }
-
     private static AccessTokenAuthenticator authenticator(JwtVerifier verifier, TokenRevocationStore revocationStore) {
-        return new AccessTokenAuthenticator(verifier, revocationStore, dpopVerifier(), "https://auth.test");
+        return new AccessTokenAuthenticator(verifier, revocationStore, "https://auth.test");
     }
 }

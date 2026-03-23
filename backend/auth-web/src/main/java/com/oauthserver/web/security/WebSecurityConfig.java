@@ -32,7 +32,7 @@ public class WebSecurityConfig {
                         // cookie — without the exemption every compliant client's POST /userinfo
                         // was rejected with 403 before the controller ever ran.
                         .ignoringRequestMatchers("/token", "/token/introspect", "/token/revoke",
-                                "/par", "/device_authorization", "/userinfo", "/admin/**"))
+                                "/device_authorization", "/userinfo", "/admin/**"))
                 .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
                 // /admin/** is protected by AdminAccessFilter, not Spring Security rules — the
                 // rest of the API authorizes itself with OAuth logic inside the controllers

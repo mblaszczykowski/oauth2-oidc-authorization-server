@@ -251,6 +251,6 @@ class TransactionalDurabilityIT {
         return refreshTokenRepository.save(new RefreshToken(UUID.randomUUID(),
                 Hashes.hmacSha256Hex("pepper", raw), familyId, null, client.clientId(), user.id(),
                 Set.of("openid"), now, now, now, now.plusSeconds(3600), revoked,
-                revoked ? RevocationReason.ROTATED : null, null));
+                revoked ? RevocationReason.ROTATED : null));
     }
 }

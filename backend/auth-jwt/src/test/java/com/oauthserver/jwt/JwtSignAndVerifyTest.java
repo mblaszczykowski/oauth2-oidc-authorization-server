@@ -5,8 +5,6 @@ import com.oauthserver.core.model.SigningAlgorithm;
 import com.oauthserver.core.model.SigningKey;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
 
 import java.security.SecureRandom;
 import java.time.Clock;
@@ -34,12 +32,11 @@ class JwtSignAndVerifyTest {
         factory = new SigningKeyFactory(encryptionService, fixedClock);
     }
 
-    @ParameterizedTest
-    @EnumSource(SigningAlgorithm.class)
-    void signedTokenVerifiesSuccessfully(SigningAlgorithm algorithm) {
-        SigningKey key = factory.generate(algorithm);
+    @Test
+    void signedTokenVerifiesSuccessfully() {
+        SigningKey key = factory.generate(SigningAlgorithm.RS256);
         repository.save(key);
-        SigningKeyMaterial material = new SigningKeyResolver(repository, encryptionService, fixedClock).resolveActiveSigningKey();
+        SigningKeyMaterial material = new SigningKeyResolver(repository, encryptionService).resolveActiveSigningKey();
 
         SignedJwt jwt = JwtBuilder.create()
                 .issuer("https://auth.example.com")
@@ -63,7 +60,7 @@ class JwtSignAndVerifyTest {
     void expiredTokenFailsVerification() {
         SigningKey key = factory.generate(SigningAlgorithm.RS256);
         repository.save(key);
-        SigningKeyMaterial material = new SigningKeyResolver(repository, encryptionService, fixedClock).resolveActiveSigningKey();
+        SigningKeyMaterial material = new SigningKeyResolver(repository, encryptionService).resolveActiveSigningKey();
 
         SignedJwt jwt = JwtBuilder.create()
                 .issuer("https://auth.example.com")
@@ -84,9 +81,9 @@ class JwtSignAndVerifyTest {
 
     @Test
     void wrongAudienceFailsVerification() {
-        SigningKey key = factory.generate(SigningAlgorithm.ES256);
+        SigningKey key = factory.generate(SigningAlgorithm.RS256);
         repository.save(key);
-        SigningKeyMaterial material = new SigningKeyResolver(repository, encryptionService, fixedClock).resolveActiveSigningKey();
+        SigningKeyMaterial material = new SigningKeyResolver(repository, encryptionService).resolveActiveSigningKey();
 
         SignedJwt jwt = JwtBuilder.create()
                 .issuer("https://auth.example.com")
@@ -110,7 +107,7 @@ class JwtSignAndVerifyTest {
         KeyRotationService rotation = new KeyRotationService(repository, factory, events, fixedClock, Duration.ofHours(24));
 
         SigningKey firstKey = rotation.rotate(SigningAlgorithm.RS256);
-        SigningKeyMaterial firstMaterial = new SigningKeyResolver(repository, encryptionService, fixedClock).resolveActiveSigningKey();
+        SigningKeyMaterial firstMaterial = new SigningKeyResolver(repository, encryptionService).resolveActiveSigningKey();
 
         SignedJwt jwtFromFirstKey = JwtBuilder.create()
                 .issuer("https://auth.example.com")
@@ -205,7 +202,7 @@ class JwtSignAndVerifyTest {
                 .issuer("https://auth.example.com").subject("user-123").audience("demo-client")
                 .type(JwtType.ID_TOKEN)
                 .expiresIn(Duration.ofMinutes(10)).clock(fixedClock)
-                .signWith(new SigningKeyResolver(repository, encryptionService, fixedClock).resolveActiveSigningKey())
+                .signWith(new SigningKeyResolver(repository, encryptionService).resolveActiveSigningKey())
                 .build();
 
         // Same iss, same aud, same key — only the typ header tells them apart.
@@ -223,7 +220,7 @@ class JwtSignAndVerifyTest {
                 .issuer("https://auth.example.com").subject("user-123").audience("demo-client")
                 .type(JwtType.ACCESS_TOKEN)
                 .expiresIn(Duration.ofMinutes(10)).clock(fixedClock)
-                .signWith(new SigningKeyResolver(repository, encryptionService, fixedClock).resolveActiveSigningKey())
+                .signWith(new SigningKeyResolver(repository, encryptionService).resolveActiveSigningKey())
                 .build();
 
         JWTClaimsSet claims = verifier().verify(accessToken.compact(),
@@ -236,7 +233,7 @@ class JwtSignAndVerifyTest {
     void builderRefusesToMintATokenWithoutAnIssuer() {
         SigningKey key = factory.generate(SigningAlgorithm.RS256);
         repository.save(key);
-        SigningKeyMaterial material = new SigningKeyResolver(repository, encryptionService, fixedClock).resolveActiveSigningKey();
+        SigningKeyMaterial material = new SigningKeyResolver(repository, encryptionService).resolveActiveSigningKey();
 
         assertThatThrownBy(() -> JwtBuilder.create()
                 .subject("user-123").audience("demo-client")
@@ -254,7 +251,7 @@ class JwtSignAndVerifyTest {
         return JwtBuilder.create()
                 .issuer("https://auth.example.com").subject("user-123").audience("demo-client")
                 .expiresIn(Duration.ofMinutes(10)).clock(fixedClock)
-                .signWith(new SigningKeyResolver(repository, encryptionService, fixedClock).resolveActiveSigningKey())
+                .signWith(new SigningKeyResolver(repository, encryptionService).resolveActiveSigningKey())
                 .build();
     }
 }

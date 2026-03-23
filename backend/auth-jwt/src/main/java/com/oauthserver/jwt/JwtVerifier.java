@@ -3,9 +3,7 @@ package com.oauthserver.jwt;
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSVerifier;
-import com.nimbusds.jose.crypto.ECDSAVerifier;
 import com.nimbusds.jose.crypto.RSASSAVerifier;
-import com.nimbusds.jose.jwk.ECKey;
 import com.nimbusds.jose.jwk.JWK;
 import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jwt.JWTClaimsSet;
@@ -98,10 +96,7 @@ public final class JwtVerifier {
                 // class of future regressions.
                 throw new JwtVerificationException("Header algorithm does not match the key");
             }
-            JWSVerifier verifier = switch (key.algorithm()) {
-                case RS256 -> new RSASSAVerifier((RSAKey) publicJwk);
-                case ES256 -> new ECDSAVerifier((ECKey) publicJwk);
-            };
+            JWSVerifier verifier = new RSASSAVerifier((RSAKey) publicJwk);
             if (!jwt.verify(verifier)) {
                 throw new JwtVerificationException("Invalid JWT signature");
             }

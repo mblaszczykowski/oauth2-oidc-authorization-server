@@ -40,8 +40,6 @@ oauth:
   key-rotation-overlap-window: P1D
   authorization-session-ttl: PT10M
   authorization-code-ttl: PT60S
-  # RFC 9126 §2.2 recommends a short lifetime; the client redeems it immediately.
-  par-request-ttl: ${PAR_REQUEST_TTL:PT90S}
   # RFC 8628. The device code lives long enough for someone to pick up a phone and type eight
   # characters, and no longer — a user code is only ~34 bits, so its lifetime IS its brute-force
   # budget. The interval is what an idle device costs us: at 5s a single waiting television is
@@ -53,11 +51,6 @@ oauth:
   # the demo/demo1234 account or a client with a known secret — the `demo` profile opts in deliberately.
   demo-data-enabled: ${DEMO_DATA_ENABLED:false}
   console-origin: ${CONSOLE_ORIGIN:http://localhost:5173}
-  # Empty = /admin/** rejects everything. Set it so the admin console can authenticate.
-  rate-limit:
-    # Buckets shared via Valkey. Set to false for a single instance without Valkey —
-    # an in-memory limit across N replicas means N times the limit.
-    distributed: ${RATE_LIMIT_DISTRIBUTED:true}
 
 management:
   endpoints:

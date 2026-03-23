@@ -16,7 +16,7 @@ import java.util.Map;
  * RFC 8628 §3.1–3.2 — {@code POST /device_authorization}.
  * <p>
  * Credential resolution is {@link ClientCredentials#resolve}, the same call
- * {@code TokenController} and {@code ParController} make, so a device authenticates with
+ * {@code TokenController} makes, so a device authenticates with
  * client_secret_basic or client_secret_post exactly as it will a moment later at
  * {@code /token} — §3.1 requires precisely that, and a second, subtly different parser here is
  * how the three copies this method used to have ended up disagreeing (see the comment on

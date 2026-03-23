@@ -36,7 +36,6 @@ public class RateLimitFilter extends OncePerRequestFilter {
             new Rule("/token/introspect", 60, Duration.ofMinutes(1)),
             new Rule("/token/revoke", 60, Duration.ofMinutes(1)),
             new Rule("/authorize", 60, Duration.ofMinutes(1)),
-            new Rule("/par", 60, Duration.ofMinutes(1)),
             new Rule("/device_authorization", 30, Duration.ofMinutes(1)),
             // /device is where a user types an 8-character code. That is a guessable secret in a
             // way none of the other endpoints' inputs are, so it gets the tightest budget here:

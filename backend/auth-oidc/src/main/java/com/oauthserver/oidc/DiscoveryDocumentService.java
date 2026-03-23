@@ -23,13 +23,12 @@ public final class DiscoveryDocumentService {
         doc.put("jwks_uri", issuer + "/.well-known/jwks.json");
         doc.put("revocation_endpoint", issuer + "/token/revoke");
         doc.put("introspection_endpoint", issuer + "/token/introspect");
-        doc.put("pushed_authorization_request_endpoint", issuer + "/par");
         doc.put("device_authorization_endpoint", issuer + "/device_authorization");
         doc.put("response_types_supported", List.of("code"));
         doc.put("grant_types_supported", List.of("authorization_code", "client_credentials", "refresh_token",
                 "urn:ietf:params:oauth:grant-type:device_code"));
         doc.put("subject_types_supported", List.of("public"));
-        doc.put("id_token_signing_alg_values_supported", List.of("RS256", "ES256"));
+        doc.put("id_token_signing_alg_values_supported", List.of("RS256"));
         doc.put("code_challenge_methods_supported", List.of("S256"));
         doc.put("token_endpoint_auth_methods_supported", List.of("client_secret_basic", "client_secret_post", "none"));
         // Stated explicitly rather than left to RFC 8414 §2's "defaults to the token endpoint's
@@ -41,11 +40,6 @@ public final class DiscoveryDocumentService {
         doc.put("revocation_endpoint_auth_methods_supported", List.of("client_secret_basic", "client_secret_post"));
         // RFC 9207 — every authorization response carries iss, so clients can detect a mix-up.
         doc.put("authorization_response_iss_parameter_supported", true);
-        // RFC 9126 — PAR is offered but not mandated; the front-channel request still works.
-        doc.put("require_pushed_authorization_requests", false);
-        // RFC 9449 §5.1 — the algorithms a DPoP proof may be signed with. Symmetric algorithms
-        // are absent deliberately: the proof is verified with a key the CLIENT supplies.
-        doc.put("dpop_signing_alg_values_supported", List.of("RS256", "PS256", "ES256"));
         doc.put("scopes_supported", List.of("openid", "profile", "email", "admin"));
         doc.put("claims_supported", List.of("sub", "iss", "aud", "exp", "iat", "auth_time", "nonce",
                 "preferred_username", "email", "email_verified"));

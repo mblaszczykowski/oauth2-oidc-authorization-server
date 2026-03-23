@@ -8,8 +8,6 @@ import com.oauthserver.flows.TokenRequest;
 import com.oauthserver.flows.TokenResponse;
 import com.oauthserver.jwt.SignedJwt;
 import com.oauthserver.oidc.IdTokenService;
-import com.oauthserver.jwt.DPoPProofValidator;
-import com.oauthserver.web.security.DPoPVerifier;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -52,7 +50,7 @@ class TokenControllerTest {
         when(userRepository.findById(userId)).thenReturn(Optional.of(
                 new User(userId, "alice", "alice@example.com", "hash", true, Instant.now(), Set.of())));
 
-        TokenController controller = new TokenController(factory, idTokenService, userRepository, dpopVerifier(), clock);
+        TokenController controller = new TokenController(factory, idTokenService, userRepository, clock);
 
         Map<String, String> form = new HashMap<>();
         form.put("grant_type", "authorization_code");
@@ -62,7 +60,7 @@ class TokenControllerTest {
         form.put("redirect_uri", "https://app.example.com/callback");
         form.put("code_verifier", "verifier");
 
-        Map<String, Object> body = controller.token(form, null, null);
+        Map<String, Object> body = controller.token(form, null);
 
         assertThat(body).containsEntry("access_token", "access-jwt")
                 .containsEntry("token_type", "Bearer")
@@ -78,10 +76,10 @@ class TokenControllerTest {
         TokenGrantStrategyFactory factory = mock(TokenGrantStrategyFactory.class);
         when(factory.resolve("client_credentials")).thenReturn(strategy);
 
-        TokenController controller = new TokenController(factory, mock(IdTokenService.class), mock(UserRepository.class), dpopVerifier(), clock);
+        TokenController controller = new TokenController(factory, mock(IdTokenService.class), mock(UserRepository.class), clock);
 
         Map<String, String> form = Map.of("grant_type", "client_credentials", "client_id", "service-client", "client_secret", "secret");
-        Map<String, Object> body = controller.token(form, null, null);
+        Map<String, Object> body = controller.token(form, null);
 
         assertThat(body).doesNotContainKey("id_token").doesNotContainKey("refresh_token");
     }
@@ -94,10 +92,10 @@ class TokenControllerTest {
         TokenGrantStrategyFactory factory = mock(TokenGrantStrategyFactory.class);
         when(factory.resolve(any())).thenReturn(strategy);
 
-        TokenController controller = new TokenController(factory, mock(IdTokenService.class), mock(UserRepository.class), dpopVerifier(), clock);
+        TokenController controller = new TokenController(factory, mock(IdTokenService.class), mock(UserRepository.class), clock);
         String basic = "Basic " + java.util.Base64.getEncoder().encodeToString("demo-client:s3cr3t".getBytes());
 
-        controller.token(Map.of("grant_type", "client_credentials"), basic, null);
+        controller.token(Map.of("grant_type", "client_credentials"), basic);
 
         // Assertions AFTER the call, via a captor. They used to sit inside the stub's lambda,
         // so if issueTokens were never invoked, the lambda would never run and the test would
@@ -116,22 +114,13 @@ class TokenControllerTest {
         TokenGrantStrategyFactory factory = mock(TokenGrantStrategyFactory.class);
         when(factory.resolve(any())).thenReturn(strategy);
 
-        TokenController controller = new TokenController(factory, mock(IdTokenService.class), mock(UserRepository.class), dpopVerifier(), clock);
+        TokenController controller = new TokenController(factory, mock(IdTokenService.class), mock(UserRepository.class), clock);
         controller.token(Map.of("grant_type", "client_credentials",
-                "client_id", "form-client", "client_secret", "form-secret"), null, null);
+                "client_id", "form-client", "client_secret", "form-secret"), null);
 
         ArgumentCaptor<TokenRequest> captor = ArgumentCaptor.forClass(TokenRequest.class);
         verify(strategy).issueTokens(captor.capture());
         assertThat(captor.getValue().clientId()).isEqualTo("form-client");
         assertThat(captor.getValue().clientSecret()).isEqualTo("form-secret");
-    }
-
-    /**
-     * A verifier wired to a replay store that accepts everything: these tests are about the
-     * controller's behaviour, and DPoP proof validation itself is covered in auth-jwt.
-     */
-    private static DPoPVerifier dpopVerifier() {
-        return new DPoPVerifier(new DPoPProofValidator(Clock.systemUTC()), (jwtId, ttl) -> true,
-                "https://auth.test");
     }
 }

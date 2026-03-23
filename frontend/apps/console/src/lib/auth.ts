@@ -17,24 +17,15 @@ const RETURN_TO_KEY = 'console_return_to'
  *  authorization failure. */
 const EXPIRY_SKEW_MS = 30_000
 
-/** Renew this long BEFORE expiry rather than waiting for the first 401. The SSE stream is
- *  the reason: EventSource keeps its URL — token included — for the life of the
- *  connection, so an unattended dashboard would otherwise go quiet after ten minutes and
- *  retry forever against a token the server has already stopped accepting. */
-const PROACTIVE_REFRESH_LEAD_MS = 60_000
-
 export interface Session {
   username: string
   scope: string
-  /** Part of the snapshot on purpose: a refresh changes it, and consumers that pinned a
-   *  token into a long-lived connection (see useLiveEvents) must rebuild on that. */
   accessToken: string
   expiresAt: number
 }
 
 let tokens: TokenSet | null = storage.loadTokens()
 let session: Session | null = toSession(tokens)
-let refreshTimer: ReturnType<typeof setTimeout> | undefined
 let refreshInFlight: Promise<string | null> | null = null
 const listeners = new Set<() => void>()
 
@@ -64,7 +55,6 @@ function publish(next: TokenSet | null): void {
   // A NEW object every time, never a mutated one: useSyncExternalStore compares snapshots
   // by identity, and an in-place update would leave the nav bar showing the previous user.
   session = toSession(next)
-  scheduleProactiveRefresh()
   for (const listener of listeners) listener()
 }
 
@@ -81,16 +71,6 @@ function getSession(): Session | null {
 
 export function useSession(): Session | null {
   return useSyncExternalStore(subscribe, getSession)
-}
-
-function scheduleProactiveRefresh(): void {
-  clearTimeout(refreshTimer)
-  refreshTimer = undefined
-  if (!tokens?.refresh_token) return
-  const delay = accessTokenExpiresAt(tokens) - Date.now() - PROACTIVE_REFRESH_LEAD_MS
-  // Floor at a second so a token that arrives already near its expiry can't turn this
-  // into a synchronous refresh loop.
-  refreshTimer = setTimeout(() => void renewAccessToken(), Math.max(delay, 1_000))
 }
 
 async function runRefresh(): Promise<string | null> {
@@ -119,10 +99,9 @@ async function runRefresh(): Promise<string | null> {
 }
 
 /**
- * Forces a refresh, deduplicated: the dashboard fires several admin calls plus an SSE
- * reconnect at once, and without the shared promise each of them would spend the same
- * rotating refresh token — the second one landing as reuse detection and killing the
- * whole family.
+ * Forces a refresh, deduplicated: the dashboard fires several admin calls at once on
+ * mount, and without a shared promise each would spend the same rotating refresh token —
+ * the second one landing as reuse detection and revoking the whole family.
  */
 export function renewAccessToken(): Promise<string | null> {
   refreshInFlight ??= runRefresh().finally(() => {
@@ -173,9 +152,3 @@ export function consumeReturnTo(): string {
   }
   return target
 }
-
-// Arm the timer for a session restored from sessionStorage. Sign-in ends in a full page
-// load, so this module always starts from storage rather than from publish() — without
-// this call the proactive path would only ever be armed by a refresh that had already
-// happened, i.e. never.
-scheduleProactiveRefresh()

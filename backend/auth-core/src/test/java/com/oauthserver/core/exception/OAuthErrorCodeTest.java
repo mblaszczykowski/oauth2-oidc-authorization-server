@@ -72,9 +72,4 @@ class OAuthErrorCodeTest {
         assertThat(OAuthErrorCode.INVALID_TOKEN.defaultHttpStatus()).isEqualTo(401);
     }
 
-    @Test
-    void invalidDpopProofMapsToItsRfc9449WireValueAndBadRequest() {
-        assertThat(OAuthErrorCode.INVALID_DPOP_PROOF.wireValue()).isEqualTo("invalid_dpop_proof");
-        assertThat(OAuthErrorCode.INVALID_DPOP_PROOF.defaultHttpStatus()).isEqualTo(400);
-    }
 }

@@ -72,7 +72,7 @@ public class AuthorizationCodeFlow extends AbstractTokenFlow<AuthorizationCodeFl
                 || !Pkce.verify(request.codeVerifier(), code.codeChallenge())) {
             throw new OAuthException(OAuthErrorCode.INVALID_GRANT, "code_verifier does not match code_challenge");
         }
-        return new AuthorizationCodeFlowContext(client, code, request.dpopKeyThumbprint());
+        return new AuthorizationCodeFlowContext(client, code);
     }
 
     @Override
@@ -92,9 +92,9 @@ public class AuthorizationCodeFlow extends AbstractTokenFlow<AuthorizationCodeFl
     @Override
     protected TokenResponse buildTokens(User user, AuthorizationCodeFlowContext context) {
         SignedJwt accessToken = accessTokenIssuer.issue(user.id().toString(), context.client().clientId(),
-                context.code().scope(), context.dpopKeyThumbprint());
+                context.code().scope());
         IssuedRefreshToken refreshToken = refreshTokenIssuer.issueNew(context.client().clientId(), user.id(),
-                context.code().scope(), context.code().authTime(), context.dpopKeyThumbprint());
+                context.code().scope(), context.code().authTime());
 
         publishTokenIssued(context.client().clientId(), user.id().toString(), accessToken.jwtId(), "authorization_code");
 

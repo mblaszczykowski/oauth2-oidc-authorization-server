@@ -35,9 +35,8 @@ import java.util.Set;
  * that pepper defends a value that sits in Postgres for 30 days; this one lives ten minutes in
  * Valkey and is gone.
  * <p>
- * The {@code /authorize}-side counterpart is {@link com.oauthserver.flows.authorize.AuthorizationRequestService},
- * and the back-channel-push counterpart is
- * {@link com.oauthserver.flows.authorize.PushedAuthorizationRequestService} (ADR-0006).
+ * The {@code /authorize}-side counterpart is {@link com.oauthserver.flows.authorize.AuthorizationRequestService}
+ * (ADR-0006).
  */
 public final class DeviceAuthorizationService {
 

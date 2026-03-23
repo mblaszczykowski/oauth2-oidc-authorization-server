@@ -4,7 +4,7 @@
 ![Spring Boot 4.1](https://img.shields.io/badge/Spring%20Boot-4.1-brightgreen)
 ![React 19](https://img.shields.io/badge/React-19-61dafb)
 ![License: MIT](https://img.shields.io/badge/License-MIT-blue)
-![Tests](https://img.shields.io/badge/tests-245%20passing-success)
+![Tests](https://img.shields.io/badge/tests-213%20passing-success)
 
 An authorization server built from scratch, without `spring-authorization-server`.
 
@@ -13,8 +13,6 @@ An authorization server built from scratch, without `spring-authorization-server
 - **Authorization Code Flow + PKCE** — mandatory for every client, confidential or public (RFC 7636)
 - **Client Credentials** grant for service-to-service auth
 - **Refresh Token Rotation** with reuse detection — replaying a rotated token revokes its whole family
-- **Sender-constrained tokens (DPoP)** — tokens bound to a client-held key (RFC 9449)
-- **Pushed Authorization Requests (PAR)** — request parameters never touch the browser (RFC 9126)
 - **Device Authorization Grant** — for browserless clients like TVs and CLIs (RFC 8628)
 - **JWKS with zero-downtime key rotation** — ACTIVE → RETIRING → RETIRED
 - **OIDC Core** — ID Token, `/userinfo`, discovery document
@@ -27,9 +25,9 @@ same protocol running in a few dozen lines of configuration, but configuring som
 implementation doesn't demonstrate why an authorization server works the way it does — see
 [ADR-0001](./docs/adr/0001-no-spring-authorization-server.md). This README tries to be self-contained:
 what a reviewer needs should be below, not three clicks away. The rationale behind specific
-decisions lives in [`docs/adr/`](./docs/adr/), the full STRIDE analysis in
-[`docs/threat-model.md`](./docs/threat-model.md). The per-app READMEs under `frontend/apps/*` add
-only operational detail (env vars, port numbers) that doesn't belong here.
+decisions lives in [`docs/adr/`](./docs/adr/); the [Threat model summary](#threat-model-summary)
+below covers the STRIDE pass. The per-app READMEs under `frontend/apps/*` add only operational
+detail (env vars, port numbers) that doesn't belong here.
 
 ## Contents
 
@@ -55,7 +53,7 @@ only operational detail (env vars, port numbers) that doesn't belong here.
 | Layer | Technology |
 |---|---|
 | Backend | Java 21, Spring Boot 4.1 (Spring Security used only for password hashing/CSRF), Maven multi-module |
-| JWT | Nimbus JOSE+JWT (RS256/ES256) |
+| JWT | Nimbus JOSE+JWT (RS256) |
 | Database | PostgreSQL 17 (Flyway) |
 | Cache/sessions | Valkey 8 (Redis-compatible, BSD license — see [ADR-0003](./docs/adr/0003-valkey-over-redis.md)) |
 | Frontend | React 19 + TypeScript 6 + Vite + Tailwind CSS |
@@ -129,9 +127,7 @@ signing into itself; only the `client_id` and `scope` differ.
 </picture>
 
 PKCE (S256) is mandatory for every client, confidential or not (see
-[ADR-0004](./docs/adr/0004-pkce-required-for-all-clients.md)). A client can also skip putting its
-request parameters in the browser at all via `POST /par` (RFC 9126): push them over an
-authenticated back channel first and hand the browser only an opaque, single-use `request_uri`.
+[ADR-0004](./docs/adr/0004-pkce-required-for-all-clients.md)).
 
 ### Refresh token rotation & reuse detection
 
@@ -148,24 +144,6 @@ Family revocation runs in an independent transaction (`REQUIRES_NEW`), because o
 rollback triggered by rejecting the attacker's request would also undo the revocation. That bug
 was found and fixed during manual end-to-end testing. Details in
 [ADR-0005](./docs/adr/0005-transaction-boundaries.md).
-
-### Sender-constrained tokens (DPoP, RFC 9449)
-
-Every other defense here shrinks the window in which a stolen access token is useful. None of them
-make it useless, because a bearer token is exactly what its name says. DPoP is different: the
-client proves per-request possession of a private key, and the token records that key's
-thumbprint.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/dpop-dark.svg">
-  <img src="docs/diagrams/dpop-light.svg" alt="Sequence diagram: a client proves possession of a private key when requesting a token and again on every resource request; the server checks the proof signature, the key thumbprint, and replay via a jti cache">
-</picture>
-
-Enforcement follows the token, not the scheme the caller happens to choose. A DPoP-bound token
-presented under a plain `Bearer` header gets refused, otherwise the binding would be opt-out at
-the attacker's discretion. Refresh tokens are bound too (RFC 9449 §5), since without that the
-scheme is escapable in one step: steal the refresh token, exchange it with no proof, get back an
-unbound access token.
 
 ### Device Authorization Grant (RFC 8628)
 
@@ -191,8 +169,6 @@ secret a human types into a form.
 - **Zero-downtime key rotation**: a new ACTIVE key signs; the old key goes RETIRING (still in JWKS, verification-only) for an overlap window, then RETIRED.
 - **CORS scoped per client's registered redirect_uri**, not `*`, for `/token`/`/userinfo`. The admin console origin (`/admin/**`) is configured separately, since it isn't a client of anyone else's; it's a client of this server.
 - **Argon2id** for password/client_secret hashing (the one place Spring Security does more than CSRF/session handling). The hash is always computed, even for a nonexistent user or client, since otherwise the response-time difference alone becomes an enumeration oracle.
-- **DPoP (RFC 9449)**: a client can bind its tokens to a key it holds, and resource endpoints refuse a bound token from anyone who can't prove possession. Bearer tokens still work; DPoP is opt-in per request. See the [diagram above](#sender-constrained-tokens-dpop-rfc-9449).
-- **Pushed Authorization Requests (RFC 9126)**: a client can push its `/authorize` parameters over an authenticated back channel and hand the browser only an opaque `request_uri`, validated by the same chain `/authorize` uses.
 - **`/admin/**` requires an access token with the `admin` scope and a user holding the ADMIN
   role.** Two independent checks, because scope is delegation (this client may act for me) and
   role is authority (I am an administrator); either one alone is an escalation path. There's no
@@ -205,8 +181,9 @@ secret a human types into a form.
 
 ## Threat model summary
 
-Full STRIDE analysis (assets, every threat/control pair, accepted risks) is in
-[`docs/threat-model.md`](./docs/threat-model.md). The headline control per category:
+A STRIDE pass over the credential lifecycle, from the authorization request through revocation. In
+scope: the authorization server and its data stores. Out of scope: host security, the network
+layer, and dependency supply chain. The headline control per category:
 
 | STRIDE category | Headline control |
 |---|---|
@@ -214,13 +191,15 @@ Full STRIDE analysis (assets, every threat/control pair, accepted risks) is in
 | Tampering | Redirect URI is an exact string match (no open redirect); every consent-screen value goes through HTML-escaping under a `default-src 'none'` CSP |
 | Repudiation | Every security event has three independent consumers — the audit table, a dedicated logger, and metrics — plus an `X-Correlation-Id` tying one flow together across requests |
 | Information disclosure | Nothing is stored in directly usable form: SHA-256 codes, HMAC-with-pepper refresh tokens, Argon2id passwords, AES-256-GCM private keys |
-| Denial of service | Distributed rate limiting (Valkey/bucket4j) survives multiple replicas; lockout counters are incremented and expired atomically so a crash can't leave a permanent lock |
+| Denial of service | Per-IP and per-client rate limiting (Caffeine/bucket4j) on login and every other endpoint; lockout counters are incremented and expired atomically so a crash can't leave a permanent lock |
 | Elevation of privilege | Refresh rotation + reuse detection revokes a whole token family on replay; scope can only narrow on refresh, never widen |
 
-Accepted risks, documented in full in the threat model: a public client's identity (`client_id`)
-isn't a secret by definition, so PKCE is the actual defense; the audit log isn't tamper-resistant
-against someone who already has database access, which is why it should ship to an external SIEM
-in production; and the key-encrypting key sits in an environment variable rather than an HSM/KMS.
+Accepted risks: a public client's identity (`client_id`) isn't a secret by definition, so PKCE is
+the actual defense; the audit log isn't tamper-resistant against someone who already has database
+access, which is why it should ship to an external SIEM in production; the key-encrypting key sits
+in an environment variable rather than an HSM/KMS; and the login lockout is keyed by username
+alone, so anyone who knows a login can lock that account out on purpose for 15 minutes — in
+production this would be username+IP combined, or a CAPTCHA, instead of a hard lockout.
 
 ## Specification compliance
 
@@ -235,8 +214,6 @@ in production; and the key-encrypting key sits in an environment variable rather
 | RFC 9700 (BCP 240, OAuth Security) | ✅ refresh token rotation, exact redirect match, short code TTLs |
 | RFC 9068 (JWT Profile for Access Tokens) | ✅ `typ: at+jwt`, type pinned at resource endpoints |
 | RFC 9207 (Authorization Server Issuer Identification) | ✅ `iss` on every authorization response, success and error alike |
-| RFC 9126 (Pushed Authorization Requests) | ✅ `POST /par`, single-use `request_uri`, validated by the same chain as `/authorize` |
-| RFC 9449 (DPoP) | ✅ sender-constrained access AND refresh tokens, `cnf.jkt`, proof replay protection |
 | RFC 8628 (Device Authorization Grant) | ✅ `POST /device_authorization`, user-code verification page, §3.5 polling errors |
 | OpenID Foundation Conformance Suite | ⏳ configuration ready in [`docs/conformance/`](./docs/conformance/), run not yet documented |
 
@@ -342,7 +319,7 @@ cd frontend && npm run test      # vitest: decodeJwt, PKCE
 k6 run perf/token-throughput.js  # load test — see Performance testing below
 ```
 
-245 tests: 192 unit, 53 integration against a live Postgres/Valkey. Among other things, the
+213 tests: 169 unit, 44 integration against a live Postgres/Valkey. Among other things, the
 integration tests cover an authorization-code race condition (20 concurrent threads, exactly one
 success), proof that the `SELECT ... FOR UPDATE` lock actually holds for the duration of the
 caller's transaction, that writes marked as durable survive the rollback that triggered them

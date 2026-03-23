@@ -1,12 +1,9 @@
 package com.oauthserver.admin.events;
 
 import com.oauthserver.core.event.AuthEvent;
-import com.oauthserver.core.event.RemoteAuthEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.http.MediaType;
 import org.springframework.scheduling.annotation.Async;
-import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -64,21 +61,6 @@ public class SseBroadcastListener {
     public void onEvent(AuthEvent event) {
         Map<String, Object> payload = EventSerializer.toPayload(event);
         send(SseEmitter.event().name(event.type()).data(payload));
-    }
-
-    /**
-     * The same event, produced on a DIFFERENT instance and relayed over the cluster bus. Without
-     * this the dashboard only ever showed the subset of activity that happened to be routed to
-     * whichever instance the operator's browser connected to.
-     * <p>
-     * The payload arrives already serialized, so it is forwarded verbatim with an explicit JSON
-     * content type — re-parsing it into a Map only to have Jackson write the identical bytes back
-     * out would be pure ceremony.
-     */
-    @Async("sseExecutor")
-    @EventListener
-    public void onRemoteEvent(RemoteAuthEvent event) {
-        send(SseEmitter.event().name(event.type()).data(event.payloadJson(), MediaType.APPLICATION_JSON));
     }
 
     private void send(SseEmitter.SseEventBuilder message) {

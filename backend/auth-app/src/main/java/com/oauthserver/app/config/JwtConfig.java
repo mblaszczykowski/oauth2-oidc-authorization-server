@@ -3,7 +3,6 @@ package com.oauthserver.app.config;
 import com.oauthserver.core.event.AuthEventPublisher;
 import com.oauthserver.core.port.SigningKeyRepository;
 import com.oauthserver.jwt.AesGcmKeyEncryptionService;
-import com.oauthserver.jwt.DPoPProofValidator;
 import com.oauthserver.jwt.JwksService;
 import com.oauthserver.jwt.JwtVerifier;
 import com.oauthserver.jwt.KeyEncryptionService;
@@ -31,13 +30,8 @@ public class JwtConfig {
 
     @Bean
     public SigningKeyResolver signingKeyResolver(SigningKeyRepository repository,
-                                                  KeyEncryptionService keyEncryptionService, Clock clock) {
-        return new SigningKeyResolver(repository, keyEncryptionService, clock);
-    }
-
-    @Bean
-    public DPoPProofValidator dpopProofValidator(Clock clock) {
-        return new DPoPProofValidator(clock);
+                                                  KeyEncryptionService keyEncryptionService) {
+        return new SigningKeyResolver(repository, keyEncryptionService);
     }
 
     @Bean

@@ -5,7 +5,6 @@ import com.oauthserver.core.model.GrantType;
 import com.oauthserver.core.model.TokenEndpointAuthMethod;
 import com.oauthserver.core.port.ClientRepository;
 import com.oauthserver.flows.authorize.AuthorizationRequestService;
-import com.oauthserver.flows.authorize.PushedAuthorizationRequestService;
 import com.oauthserver.pipeline.AuthorizePipelineFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -34,16 +33,14 @@ class AuthorizeControllerTest {
 
     private ClientRepository clientRepository;
     private AuthorizationRequestService authorizationRequestService;
-    private PushedAuthorizationRequestService pushedAuthorizationRequestService;
     private AuthorizeController controller;
 
     @BeforeEach
     void setUp() {
         clientRepository = mock(ClientRepository.class);
         authorizationRequestService = mock(AuthorizationRequestService.class);
-        pushedAuthorizationRequestService = mock(PushedAuthorizationRequestService.class);
         controller = new AuthorizeController(new AuthorizePipelineFactory(clientRepository),
-                authorizationRequestService, pushedAuthorizationRequestService, ISSUER);
+                authorizationRequestService, ISSUER);
 
         Client client = new Client("demo-client", "secret", "Demo", true, Set.of(REDIRECT_URI),
                 Set.of(GrantType.AUTHORIZATION_CODE), Set.of("openid"),
@@ -55,7 +52,7 @@ class AuthorizeControllerTest {
 
     private ResponseEntity<?> authorize(String clientId, String redirectUri, String responseType, String state) {
         return controller.authorize(clientId, redirectUri, responseType, "openid", state,
-                CODE_CHALLENGE, "S256", null, null, null);
+                CODE_CHALLENGE, "S256", null, null);
     }
 
     @Test
@@ -81,7 +78,7 @@ class AuthorizeControllerTest {
     @Test
     void unknownClientReturnsJsonWhenTheCallerAsksForIt() {
         ResponseEntity<?> response = controller.authorize("ghost", REDIRECT_URI, "code", "openid", "xyz",
-                CODE_CHALLENGE, "S256", null, null, MediaType.APPLICATION_JSON_VALUE);
+                CODE_CHALLENGE, "S256", null, MediaType.APPLICATION_JSON_VALUE);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(response.getBody()).asInstanceOf(org.assertj.core.api.InstanceOfAssertFactories.MAP)

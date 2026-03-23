@@ -30,5 +30,4 @@ rendered files directly, not the Mermaid source, so nothing needs to render at v
 | `module-graph.mmd` | Maven module dependency graph (hexagonal architecture) |
 | `authorization-code-pkce.mmd` | The core flow: `/authorize` → `/login` → `/consent` → `/token` → `/userinfo` |
 | `refresh-token-rotation.mmd` | Rotation on every use, and what happens when a rotated token gets replayed |
-| `dpop.mmd` | Sender-constrained access tokens (RFC 9449) |
 | `device-authorization-grant.mmd` | The browserless flow (RFC 8628) |

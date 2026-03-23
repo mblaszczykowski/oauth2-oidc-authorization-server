@@ -1,7 +1,5 @@
 package com.oauthserver.jwt;
 
-import com.nimbusds.jose.jwk.Curve;
-import com.nimbusds.jose.jwk.ECKey;
 import com.nimbusds.jose.jwk.KeyUse;
 import com.nimbusds.jose.jwk.RSAKey;
 import com.oauthserver.core.model.SigningAlgorithm;
@@ -12,16 +10,14 @@ import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
-import java.security.interfaces.ECPublicKey;
 import java.security.interfaces.RSAPublicKey;
-import java.security.spec.ECGenParameterSpec;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.util.HexFormat;
 
-/** Generates a new key pair (RSA 2048 for RS256, P-256 for ES256) and packages it into a
- *  domain {@link SigningKey} with status ACTIVE — ready to be saved via SigningKeyRepository. */
+/** Generates a new RSA-2048 key pair and packages it into a domain {@link SigningKey} with
+ *  status ACTIVE — ready to be saved via SigningKeyRepository. */
 public final class SigningKeyFactory {
 
     private static final DateTimeFormatter KID_DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd");
@@ -39,10 +35,7 @@ public final class SigningKeyFactory {
         Instant now = clock.instant();
         String kid = generateKid(now);
         try {
-            return switch (algorithm) {
-                case RS256 -> generateRsa(kid, now);
-                case ES256 -> generateEc(kid, now);
-            };
+            return generateRsa(kid, now);
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("Algorithm " + algorithm + " unavailable in this JDK", e);
         }
@@ -65,28 +58,6 @@ public final class SigningKeyFactory {
         byte[] encryptedPrivateKey = encryptionService.encrypt(pair.getPrivate().getEncoded());
 
         return new SigningKey(kid, SigningAlgorithm.RS256,
-                publicJwk.toJSONString(), encryptedPrivateKey, SigningKeyStatus.ACTIVE, now, null, now);
-    }
-
-    private SigningKey generateEc(String kid, Instant now) throws NoSuchAlgorithmException {
-        KeyPairGenerator generator = KeyPairGenerator.getInstance("EC");
-        try {
-            generator.initialize(new ECGenParameterSpec("secp256r1"));
-        } catch (java.security.InvalidAlgorithmParameterException e) {
-            throw new IllegalStateException("Curve secp256r1 (P-256) unavailable in this JDK", e);
-        }
-        KeyPair pair = generator.generateKeyPair();
-
-        ECKey publicJwk = new ECKey.Builder(Curve.P_256, (ECPublicKey) pair.getPublic())
-                .keyID(kid)
-                .keyUse(KeyUse.SIGNATURE)
-                .algorithm(com.nimbusds.jose.JWSAlgorithm.ES256)
-                .build()
-                .toPublicJWK();
-
-        byte[] encryptedPrivateKey = encryptionService.encrypt(pair.getPrivate().getEncoded());
-
-        return new SigningKey(kid, SigningAlgorithm.ES256,
                 publicJwk.toJSONString(), encryptedPrivateKey, SigningKeyStatus.ACTIVE, now, null, now);
     }
 

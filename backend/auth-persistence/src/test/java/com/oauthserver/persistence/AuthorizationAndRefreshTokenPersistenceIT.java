@@ -149,11 +149,11 @@ class AuthorizationAndRefreshTokenPersistenceIT {
 
         RefreshToken root = refreshTokenRepository.save(new RefreshToken(UUID.randomUUID(),
                 Hashes.hmacSha256Hex("pepper", "root-token"), familyId, null, client.clientId(), user.id(),
-                Set.of("openid"), now, now, now, now.plusSeconds(3600), false, null, null));
+                Set.of("openid"), now, now, now, now.plusSeconds(3600), false, null));
 
         RefreshToken child = refreshTokenRepository.save(new RefreshToken(UUID.randomUUID(),
                 Hashes.hmacSha256Hex("pepper", "child-token"), familyId, root.id(), client.clientId(), user.id(),
-                Set.of("openid"), now, now, now, now.plusSeconds(3600), false, null, null));
+                Set.of("openid"), now, now, now, now.plusSeconds(3600), false, null));
 
         refreshTokenRepository.markRevoked(root.id(), RevocationReason.ROTATED);
 
@@ -194,7 +194,7 @@ class AuthorizationAndRefreshTokenPersistenceIT {
 
         refreshTokenRepository.save(new RefreshToken(UUID.randomUUID(), tokenHash, UUID.randomUUID(), null,
                 client.clientId(), user.id(), Set.of("openid"),
-                authenticatedAt, authenticatedAt, authenticatedAt, expiresAt, false, null, null));
+                authenticatedAt, authenticatedAt, authenticatedAt, expiresAt, false, null));
 
         // Reads the raw columns rather than the mapped record on purpose. The adapter maps in
         // both directions, so a mix-up applied consistently on write and read round-trips

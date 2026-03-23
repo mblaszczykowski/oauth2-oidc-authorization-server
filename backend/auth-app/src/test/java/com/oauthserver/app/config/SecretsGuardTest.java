@@ -54,6 +54,6 @@ class SecretsGuardTest {
         return new OAuthProperties("https://issuer.example", Duration.ofMinutes(10), Duration.ofMinutes(10),
                 Duration.ofDays(14), Duration.ofDays(30), refreshTokenPepper, signingKeyEncryptionSecret,
                 Duration.ofDays(1), Duration.ofMinutes(10), Duration.ofSeconds(60), Duration.ofDays(90),
-                Duration.ofSeconds(90), Duration.ofMinutes(10), Duration.ofSeconds(5), false);
+                Duration.ofMinutes(10), Duration.ofSeconds(5), false);
     }
 }

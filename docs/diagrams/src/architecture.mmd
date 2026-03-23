@@ -7,12 +7,12 @@ flowchart LR
     end
 
     subgraph server["Authorization Server — Spring Boot 4.1 · :8080"]
-        endpoints["/authorize · /login · /consent<br/>/token · /userinfo · /par<br/>/device_authorization · /admin/**<br/>/.well-known/openid-configuration"]
+        endpoints["/authorize · /login · /consent<br/>/token · /userinfo<br/>/device_authorization · /admin/**<br/>/.well-known/openid-configuration"]
     end
 
     subgraph stores["Data stores"]
         pg[("PostgreSQL 17<br/>clients · users · tokens<br/>consents · audit_events")]
-        redis[("Valkey 8<br/>authz sessions · rate limits<br/>revocation · PAR · device codes")]
+        redis[("Valkey 8<br/>authz sessions · revocation<br/>login lockout · device codes")]
     end
 
     obs["Prometheus / Grafana<br/>/actuator/prometheus"]

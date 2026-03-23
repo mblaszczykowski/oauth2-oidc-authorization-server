@@ -131,8 +131,7 @@ public class RedisDeviceAuthorizationStoreAdapter implements DeviceAuthorization
     public Optional<DeviceAuthorization> consume(String deviceCodeHash) {
         String key = KEY_PREFIX + deviceCodeHash;
 
-        // HGETALL + DEL inside MULTI/EXEC — verbatim the RFC 9126 pattern from
-        // RedisPushedAuthorizationRequestStoreAdapter.consume. Redis runs a transaction as a
+        // HGETALL + DEL inside MULTI/EXEC. Redis runs a transaction as a
         // single unit, so two polls racing on the same approved device code cannot both come
         // back with the hash: exactly one sees a non-empty result and mints tokens, the other
         // gets nothing and is answered invalid_grant.

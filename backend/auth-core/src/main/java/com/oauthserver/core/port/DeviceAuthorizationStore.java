@@ -10,8 +10,8 @@ import java.util.Optional;
 /**
  * Short-lived storage for RFC 8628 device authorizations, backed by Valkey (keys
  * {@code device_auth:{device_code_hash}} and the {@code device_user_code:{user_code}} index) —
- * the same reasoning as {@link AuthorizationSessionStore} and
- * {@link PushedAuthorizationRequestStore}: minutes-long state that must never survive a restart.
+ * the same reasoning as {@link AuthorizationSessionStore}: minutes-long state that must never
+ * survive a restart.
  * <p>
  * Nothing here is transactional in the {@code @Transactional} sense (ADR-0005), and that is the
  * point rather than an omission: {@link #registerPoll} and {@link #consume} are both called from
@@ -53,7 +53,6 @@ public interface DeviceAuthorizationStore {
      * RFC 8628 §3.5 makes a device code single-use on success. Read-then-delete would let two
      * concurrent polls both observe an approved authorization and both mint a token family, so
      * the removal has to be part of the read — the same reasoning as
-     * {@link PushedAuthorizationRequestStore#consume} and
      * {@link AuthorizationCodeRepository#consumeByCodeHash}.
      * <p>
      * Deliberately unconditional: the caller only reaches it once it has established that the

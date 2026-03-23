@@ -84,8 +84,7 @@ public class AdminAccessFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
         String path = RequestPaths.of(request);
         try {
-            JWTClaimsSet claims = accessTokenAuthenticator.authenticate(
-                    request, authorizationHeader(request, path), request.getHeader("DPoP"), path);
+            JWTClaimsSet claims = accessTokenAuthenticator.authenticate(authorizationHeader(request, path));
 
             requireAdminScope(claims);
             User admin = requireAdminUser(claims);
