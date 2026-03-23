@@ -15,6 +15,7 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -67,6 +68,22 @@ public class OAuthExceptionHandler {
             builder.allow(supported.toArray(new HttpMethod[0]));
         }
         return builder.body(body);
+    }
+
+    /**
+     * A path that matches no controller and no static resource — same reasoning as the 405
+     * handler above. Since {@code @RestControllerAdvice} has no scoping, this class catches
+     * exceptions from the WHOLE app, not just the OAuth endpoints its own javadoc describes;
+     * without this handler, a bare {@code GET /} (a browser sanity check, a health-check bot,
+     * a stray link) fell through to the catch-all below and came back as a 500 {@code
+     * server_error} with an ERROR-level log line, for a request that was never a server fault.
+     */
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<Map<String, String>> handleNotFound(NoResourceFoundException e) {
+        Map<String, String> body = new LinkedHashMap<>();
+        body.put("error", OAuthErrorCode.INVALID_REQUEST.wireValue());
+        body.put("error_description", "Not found");
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(body);
     }
 
     /**
