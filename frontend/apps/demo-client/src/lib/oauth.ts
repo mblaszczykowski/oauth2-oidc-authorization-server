@@ -11,7 +11,7 @@ import { storage } from './storage'
 
 // "Acme Notes" is a fictional third-party application — demo-client is a PUBLIC client
 // (no client_secret, since one can't be safely kept in SPA code), which is why PKCE is
-// the only defense here against authorization code interception (ADR-0004).
+// the only defense here against authorization code interception.
 export const AUTH_SERVER: string = import.meta.env.VITE_AUTH_SERVER ?? 'http://localhost:8080'
 export const CLIENT_ID: string = import.meta.env.VITE_CLIENT_ID ?? 'demo-client'
 export const REDIRECT_URI: string = import.meta.env.VITE_REDIRECT_URI ?? 'http://localhost:5174/callback'

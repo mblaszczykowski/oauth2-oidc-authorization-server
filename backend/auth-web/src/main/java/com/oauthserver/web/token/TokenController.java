@@ -23,7 +23,7 @@ import java.util.Map;
 
 /**
  * POST /token — RFC 6749 §3.2. One endpoint, three grant types, strategy selected via
- * {@link TokenGrantStrategyFactory} (Factory pattern, ADR-0006). id_token is attached HERE,
+ * {@link TokenGrantStrategyFactory} (Factory pattern). id_token is attached HERE,
  * not in auth-flows — see the comment on {@link TokenResponse}.
  */
 @RestController

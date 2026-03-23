@@ -22,8 +22,7 @@ import java.util.Optional;
  * <p>
  * Three steps, all on {@code /device}: enter the code and sign in, approve or deny, done. As
  * with {@code /login} and {@code /consent} this controller is HTTP only — it parses a form,
- * asks {@link DeviceVerificationService}, and renders; every decision lives in the domain layer
- * (ADR-0006).
+ * asks {@link DeviceVerificationService}, and renders; every decision lives in the domain layer.
  * <p>
  * <b>Why the code and the credentials are on one form.</b> {@code /login} exists to authenticate
  * for a specific {@code /authorize} session and redirects to {@code /consent} when it succeeds,
@@ -110,7 +109,7 @@ public class DeviceController {
 
     private ResponseEntity<String> decide(DeviceAuthorization authorization, String handle, boolean approved,
                                            Client client, CsrfToken csrfToken) {
-        // CRITICAL, and the same omission ADR-0006 records against POST /consent: a CSRF token
+        // CRITICAL, and the same omission once found against POST /consent: a CSRF token
         // is handed to anyone who performs a GET, so "this POST carried a CSRF token, therefore
         // whoever sent it signed in" is not an argument. The device authorization must say so
         // itself — and the handle must match, because the user code alone is short enough to

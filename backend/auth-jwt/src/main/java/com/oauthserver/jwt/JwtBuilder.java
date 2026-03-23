@@ -18,7 +18,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Builder pattern (ADR-0006): {@code JwtBuilder.create().issuer(...).claim(...).signWith(...).build()}.
+ * Builder pattern: {@code JwtBuilder.create().issuer(...).claim(...).signWith(...).build()}.
  * Used for both access tokens and ID tokens ({@code IdTokenService}, in auth-flows) — the only
  * difference is which claims the caller adds.
  */

@@ -21,7 +21,7 @@ import java.util.Optional;
  * off a device and the device's next poll succeeding: resolving the code, signing the user in,
  * and recording the approval or the refusal.
  * <p>
- * This is the device flow's {@code AuthorizationRequestService} (ADR-0006): the verification
+ * This is the device flow's {@code AuthorizationRequestService}: the verification
  * page in {@code auth-web} parses a form and renders HTML, and every decision — who the user
  * is, whether the code is still alive, what gets written — is made here, where it can be tested
  * without a servlet.

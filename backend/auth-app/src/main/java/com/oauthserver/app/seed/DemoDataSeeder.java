@@ -23,7 +23,7 @@ import java.util.UUID;
 
 /**
  * Demo data, so the whole flow can be walked through right after `docker compose up`, without
- * manually registering a client (ADR-0001). Idempotent — checks
+ * manually registering a client. Idempotent — checks
  * existence before saving, safe across container restarts.
  */
 @Component

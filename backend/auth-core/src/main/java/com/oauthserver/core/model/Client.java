@@ -38,7 +38,7 @@ public record Client(
     }
 
     /** Exact string-to-string match, with no path normalization or prefix/wildcard matching —
-     *  see ADR-0004, this is the open redirect defense. */
+     *  this is the open redirect defense. */
     public boolean hasExactRedirectUri(String candidate) {
         return redirectUris.contains(candidate);
     }

@@ -5,8 +5,8 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Opaque refresh token (deliberately NOT a JWT — see ADR-0002). {@code familyId} ties
- * together the whole rotation chain: it's the key to reuse detection (ADR-0002) — if
+ * Opaque refresh token (deliberately NOT a JWT). {@code familyId} ties
+ * together the whole rotation chain: it's the key to reuse detection — if
  * someone uses a token that already has a successor (i.e. {@code revoked=true} because of
  * {@link RevocationReason#ROTATED}), the whole family is invalidated, not just that token.
  */

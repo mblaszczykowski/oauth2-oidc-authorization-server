@@ -16,7 +16,7 @@ interface ClientJpaRepository extends JpaRepository<ClientEntity, UUID> {
      * {@code @Transactional(readOnly = true)}. Spring then sets the Hibernate session to
      * {@code FlushMode.MANUAL}, and {@code em.remove()} throws
      * "No EntityManager with actual transaction available" — the DELETE /admin/clients
-     * endpoint was 100% broken because of this (found during audit, see ADR-0005).
+     * endpoint was 100% broken because of this (found during audit).
      */
     @Transactional
     @Modifying

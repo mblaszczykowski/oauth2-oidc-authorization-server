@@ -26,8 +26,7 @@ public class AuditEventRepositoryAdapter implements AuditEventRepository {
      * observing. The key case is {@code RefreshTokenFlow.handleReuse()} — it publishes
      * ReuseDetected and immediately throws OAuthException to reject the request. Without its
      * own transaction, the only trace of a detected refresh-token theft disappeared along with
-     * that rollback (confirmed empirically on a real Postgres: rows_after_rollback=0). See
-     * ADR-0005.
+     * that rollback (confirmed empirically on a real Postgres: rows_after_rollback=0).
      */
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)

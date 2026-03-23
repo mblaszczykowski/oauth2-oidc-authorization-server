@@ -16,12 +16,10 @@ An authorization server built from scratch.
 
 Built as a portfolio project for a senior full-stack role: `spring-authorization-server` gets the
 same protocol running in a few dozen lines of configuration, but configuring someone else's
-implementation doesn't demonstrate why an authorization server works the way it does — see
-[ADR-0001](./docs/adr/0001-no-spring-authorization-server.md). This README tries to be self-contained:
-what a reviewer needs should be below, not three clicks away. The rationale behind specific
-decisions lives in [`docs/adr/`](./docs/adr/); the [Threat model summary](#threat-model-summary)
-below covers the STRIDE pass. The per-app READMEs under `frontend/apps/*` add only operational
-detail (env vars, port numbers) that doesn't belong here.
+implementation doesn't demonstrate why an authorization server works the way it does. This README
+tries to be self-contained: what a reviewer needs should be below, not three clicks away — the
+[Threat model summary](#threat-model-summary) below covers the STRIDE pass. The per-app READMEs
+under `frontend/apps/*` add only operational detail (env vars, port numbers) that doesn't belong here.
 
 ## Contents
 
@@ -49,7 +47,7 @@ detail (env vars, port numbers) that doesn't belong here.
 | Backend | Java 21, Spring Boot 4.1 (Spring Security used only for password hashing/CSRF), Maven multi-module |
 | JWT | Nimbus JOSE+JWT (RS256) |
 | Database | PostgreSQL 17 (Flyway) |
-| Cache/sessions | Valkey 8 (Redis-compatible, BSD license — see [ADR-0003](./docs/adr/0003-valkey-over-redis.md)) |
+| Cache/sessions | Valkey 8 (Redis-compatible, BSD license) |
 | Frontend | React 19 + TypeScript 6 + Vite + Tailwind CSS |
 | Tests | JUnit 5, Mockito, AssertJ, Testcontainers (live Postgres + Valkey) |
 
@@ -100,10 +98,8 @@ or a database exist.
 
 `/authorize` and `/token` end up symmetric on purpose: `AuthorizationRequestService` mirrors
 `TokenGrantStrategy` (session lifecycle, login, consent, code issuance instead of grant validation
-and token issuance). [ADR-0006](./docs/adr/0006-symmetric-authorize-and-token-layering.md) has the
-full story, but the short version is that four of the nine blocking bugs found in the security
-audit were domain logic that had leaked into `LoginController`/`ConsentController` before this
-layer existed.
+and token issuance). Four of the nine blocking bugs found in the security audit were domain logic
+that had leaked into `LoginController`/`ConsentController` before this layer existed.
 
 ## How the protocol flows work
 
@@ -117,8 +113,7 @@ signing into itself; only the `client_id` and `scope` differ.
   <img src="docs/diagrams/authorization-code-pkce-light.svg" alt="Sequence diagram of the Authorization Code + PKCE flow: authorize, login, consent, redirect back with a code, token exchange, then /userinfo">
 </picture>
 
-PKCE (S256) is mandatory for every client, confidential or not (see
-[ADR-0004](./docs/adr/0004-pkce-required-for-all-clients.md)).
+PKCE (S256) is mandatory for every client, confidential or not.
 
 ### Refresh token rotation & reuse detection
 
@@ -133,8 +128,7 @@ responds by revoking the entire family, not just the token that was presented.
 
 Family revocation runs in an independent transaction (`REQUIRES_NEW`), because otherwise the
 rollback triggered by rejecting the attacker's request would also undo the revocation. That bug
-was found and fixed during manual end-to-end testing. Details in
-[ADR-0005](./docs/adr/0005-transaction-boundaries.md).
+was found and fixed during manual end-to-end testing.
 
 ### Device Authorization Grant (RFC 8628)
 
@@ -152,10 +146,10 @@ secret a human types into a form.
 
 ## Security decisions
 
-- **PKCE (S256) is mandatory for every client**, not just public ones (see [ADR-0004](./docs/adr/0004-pkce-required-for-all-clients.md)).
+- **PKCE (S256) is mandatory for every client**, not just public ones.
 - **Redirect URI**: exact string-to-string match, no normalization or wildcards. Defense against open redirect.
 - **Authorization code**: hashed in the database (SHA-256), single-use via an atomic `UPDATE ... WHERE used = false RETURNING *`, 60s TTL.
-- **Refresh tokens are opaque random strings, not JWTs** — a 256-bit token hashed (HMAC-SHA256) in Postgres, deliberately not self-verifying, since reuse detection needs the rotation chain in the database anyway (see [ADR-0002](./docs/adr/0002-opaque-refresh-tokens-vs-jwt.md)). Every use rotates the token; using an already-rotated one revokes the entire family (`family_id`) and emits `ReuseDetected`.
+- **Refresh tokens are opaque random strings, not JWTs** — a 256-bit token hashed (HMAC-SHA256) in Postgres, deliberately not self-verifying, since reuse detection needs the rotation chain in the database anyway. Every use rotates the token; using an already-rotated one revokes the entire family (`family_id`) and emits `ReuseDetected`.
 - **Access tokens are JWTs, and live 10 minutes.** Revocation before that is a `jti` blacklist in Valkey with a TTL equal to the token's remaining lifetime.
 - **Zero-downtime key rotation**: a new ACTIVE key signs; the old key goes RETIRING (still in JWKS, verification-only) for an overlap window, then RETIRED.
 - **CORS scoped per client's registered redirect_uri**, not `*`, for `/token`/`/userinfo`. The admin console origin (`/admin/**`) is configured separately, since it isn't a client of anyone else's; it's a client of this server.
@@ -168,7 +162,7 @@ secret a human types into a form.
   immediately instead of when the last token happens to expire.
 - **`typ: at+jwt`** (RFC 9068) on access tokens, verified at resource endpoints. Without it, an ID token and an access token are indistinguishable: same `iss`, `aud`, signing key.
 - **Revocation and introspection only for a client's own tokens** (RFC 7009 §2.1, RFC 7662 §4), otherwise any registered client could destroy another client's token family or learn another user's `sub`.
-- **Transaction boundaries are written down, not defaulted** — [ADR-0005](./docs/adr/0005-transaction-boundaries.md). A write that's a side effect of rejecting a request (reuse-detection audit, authorization-code consumption, family revocation) runs in an independent transaction, or the rollback undoes it at the exact moment it was supposed to take effect.
+- **Transaction boundaries are deliberate, not defaulted.** A write that's a side effect of rejecting a request (reuse-detection audit, authorization-code consumption, family revocation) runs in an independent transaction, or the rollback undoes it at the exact moment it was supposed to take effect.
 
 ## Threat model summary
 
@@ -313,8 +307,8 @@ k6 run perf/token-throughput.js  # load test — see Performance testing below
 213 tests: 169 unit, 44 integration against a live Postgres/Valkey. Among other things, the
 integration tests cover an authorization-code race condition (20 concurrent threads, exactly one
 success), proof that the `SELECT ... FOR UPDATE` lock actually holds for the duration of the
-caller's transaction, that writes marked as durable survive the rollback that triggered them
-(ADR-0005), that an ordinary user with an admin-scoped token gets refused `/admin/**` just as an
+caller's transaction, that writes marked as durable survive the rollback that triggered them,
+that an ordinary user with an admin-scoped token gets refused `/admin/**` just as an
 administrator with a token that lacks the scope does (`AdminAccessIT`), and that CSRF doesn't
 block the `POST /userinfo` endpoint required by OIDC Core §5.3.1. One of them drives the whole
 application over real HTTP through the actual Spring Security filter chain rather than calling a

@@ -7,7 +7,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 
 /**
- * Template Method (ADR-0006): a fixed skeleton of {@code validate -> authenticate -> authorize
+ * Template Method: a fixed skeleton of {@code validate -> authenticate -> authorize
  * -> buildTokens}, with per-grant_type differences living in the concrete steps. Generics
  * {@code <C, P>} (flow context, principal) instead of one shared "bag" of fields — each flow
  * has a different data shape (authorization_code and refresh_token end up with a User,
@@ -52,8 +52,8 @@ public abstract class AbstractTokenFlow<C, P> implements TokenGrantStrategy {
      * code, the refresh token). The name says "resolve", not "validate", because this step
      * has SIDE EFFECTS: it burns a one-time authorization code and takes out a row lock held
      * until the end of the transaction. The previous name implied a side-effect-free method —
-     * and that exact assumption caused the bug where rejecting the request undid the code's
-     * consumption (ADR-0005).
+     * and that exact assumption caused a bug where rejecting the request undid the code's
+     * consumption.
      */
     protected abstract C resolveGrant(TokenRequest request);
 

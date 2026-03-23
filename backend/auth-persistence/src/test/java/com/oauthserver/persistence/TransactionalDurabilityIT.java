@@ -37,7 +37,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Tests for ADR-0005: which writes MUST survive the caller's rollback, and which shouldn't.
+ * Which writes MUST survive the caller's rollback, and which shouldn't.
  * <p>
  * Each of these tests reproduces the PRODUCTION transaction shape — i.e. a repository call
  * inside a wider transaction that then rolls back. The previous version of these tests called

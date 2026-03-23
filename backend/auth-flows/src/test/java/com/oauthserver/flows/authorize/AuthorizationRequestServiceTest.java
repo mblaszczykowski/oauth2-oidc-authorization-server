@@ -34,7 +34,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * Tests for the /authorize domain layer — no Spring context, exactly like the /token tests.
  * This logic used to live in controllers and was only testable via HTTP, which is why none of
- * the four blocker bugs in it had any coverage (ADR-0006).
+ * the four blocker bugs in it had any coverage.
  */
 class AuthorizationRequestServiceTest {
 

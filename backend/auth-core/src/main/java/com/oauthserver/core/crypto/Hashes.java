@@ -11,7 +11,7 @@ import java.util.HexFormat;
 
 /**
  * Hashing of authorization codes / refresh tokens before they're stored — same principle as
- * passwords: a database leak doesn't expose usable values (ADR-0005). Plain
+ * passwords: a database leak doesn't expose usable values. Plain
  * SHA-256 / HMAC-SHA256 from java.security — not for user passwords (Argon2id handles those,
  * see the auth-web module / Spring Security).
  */

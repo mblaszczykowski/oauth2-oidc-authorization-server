@@ -1,8 +1,8 @@
 package com.oauthserver.core.model;
 
 /**
- * RFC 7636 also defines "plain", but this server deliberately doesn't accept it (see
- * ADR-0004) — it exists here only so the validation handler can recognize "plain" and
+ * RFC 7636 also defines "plain", but this server deliberately doesn't accept it — it
+ * exists here only so the validation handler can recognize "plain" and
  * consciously reject it with an "unsupported" message, instead of blowing up on an
  * unknown value.
  */

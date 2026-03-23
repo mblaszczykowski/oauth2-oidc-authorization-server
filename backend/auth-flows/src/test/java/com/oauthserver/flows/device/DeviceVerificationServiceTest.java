@@ -32,7 +32,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * RFC 8628 §3.3 — the second screen, tested without a servlet, exactly like the
- * {@code /authorize} domain layer (ADR-0006). The bugs this pins are the ones that live in
+ * {@code /authorize} domain layer. The bugs this pins are the ones that live in
  * verification pages: a code that stays usable after it has been decided, an approval that
  * quietly buys the device more time than its {@code expires_in} promised, and a decision that
  * anyone holding the eight-character code could have submitted.

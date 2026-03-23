@@ -6,7 +6,7 @@ import java.util.UUID;
 
 /**
  * Representation of an authorization code in the database. {@code codeHash} = SHA-256(rawCode)
- * — the raw code value never reaches the database, exactly like a password (ADR-0005).
+ * — the raw code value never reaches the database, exactly like a password.
  * {@code used} is set atomically by the repository when exchanging for a token
  * (UPDATE ... RETURNING).
  */

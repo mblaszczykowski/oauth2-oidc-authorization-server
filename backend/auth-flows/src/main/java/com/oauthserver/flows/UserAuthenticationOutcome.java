@@ -9,7 +9,7 @@ import java.time.Instant;
  * it. Sealed for the same reason as
  * {@link com.oauthserver.flows.authorize.LoginOutcome}: the "locked out" vs. "wrong password"
  * distinction must not degenerate into a chain of ifs where a branch can quietly go missing —
- * that is the exact shape of the missing {@code isAuthenticated()} check ADR-0006 records.
+ * that is the exact shape of a missing {@code isAuthenticated()} check once found in production.
  */
 public sealed interface UserAuthenticationOutcome {
 

@@ -29,7 +29,7 @@ import java.util.Optional;
 /**
  * RFC 7009 — always 200, even for an unknown token (we don't reveal its existence). Refresh
  * token: revokes the whole family (consistent with §6.4). Access token (JWT): the jti goes onto
- * a Valkey blacklist with a TTL equal to its remaining lifetime (ADR-0002).
+ * a Valkey blacklist with a TTL equal to its remaining lifetime.
  */
 @RestController
 public class RevocationController {
@@ -69,7 +69,7 @@ public class RevocationController {
         // Deliberately findByTokenHash (WITHOUT FOR UPDATE) — revokeFamily() below runs in its
         // own transaction (REQUIRES_NEW); holding a lock here on the same row would deadlock
         // (this method used to call findByTokenHashForUpdate and the request would hang
-        // forever — see ADR-0005).
+        // forever).
         Optional<RefreshToken> asRefreshToken = refreshTokenRepository
                 .findByTokenHash(Hashes.hmacSha256Hex(tokenPepper, token));
         if (asRefreshToken.isPresent()) {

@@ -4,7 +4,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Observer pattern (ADR-0006): every flow emits an event instead of calling audit/SSE
+ * Observer pattern: every flow emits an event instead of calling audit/SSE
  * directly. Three independent listeners (Postgres audit log, SSE broadcast to the admin
  * dashboard, security log) react to the same event with no knowledge of each other.
  */

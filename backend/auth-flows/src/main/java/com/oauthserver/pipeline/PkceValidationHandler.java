@@ -6,8 +6,8 @@ import com.oauthserver.core.model.CodeChallengeMethod;
 
 /**
  * PKCE is MANDATORY here for ALL clients (not just public ones) and ONLY with
- * code_challenge_method=S256 — "plain" is deliberately rejected. Rationale: ADR-0004
- * (defense in depth even for confidential clients, in the spirit of OAuth 2.1).
+ * code_challenge_method=S256 — "plain" is deliberately rejected: defense in depth even for
+ * confidential clients, in the spirit of OAuth 2.1.
  */
 public final class PkceValidationHandler extends AbstractAuthorizeRequestHandler {
 
@@ -30,7 +30,7 @@ public final class PkceValidationHandler extends AbstractAuthorizeRequestHandler
         }
         if (method == CodeChallengeMethod.PLAIN) {
             throw new OAuthException(OAuthErrorCode.INVALID_REQUEST,
-                    "code_challenge_method=plain is not supported — S256 is required (see ADR-0004)");
+                    "code_challenge_method=plain is not supported — S256 is required");
         }
         context.setCodeChallengeMethod(method);
     }

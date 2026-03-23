@@ -24,7 +24,7 @@ import java.util.Map;
  * <p>
  * Nothing in the response is a URI the caller supplied: {@code verification_uri} is built from
  * the configured issuer. This grant has no {@code redirect_uri} at any point, so it contributes
- * no open-redirect surface at all (ADR-0004) — there is simply nowhere for a client-controlled
+ * no open-redirect surface at all — there is simply nowhere for a client-controlled
  * URL to enter.
  */
 @RestController

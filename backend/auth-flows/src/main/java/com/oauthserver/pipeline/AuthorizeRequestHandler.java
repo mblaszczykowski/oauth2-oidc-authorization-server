@@ -2,7 +2,7 @@ package com.oauthserver.pipeline;
 
 import com.oauthserver.core.port.ClientRepository;
 
-/** Chain of Responsibility (ADR-0006): each handler can break the chain by throwing
+/** Chain of Responsibility: each handler can break the chain by throwing
  *  {@link com.oauthserver.core.exception.OAuthException}, or pass the request further along. */
 public interface AuthorizeRequestHandler {
     void handle(AuthorizeRequestContext context);

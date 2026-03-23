@@ -21,9 +21,9 @@ import java.util.Optional;
  * authenticates for a specific {@code /authorize} session, and the RFC 8628 verification page
  * at {@code /device} authenticates for a device authorization, which has no
  * {@code AuthorizationSession} to write into. Re-implementing the check on the second screen
- * would mean two copies of the dummy-hash defense below, and ADR-0006 is a list of what happens
- * when policy like this is copied instead of shared: the copies diverge, and the one nobody is
- * looking at is where the bug lives.
+ * would mean two copies of the dummy-hash defense below, and copying policy instead of sharing
+ * it is exactly how bugs happen: the copies diverge, and the one nobody is looking at is where
+ * the bug lives.
  * <p>
  * {@code AuthorizationRequestService.authenticate} still has its own copy of this logic and
  * should be reduced to a call into here plus the session write it uniquely needs.

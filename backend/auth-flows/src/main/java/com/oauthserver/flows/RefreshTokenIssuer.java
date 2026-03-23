@@ -12,7 +12,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Creation and rotation of refresh tokens (ADR-0002). {@code idleTtl} is the "unused" window,
+ * Creation and rotation of refresh tokens. {@code idleTtl} is the "unused" window,
  * refreshed on every rotation; {@code absoluteTtl} is a hard ceiling for the whole family,
  * counted from the first issuance — rotation NEVER extends a token past that ceiling.
  */

@@ -16,7 +16,7 @@ import tools.jackson.databind.ser.std.StdSerializer;
  * returned another.
  * <p>
  * This is configured here rather than as {@code @JsonValue} on the enum because
- * {@code auth-core} deliberately imports no framework at all (ADR-0001).
+ * {@code auth-core} deliberately imports no framework at all.
  */
 @Configuration
 public class JacksonConfig {

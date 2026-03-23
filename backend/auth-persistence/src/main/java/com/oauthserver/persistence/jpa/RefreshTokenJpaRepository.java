@@ -36,7 +36,7 @@ interface RefreshTokenJpaRepository extends JpaRepository<RefreshTokenEntity, UU
      * OAuthException to reject the request — and a RuntimeException by default ROLLS BACK the
      * whole surrounding transaction from {@code issueTokens()}. Without its own, independent
      * transaction, the token family's invalidation would be undone at the exact moment it was
-     * supposed to take effect (ADR-0002) — discovered empirically during manual flow testing.
+     * supposed to take effect — discovered empirically during manual flow testing.
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     // clearAutomatically clears the persistence context of THIS (inner) transaction. The outer
@@ -49,7 +49,7 @@ interface RefreshTokenJpaRepository extends JpaRepository<RefreshTokenEntity, UU
     // Postgres tries to lock it. Removing the predicate = the inner transaction waits on a lock
     // held by its own outer transaction. Postgres will NOT detect this as a deadlock (the lock
     // graph only shows a single waiter), so the request hangs until lock_timeout (configured in
-    // application.yml — see ADR-0005).
+    // application.yml).
     @Query("update RefreshTokenEntity t set t.revoked = true, t.revokedReason = :reason where t.familyId = :familyId and t.revoked = false")
     int revokeFamily(UUID familyId, String reason);
 
@@ -58,7 +58,7 @@ interface RefreshTokenJpaRepository extends JpaRepository<RefreshTokenEntity, UU
      * the request with an exception right afterward (the family's absolute lifetime limit in
      * RefreshTokenFlow). Plain markRevoked() joins the caller's transaction and gets rolled
      * back along with it, so a token that exceeded the limit was never actually marked EXPIRED
-     * (confirmed empirically: revoked_after_rollback=false). See ADR-0005.
+     * (confirmed empirically: revoked_after_rollback=false).
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     @Modifying

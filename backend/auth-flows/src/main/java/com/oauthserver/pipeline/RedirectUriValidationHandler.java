@@ -5,7 +5,7 @@ import com.oauthserver.core.exception.OAuthException;
 
 /**
  * Exact-match comparison of redirect_uri against the client's registered list — no
- * normalization, no prefix/wildcard matching (defense against open redirect, ADR-0004). This
+ * normalization, no prefix/wildcard matching (defense against open redirect). This
  * is the last handler whose error MUST NOT be communicated via redirect: only AFTER it do we
  * trust redirect_uri.
  */

@@ -26,7 +26,7 @@ import java.time.Instant;
  * codes are produced below, in the one order that makes each of them mean what it says.
  *
  * <h2>PKCE does not apply here, and that is not an oversight</h2>
- * ADR-0004 makes PKCE mandatory for every client, public and confidential alike. It is enforced
+ * PKCE is mandatory for every client, public and confidential alike. It is enforced
  * in exactly two places, both of which belong to the authorization code grant:
  * {@code PkceValidationHandler}, which is a link in the {@code /authorize} chain, and
  * {@code AuthorizationCodeFlow.resolveGrant}, which verifies the {@code code_verifier} against
@@ -42,15 +42,15 @@ import java.time.Instant;
  * given us is provided instead by the device code being unguessable, single-use, short-lived,
  * and bound to the client that requested it (checked below).
  *
- * <h2>Which writes must survive the rejection (ADR-0005)</h2>
+ * <h2>Which writes must survive the rejection</h2>
  * {@code issueTokens} is {@code @Transactional} and this flow throws on nearly every call, so
- * the ADR's question — "does this write still make sense if the request gets rejected?" — has to
+ * the question — "does this write still make sense if the request gets rejected?" — has to
  * be asked of each one. Both are Valkey writes: recording the poll and consuming the device
  * code. Both answers are yes, and both get it for free, because Valkey is not enrolled in the
  * JDBC transaction. That is worth stating rather than assuming: a rolled-back poll record would
  * make {@code slow_down} unenforceable (every rejection would erase the evidence of the poll
  * that caused it), and a rolled-back consumption would make the device code reusable after a
- * failed exchange — the same bug ADR-0005 records against {@code consumeByCodeHash}, which is
+ * failed exchange — the same bug once found against {@code consumeByCodeHash}, which is
  * why that one is {@code REQUIRES_NEW}.
  */
 // Not "final" — see the comment in AuthorizationCodeFlow (CGLIB proxy for @Transactional).

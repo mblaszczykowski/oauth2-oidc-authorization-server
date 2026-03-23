@@ -5,7 +5,7 @@ import type { TokenStorage } from './storage'
 /**
  * Authorization Code Flow + PKCE for a PUBLIC client — no client_secret anywhere, since
  * one can't be safely kept in SPA code, which is why PKCE is the only defense here
- * against authorization code interception (ADR-0004).
+ * against authorization code interception.
  * <p>
  * Everything below is parameterized by the caller's config rather than reading env vars
  * itself: the admin console and the demo client are two DIFFERENT clients of the same

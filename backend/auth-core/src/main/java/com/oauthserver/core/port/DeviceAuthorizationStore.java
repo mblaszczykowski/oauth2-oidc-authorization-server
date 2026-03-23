@@ -13,14 +13,14 @@ import java.util.Optional;
  * the same reasoning as {@link AuthorizationSessionStore}: minutes-long state that must never
  * survive a restart.
  * <p>
- * Nothing here is transactional in the {@code @Transactional} sense (ADR-0005), and that is the
+ * Nothing here is transactional in the {@code @Transactional} sense, and that is the
  * point rather than an omission: {@link #registerPoll} and {@link #consume} are both called from
  * inside {@code AbstractTokenFlow.issueTokens()}, which is {@code @Transactional} and which
  * rejects most polls with an exception. A poll that was recorded and then rolled back would
  * never throttle anybody — the client would be handed {@code slow_down} and simultaneously have
  * the evidence of its own poll erased. Valkey is outside the JDBC transaction, so these writes
- * survive the rejection they caused, which is exactly what ADR-0005 achieves with
- * {@code REQUIRES_NEW} on the Postgres side.
+ * survive the rejection they caused — the same durability {@code REQUIRES_NEW} gives the
+ * Postgres-side writes.
  */
 public interface DeviceAuthorizationStore {
 

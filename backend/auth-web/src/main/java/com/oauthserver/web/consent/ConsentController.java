@@ -23,7 +23,7 @@ import java.util.Optional;
  * RFC 6749 §4.1.1 — the consent screen. The controller only parses the request, delegates the
  * decision to {@link AuthorizationRequestService} (auth-flows), and renders the result; all
  * domain logic — remembering consent, issuing the authorization code, session lifecycle — lives
- * in the domain layer, symmetrically to how /token delegates to TokenGrantStrategy (ADR-0006).
+ * in the domain layer, symmetrically to how /token delegates to TokenGrantStrategy.
  */
 @RestController
 public class ConsentController {

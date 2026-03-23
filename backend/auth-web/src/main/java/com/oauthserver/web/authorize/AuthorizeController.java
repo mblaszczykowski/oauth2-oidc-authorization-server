@@ -24,7 +24,7 @@ import java.util.Map;
  * ({@code pipeline}); session state is owned by {@link AuthorizationRequestService} — both
  * live in auth-flows; this controller only unpacks the request and translates the result to HTTP.
  * <p>
- * ADR-0004: an error for an untrusted redirect_uri/client_id NEVER comes back as a redirect —
+ * An error for an untrusted redirect_uri/client_id NEVER comes back as a redirect —
  * guaranteed by {@code OAuthException.isRedirectable()}.
  */
 @RestController

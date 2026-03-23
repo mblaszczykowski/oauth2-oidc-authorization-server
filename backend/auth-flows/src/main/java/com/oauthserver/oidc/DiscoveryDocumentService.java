@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Map;
 
 /** RFC 8414 (Authorization Server Metadata) + OIDC Discovery 1.0 — one document serves both
- *  roles, the same way most real-world IdPs do in practice (ADR-0004). */
+ *  roles, the same way most real-world IdPs do in practice. */
 public final class DiscoveryDocumentService {
 
     private final String issuer;

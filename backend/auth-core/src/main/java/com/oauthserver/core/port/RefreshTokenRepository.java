@@ -11,7 +11,7 @@ public interface RefreshTokenRepository {
     RefreshToken save(RefreshToken token);
 
     /** Locks the row ({@code SELECT ... FOR UPDATE}) for the duration of the caller's open
-     *  transaction — required for rotation + reuse detection (ADR-0002) to be safe under
+     *  transaction — required for rotation + reuse detection to be safe under
      *  concurrent requests using the same token. Use ONLY when the caller itself is about to
      *  modify that specific row in the SAME transaction — {@link #revokeFamily} runs in an
      *  INDEPENDENT transaction (REQUIRES_NEW), and trying to update a row locked here from

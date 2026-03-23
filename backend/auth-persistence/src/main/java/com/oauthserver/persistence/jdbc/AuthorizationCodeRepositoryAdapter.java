@@ -17,8 +17,8 @@ import java.util.UUID;
 
 /**
  * Deliberately OUTSIDE JPA/Hibernate: {@code consumeByCodeHash} is the one operation in the
- * system where atomicity depends on exact SQL (UPDATE ... RETURNING in a single DB round-trip,
- * ADR-0005) — JPA/Spring Data has no portable abstraction for "UPDATE with RETURNING mapped to
+ * system where atomicity depends on exact SQL (UPDATE ... RETURNING in a single DB round-trip) —
+ * JPA/Spring Data has no portable abstraction for "UPDATE with RETURNING mapped to
  * an entity", so it's simpler and safer to use JdbcTemplate directly here.
  */
 @Component
@@ -85,13 +85,13 @@ public class AuthorizationCodeRepositoryAdapter implements AuthorizationCodeRepo
      * PKCE) also rolled back the consumption itself — the code became valid again and gave an
      * attacker unlimited attempts instead of one (confirmed empirically: used_after_rollback=
      * false, reconsumable=true). Code consumption must be durable regardless of the exchange's
-     * outcome. See ADR-0005.
+     * outcome.
      */
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Optional<AuthorizationCode> consumeByCodeHash(String codeHash) {
         // WHERE used = false AND expires_at > now() in one atomic statement — under concurrency
-        // exactly one call with the same code_hash gets a row back here (ADR-0005).
+        // exactly one call with the same code_hash gets a row back here.
         List<AuthorizationCode> rows = jdbcTemplate.query("""
                 UPDATE authorization_codes
                 SET used = true

@@ -132,7 +132,7 @@ public class FlowsConfig {
         return new AuthorizationCodeIssuer(codeRepository, properties.authorizationCodeTtl(), clock);
     }
 
-    /** The /authorize-side counterpart to TokenGrantStrategyFactory — see ADR-0006. */
+    /** The /authorize-side counterpart to TokenGrantStrategyFactory. */
     @Bean
     public AuthorizationRequestService authorizationRequestService(
             AuthorizationSessionStore sessionStore, ClientRepository clientRepository,

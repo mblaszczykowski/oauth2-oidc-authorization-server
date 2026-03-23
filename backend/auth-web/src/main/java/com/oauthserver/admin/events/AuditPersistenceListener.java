@@ -7,7 +7,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
-/** The first of two independent {@link AuthEvent} listeners (Observer, ADR-0006) — durable
+/** The first of two independent {@link AuthEvent} listeners (Observer) — durable
  *  write to audit_events, entirely unaware of {@link SseBroadcastListener}'s existence. */
 @Component
 public class AuditPersistenceListener {

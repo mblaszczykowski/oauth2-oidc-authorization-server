@@ -38,7 +38,7 @@ The returned `clientSecret` only appears once, and it goes into the test plan co
 
 ## Known deviations (read before running)
 
-1. PKCE is required for all clients (ADR-0004), including confidential ones. Basic OP doesn't
+1. PKCE is required for all clients, including confidential ones. Basic OP doesn't
    assume this, so a test case that skips `code_challenge` will get `invalid_request` back. That's
    a deliberate tightening beyond the profile, not a compliance gap, but it'll show up as a
    failure in the report and needs to be called out as one.

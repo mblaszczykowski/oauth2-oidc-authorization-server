@@ -7,8 +7,8 @@ import com.oauthserver.core.port.ClientRepository;
 
 /**
  * First handler in the chain. An error here (unknown client_id) MUST NOT be returned via
- * redirect — we don't have a trusted redirect_uri yet (defense against open redirect,
- * ADR-0004) — hence {@code redirectable=false}.
+ * redirect — we don't have a trusted redirect_uri yet (defense against open redirect) —
+ * hence {@code redirectable=false}.
  */
 public final class ClientValidationHandler extends AbstractAuthorizeRequestHandler {
 

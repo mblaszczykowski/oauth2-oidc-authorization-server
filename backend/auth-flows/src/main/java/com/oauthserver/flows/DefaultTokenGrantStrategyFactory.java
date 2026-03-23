@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-/** Factory pattern (ADR-0006): selects a {@link TokenGrantStrategy} based on grant_type. */
+/** Factory pattern: selects a {@link TokenGrantStrategy} based on grant_type. */
 public final class DefaultTokenGrantStrategyFactory implements TokenGrantStrategyFactory {
 
     private final Map<GrantType, TokenGrantStrategy> strategies;

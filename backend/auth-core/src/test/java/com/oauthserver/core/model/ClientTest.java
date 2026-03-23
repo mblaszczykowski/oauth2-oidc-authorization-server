@@ -97,7 +97,7 @@ class ClientTest {
                 Set.of(GrantType.AUTHORIZATION_CODE), Set.of("openid"));
 
         assertThat(client.hasExactRedirectUri("https://app.example.com/callback")).isTrue();
-        // No prefix/subpath matching — see ADR-0004, this is the open redirect defense.
+        // No prefix/subpath matching — this is the open redirect defense.
         assertThat(client.hasExactRedirectUri("https://app.example.com/callback/extra")).isFalse();
         assertThat(client.hasExactRedirectUri("https://app.example.com/callback/")).isFalse();
     }

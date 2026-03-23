@@ -92,7 +92,7 @@ class DeviceGrantIT {
         }
         Instant now = Instant.now();
         // No redirect_uris at all — this grant never redirects anywhere, which is exactly why it
-        // adds no open-redirect surface (ADR-0004).
+        // adds no open-redirect surface.
         clientRepository.save(new Client(CLIENT_ID, secretVerifier.encode(CLIENT_SECRET),
                 "Living room TV", true, Set.of(),
                 Set.of(GrantType.DEVICE_CODE, GrantType.REFRESH_TOKEN),
@@ -189,7 +189,7 @@ class DeviceGrantIT {
         Browser browser = openVerificationPage(userCode);
 
         // Straight to the decision step, with a CSRF token this browser is perfectly entitled to
-        // and no sign-in at all — the shape of the bug ADR-0006 records against POST /consent.
+        // and no sign-in at all — the same bug shape once found against POST /consent.
         HttpResponse<String> forged = browser.post("/device",
                 "user_code=" + URLEncoder.encode(userCode, StandardCharsets.UTF_8)
                         + "&step=decision&approved=true&handle=guessed");
