@@ -26,15 +26,21 @@ import com.oauthserver.flows.authorize.AuthorizationRequestService;
 import com.oauthserver.flows.device.DeviceAuthorizationService;
 import com.oauthserver.flows.device.DeviceVerificationService;
 import com.oauthserver.jwt.SigningKeyResolver;
+import com.oauthserver.oidc.DiscoveryDocumentService;
+import com.oauthserver.oidc.IdTokenService;
+import com.oauthserver.oidc.UserInfoService;
+import com.oauthserver.pipeline.AuthorizeRequestHandler;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import java.time.Clock;
 import java.util.List;
 
-/** Assembles the flows (Strategy) from shared helpers (AccessTokenIssuer/RefreshTokenIssuer) and
- *  registers them in {@link DefaultTokenGrantStrategyFactory} (Factory) — the only place where
- *  auth-flows "knows" Spring exists, by virtue of being constructed here as beans. */
+/** Assembles the flows (Strategy) from shared helpers (AccessTokenIssuer/RefreshTokenIssuer),
+ *  registers them in {@link DefaultTokenGrantStrategyFactory} (Factory), builds the /authorize
+ *  validation chain (Chain of Responsibility), and wires OIDC Core (ID Token, /userinfo,
+ *  discovery) — the only place where auth-flows "knows" Spring exists, by virtue of being
+ *  constructed here as beans. */
 @Configuration
 public class FlowsConfig {
 
@@ -137,5 +143,25 @@ public class FlowsConfig {
         return new AuthorizationRequestService(sessionStore, clientRepository, consentRepository,
                 userRepository, secretVerifier, loginAttemptStore, codeIssuer, eventPublisher,
                 properties.authorizationSessionTtl(), properties.consentTtl(), clock);
+    }
+
+    @Bean
+    public AuthorizeRequestHandler authorizeRequestHandler(ClientRepository clientRepository) {
+        return AuthorizeRequestHandler.chain(clientRepository);
+    }
+
+    @Bean
+    public IdTokenService idTokenService(SigningKeyResolver signingKeyResolver, OAuthProperties properties, Clock clock) {
+        return new IdTokenService(signingKeyResolver, properties.issuer(), properties.idTokenTtl(), clock);
+    }
+
+    @Bean
+    public UserInfoService userInfoService() {
+        return new UserInfoService();
+    }
+
+    @Bean
+    public DiscoveryDocumentService discoveryDocumentService(OAuthProperties properties) {
+        return new DiscoveryDocumentService(properties.issuer());
     }
 }

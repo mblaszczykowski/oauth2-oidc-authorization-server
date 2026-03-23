@@ -5,7 +5,7 @@ import com.oauthserver.core.model.GrantType;
 import com.oauthserver.core.model.TokenEndpointAuthMethod;
 import com.oauthserver.core.port.ClientRepository;
 import com.oauthserver.flows.authorize.AuthorizationRequestService;
-import com.oauthserver.pipeline.AuthorizePipelineFactory;
+import com.oauthserver.pipeline.AuthorizeRequestHandler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -39,7 +39,7 @@ class AuthorizeControllerTest {
     void setUp() {
         clientRepository = mock(ClientRepository.class);
         authorizationRequestService = mock(AuthorizationRequestService.class);
-        controller = new AuthorizeController(new AuthorizePipelineFactory(clientRepository),
+        controller = new AuthorizeController(AuthorizeRequestHandler.chain(clientRepository),
                 authorizationRequestService, ISSUER);
 
         Client client = new Client("demo-client", "secret", "Demo", true, Set.of(REDIRECT_URI),

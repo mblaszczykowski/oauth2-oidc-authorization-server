@@ -15,6 +15,6 @@ export const CLAIM_DESCRIPTIONS: Record<string, string> = {
   email_verified: 'Whether the email address has been verified.',
   preferred_username: 'The display username.',
   kid: 'Key ID — which key from the JWKS verifies this signature.',
-  alg: 'Signing algorithm (RS256 = RSA+SHA256, ES256 = ECDSA+SHA256).',
+  alg: 'Signing algorithm (RS256 = RSA+SHA256).',
   typ: 'Token type (always "JWT").',
 }

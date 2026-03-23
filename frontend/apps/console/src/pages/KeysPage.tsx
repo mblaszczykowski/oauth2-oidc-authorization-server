@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
+import { useTickingClock } from '@oauth-server/shared/useTickingClock'
 import { fetchSigningKeys, type SigningKeyView } from '../lib/api'
-import { useTickingClock } from '../lib/useTickingClock'
 
 const STATUS_STYLE: Record<string, string> = {
   ACTIVE: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300',

@@ -28,7 +28,7 @@ class AuthorizePipelineTest {
     @BeforeEach
     void setUp() {
         clientRepository = mock(ClientRepository.class);
-        pipeline = new AuthorizePipelineFactory(clientRepository).build();
+        pipeline = AuthorizeRequestHandler.chain(clientRepository);
     }
 
     private Client confidentialClient() {

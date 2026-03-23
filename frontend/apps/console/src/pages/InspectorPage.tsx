@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useTickingClock } from '../lib/useTickingClock'
+import { useTickingClock } from '@oauth-server/shared/useTickingClock'
 import { CLAIM_DESCRIPTIONS, decodeJwt } from '../lib/jwt'
 
 export function InspectorPage() {

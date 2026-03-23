@@ -2,7 +2,6 @@ package com.oauthserver.web.authorize;
 
 import com.oauthserver.core.exception.OAuthException;
 import com.oauthserver.flows.authorize.AuthorizationRequestService;
-import com.oauthserver.pipeline.AuthorizePipelineFactory;
 import com.oauthserver.pipeline.AuthorizeRequestContext;
 import com.oauthserver.pipeline.AuthorizeRequestHandler;
 import com.oauthserver.web.view.RedirectResponses;
@@ -35,10 +34,10 @@ public class AuthorizeController {
     private final AuthorizationRequestService authorizationRequestService;
     private final String issuer;
 
-    public AuthorizeController(AuthorizePipelineFactory pipelineFactory,
+    public AuthorizeController(AuthorizeRequestHandler pipeline,
                                 AuthorizationRequestService authorizationRequestService,
                                 @Value("${oauth.issuer}") String issuer) {
-        this.pipeline = pipelineFactory.build();
+        this.pipeline = pipeline;
         this.authorizationRequestService = authorizationRequestService;
         this.issuer = issuer;
     }
