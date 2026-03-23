@@ -1,15 +1,12 @@
-import { defineConfig } from 'vite'
-import react from '@vitejs/plugin-react'
-import tailwindcss from '@tailwindcss/vite'
-
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
-  server: {
-    port: 5174,
-  },
-  // server.* does NOT apply to `vite preview` — without this, preview started on :4173,
-  // where the registered redirect_uri and CORS allow-list no longer match.
-  preview: {
-    port: 5174,
-  },
-})
+    plugins: [react(), tailwindcss()],
+    server: {
+        port: 5174,
+    },
+    preview: {
+        port: 5174,
+    },
+});

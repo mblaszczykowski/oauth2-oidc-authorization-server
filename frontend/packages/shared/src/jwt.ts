@@ -3,9 +3,11 @@ export interface DecodedJwt {
   payload: Record<string, unknown>
   signatureB64: string
 }
-
 function base64UrlDecode(segment: string): string {
-  const padded = segment.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(segment.length / 4) * 4, '=')
+  const padded = segment
+    .replace(/-/g, '+')
+    .replace(/_/g, '/')
+    .padEnd(Math.ceil(segment.length / 4) * 4, '=')
   return decodeURIComponent(
     atob(padded)
       .split('')
@@ -13,21 +15,12 @@ function base64UrlDecode(segment: string): string {
       .join(''),
   )
 }
-
-/**
- * JSON.parse returns `any`, so assigning it to Record<string, unknown> was an UNCHECKED
- * cast. `JSON.parse("null")` returns null and sails through the try/catch unharmed — and
- * Object.entries(null) throws a TypeError. The token `bnVsbA.bnVsbA.sig` (three parts,
- * valid base64url, valid JSON) crashed the console/demo-client to a white screen before an
- * ErrorBoundary existed anywhere. We narrow the type instead of just declaring it.
- */
 function parseObject(segment: string): Record<string, unknown> | null {
   const value: unknown = JSON.parse(base64UrlDecode(segment))
   return value !== null && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : null
 }
-
 export function decodeJwt(token: string): DecodedJwt | null {
   const parts = token.trim().split('.')
   if (parts.length !== 3) return null

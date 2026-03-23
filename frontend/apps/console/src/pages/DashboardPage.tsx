@@ -2,8 +2,6 @@ import { useEffect, useState } from 'react'
 import { fetchAuditLog, fetchClients, type AuditEventEntry, type ClientView } from '../lib/api'
 import { useLiveEvents, type LiveEvent } from '../lib/useLiveEvents'
 import { EventBadge } from '../components/EventBadge'
-
-/** Each event type carries a different set of fields — see EventSerializer on the backend. */
 function describeEvent(e: LiveEvent): string {
   const parts: string[] = []
   if (typeof e.username === 'string') parts.push(e.username)
@@ -14,13 +12,11 @@ function describeEvent(e: LiveEvent): string {
   if (typeof e.familyId === 'string') parts.push(`family=${e.familyId.slice(0, 8)}…`)
   return parts.join(' · ')
 }
-
 export function DashboardPage() {
   const { events, connected } = useLiveEvents()
   const [clients, setClients] = useState<ClientView[]>([])
   const [audit, setAudit] = useState<AuditEventEntry[]>([])
   const [error, setError] = useState<string | null>(null)
-
   useEffect(() => {
     fetchClients()
       .then((data) => {
@@ -35,11 +31,6 @@ export function DashboardPage() {
       })
       .catch((e) => setError(String(e)))
   }, [])
-
-  // Refresh the audit table when a new live event arrives (SseBroadcastListener and
-  // AuditPersistenceListener are two independent listeners of the same event — the latter
-  // may not have finished writing to the DB yet when the SSE fires, hence the small
-  // refresh delay).
   useEffect(() => {
     if (events.length === 0) return
     const timeout = setTimeout(
@@ -54,7 +45,6 @@ export function DashboardPage() {
     )
     return () => clearTimeout(timeout)
   }, [events.length])
-
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-6">
       <div className="flex items-center justify-between">
@@ -76,19 +66,21 @@ export function DashboardPage() {
             Do a login/refresh/reuse in Acme Notes (localhost:5174) — you'll see it here instantly.
           </p>
           <ul className="max-h-96 space-y-2 overflow-y-auto">
-            {events.length === 0 && <li className="text-sm text-slate-500 dark:text-slate-400">Waiting for the first event…</li>}
+            {events.length === 0 && (
+              <li className="text-sm text-slate-500 dark:text-slate-400">Waiting for the first event…</li>
+            )}
             {events.map((e, i) => (
-              <li key={`${e.type}-${e.at}-${i}`} className="flex items-start justify-between gap-3 border-b border-slate-100 pb-2 text-sm dark:border-slate-800">
+              <li
+                key={`${e.type}-${e.at}-${i}`}
+                className="flex items-start justify-between gap-3 border-b border-slate-100 pb-2 text-sm dark:border-slate-800"
+              >
                 <div>
                   <EventBadge type={e.type} />
-                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                    {/* LOGIN_* events carry username, KEY_ROTATED carries newKid, KEY_RETIRED
-                        carries kid — not clientId, so these event types used to render an
-                        empty row. */}
-                    {describeEvent(e)}
-                  </p>
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{describeEvent(e)}</p>
                 </div>
-                <span className="shrink-0 text-xs text-slate-500 dark:text-slate-400">{new Date(e.at).toLocaleTimeString('en-US')}</span>
+                <span className="shrink-0 text-xs text-slate-500 dark:text-slate-400">
+                  {new Date(e.at).toLocaleTimeString('en-US')}
+                </span>
               </li>
             ))}
           </ul>
@@ -112,7 +104,9 @@ export function DashboardPage() {
                   </span>
                 </div>
                 <p className="mt-1 font-mono text-xs text-slate-500 dark:text-slate-400">{c.clientId}</p>
-                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">grant types: {c.allowedGrantTypes.join(', ')}</p>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  grant types: {c.allowedGrantTypes.join(', ')}
+                </p>
               </div>
             ))}
           </div>
@@ -120,7 +114,9 @@ export function DashboardPage() {
       </div>
 
       <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-        <h2 className="mb-3 text-sm font-medium text-slate-500 dark:text-slate-400">Audit log (audit_events, durable)</h2>
+        <h2 className="mb-3 text-sm font-medium text-slate-500 dark:text-slate-400">
+          Audit log (audit_events, durable)
+        </h2>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead>
@@ -133,13 +129,20 @@ export function DashboardPage() {
             </thead>
             <tbody>
               {audit.map((entry, i) => (
-                <tr key={`${entry.eventType}-${entry.occurredAt}-${i}`} className="border-t border-slate-100 dark:border-slate-800">
-                  <td className="py-2 pr-4"><EventBadge type={entry.eventType} /></td>
+                <tr
+                  key={`${entry.eventType}-${entry.occurredAt}-${i}`}
+                  className="border-t border-slate-100 dark:border-slate-800"
+                >
+                  <td className="py-2 pr-4">
+                    <EventBadge type={entry.eventType} />
+                  </td>
                   <td className="py-2 pr-4 font-mono text-xs">{entry.clientId ?? '—'}</td>
                   <td className="py-2 pr-4 font-mono text-xs text-slate-500 dark:text-slate-400">
                     {Object.keys(entry.metadata ?? {}).length === 0 ? '—' : JSON.stringify(entry.metadata)}
                   </td>
-                  <td className="py-2 text-xs text-slate-500 dark:text-slate-400">{new Date(entry.occurredAt).toLocaleString('en-US')}</td>
+                  <td className="py-2 text-xs text-slate-500 dark:text-slate-400">
+                    {new Date(entry.occurredAt).toLocaleString('en-US')}
+                  </td>
                 </tr>
               ))}
             </tbody>

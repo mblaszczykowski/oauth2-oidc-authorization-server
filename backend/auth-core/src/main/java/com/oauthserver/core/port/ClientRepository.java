@@ -1,16 +1,15 @@
 package com.oauthserver.core.port;
 
 import com.oauthserver.core.model.Client;
-
 import java.util.List;
 import java.util.Optional;
 
 public interface ClientRepository {
-    Optional<Client> findByClientId(String clientId);
+  Optional<Client> findByClientId(String clientId);
 
-    List<Client> findAll();
+  List<Client> findAll();
 
-    Client save(Client client);
+  Client save(Client client);
 
-    void deleteByClientId(String clientId);
+  void deleteByClientId(String clientId);
 }

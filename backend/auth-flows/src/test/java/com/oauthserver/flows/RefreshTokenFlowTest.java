@@ -1,5 +1,8 @@
 package com.oauthserver.flows;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
 import com.oauthserver.core.event.AuthEvent;
 import com.oauthserver.core.event.AuthEventPublisher;
 import com.oauthserver.core.exception.OAuthErrorCode;
@@ -9,14 +12,11 @@ import com.oauthserver.core.model.GrantType;
 import com.oauthserver.core.model.RefreshToken;
 import com.oauthserver.core.model.TokenEndpointAuthMethod;
 import com.oauthserver.core.model.User;
-import com.oauthserver.jwt.InMemorySigningKeyRepository;
 import com.oauthserver.jwt.AesGcmKeyEncryptionService;
+import com.oauthserver.jwt.InMemorySigningKeyRepository;
 import com.oauthserver.jwt.KeyEncryptionService;
 import com.oauthserver.jwt.SigningKeyFactory;
 import com.oauthserver.jwt.SigningKeyResolver;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
@@ -26,135 +26,198 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 class RefreshTokenFlowTest {
 
-    private static final String TOKEN_PEPPER = "pepper";
+  private static final String TOKEN_PEPPER = "pepper";
 
-    private Clock clock;
-    private InMemoryClientRepository clientRepository;
-    private InMemoryUserRepository userRepository;
-    private InMemoryRefreshTokenRepository refreshTokenRepository;
-    private RefreshTokenIssuer refreshTokenIssuer;
-    private List<AuthEvent> publishedEvents;
-    private RefreshTokenFlow flow;
-    private Client client;
-    private User user;
+  private Clock clock;
+  private InMemoryClientRepository clientRepository;
+  private InMemoryUserRepository userRepository;
+  private InMemoryRefreshTokenRepository refreshTokenRepository;
+  private RefreshTokenIssuer refreshTokenIssuer;
+  private List<AuthEvent> publishedEvents;
+  private RefreshTokenFlow flow;
+  private Client client;
+  private User user;
 
-    @BeforeEach
-    void setUp() {
-        clock = Clock.fixed(Instant.parse("2026-08-23T12:00:00Z"), ZoneOffset.UTC);
-        clientRepository = new InMemoryClientRepository();
-        userRepository = new InMemoryUserRepository();
-        refreshTokenRepository = new InMemoryRefreshTokenRepository();
-        publishedEvents = new ArrayList<>();
+  @BeforeEach
+  void setUp() {
+    clock = Clock.fixed(Instant.parse("2026-08-23T12:00:00Z"), ZoneOffset.UTC);
+    clientRepository = new InMemoryClientRepository();
+    userRepository = new InMemoryUserRepository();
+    refreshTokenRepository = new InMemoryRefreshTokenRepository();
+    publishedEvents = new ArrayList<>();
 
-        client = new Client("demo-client", "secret123", "Demo", true, Set.of("https://app.example.com/callback"),
-                Set.of(GrantType.REFRESH_TOKEN), Set.of("openid", "profile"),
-                TokenEndpointAuthMethod.CLIENT_SECRET_BASIC, Instant.now(), Instant.now());
-        clientRepository.add(client);
+    client =
+        new Client(
+            "demo-client",
+            "secret123",
+            "Demo",
+            true,
+            Set.of("https://app.example.com/callback"),
+            Set.of(GrantType.REFRESH_TOKEN),
+            Set.of("openid", "profile"),
+            TokenEndpointAuthMethod.CLIENT_SECRET_BASIC,
+            Instant.now(),
+            Instant.now());
+    clientRepository.add(client);
 
-        user = new User(UUID.randomUUID(), "alice", "alice@example.com", "hash", true, Instant.now(), Set.of());
-        userRepository.add(user);
+    user =
+        new User(
+            UUID.randomUUID(), "alice", "alice@example.com", "hash", true, Instant.now(), Set.of());
+    userRepository.add(user);
 
-        InMemorySigningKeyRepository keyRepository = new InMemorySigningKeyRepository();
-        byte[] kek = new byte[32];
-        new SecureRandom().nextBytes(kek);
-        KeyEncryptionService encryptionService = new AesGcmKeyEncryptionService(kek);
-        SigningKeyFactory keyFactory = new SigningKeyFactory(encryptionService, clock);
-        keyRepository.save(keyFactory.generate(com.oauthserver.core.model.SigningAlgorithm.RS256));
-        AccessTokenIssuer accessTokenIssuer = new AccessTokenIssuer(
-                new SigningKeyResolver(keyRepository, encryptionService), "https://auth.test", Duration.ofMinutes(10), clock);
-        refreshTokenIssuer = new RefreshTokenIssuer(refreshTokenRepository, TOKEN_PEPPER,
-                Duration.ofDays(14), Duration.ofDays(30), clock);
+    InMemorySigningKeyRepository keyRepository = new InMemorySigningKeyRepository();
+    byte[] kek = new byte[32];
+    new SecureRandom().nextBytes(kek);
+    KeyEncryptionService encryptionService = new AesGcmKeyEncryptionService(kek);
+    SigningKeyFactory keyFactory = new SigningKeyFactory(encryptionService, clock);
+    keyRepository.save(keyFactory.generate(com.oauthserver.core.model.SigningAlgorithm.RS256));
+    AccessTokenIssuer accessTokenIssuer =
+        new AccessTokenIssuer(
+            new SigningKeyResolver(keyRepository, encryptionService),
+            "https://auth.test",
+            Duration.ofMinutes(10),
+            clock);
+    refreshTokenIssuer =
+        new RefreshTokenIssuer(
+            refreshTokenRepository, TOKEN_PEPPER, Duration.ofDays(14), Duration.ofDays(30), clock);
 
-        ClientAuthenticator clientAuthenticator = new ClientAuthenticator(clientRepository, new PlainSecretVerifier());
-        AuthEventPublisher eventPublisher = publishedEvents::add;
+    ClientAuthenticator clientAuthenticator =
+        new ClientAuthenticator(clientRepository, new PlainSecretVerifier());
+    AuthEventPublisher eventPublisher = publishedEvents::add;
 
-        flow = new RefreshTokenFlow(clientAuthenticator, refreshTokenRepository, userRepository,
-                accessTokenIssuer, refreshTokenIssuer, eventPublisher, TOKEN_PEPPER, clock);
-    }
+    flow =
+        new RefreshTokenFlow(
+            clientAuthenticator,
+            refreshTokenRepository,
+            userRepository,
+            accessTokenIssuer,
+            refreshTokenIssuer,
+            eventPublisher,
+            TOKEN_PEPPER,
+            clock);
+  }
 
-    private TokenRequest refreshRequest(String rawToken) {
-        return new TokenRequest("refresh_token", client.clientId(), "secret123", null, null, null, rawToken, null, null);
-    }
+  private TokenRequest refreshRequest(String rawToken) {
+    return new TokenRequest(
+        "refresh_token", client.clientId(), "secret123", null, null, null, rawToken, null, null);
+  }
 
-    @Test
-    void rotatesTokenOnSuccessfulUse() {
-        IssuedRefreshToken issued = refreshTokenIssuer.issueNew(client.clientId(), user.id(), Set.of("openid", "profile"), clock.instant());
+  @Test
+  void rotatesTokenOnSuccessfulUse() {
+    IssuedRefreshToken issued =
+        refreshTokenIssuer.issueNew(
+            client.clientId(), user.id(), Set.of("openid", "profile"), clock.instant());
 
-        TokenResponse response = flow.issueTokens(refreshRequest(issued.rawValue()));
+    TokenResponse response = flow.issueTokens(refreshRequest(issued.rawValue()));
 
-        assertThat(response.refreshToken()).isNotBlank().isNotEqualTo(issued.rawValue());
-        assertThat(response.userId()).isEqualTo(user.id());
-        assertThat(publishedEvents).singleElement().isInstanceOfSatisfying(AuthEvent.TokenIssued.class, e -> {
-            assertThat(e.clientId()).isEqualTo(client.clientId());
-            assertThat(e.userId()).isEqualTo(user.id().toString());
-            assertThat(e.grantType()).isEqualTo("refresh_token");
-            assertThat(e.jti()).isNotBlank();
-        });
+    assertThat(response.refreshToken()).isNotBlank().isNotEqualTo(issued.rawValue());
+    assertThat(response.userId()).isEqualTo(user.id());
+    assertThat(publishedEvents)
+        .singleElement()
+        .isInstanceOfSatisfying(
+            AuthEvent.TokenIssued.class,
+            e -> {
+              assertThat(e.clientId()).isEqualTo(client.clientId());
+              assertThat(e.userId()).isEqualTo(user.id().toString());
+              assertThat(e.grantType()).isEqualTo("refresh_token");
+              assertThat(e.jti()).isNotBlank();
+            });
 
-        // The old token cannot be used successfully a second time — it's now ROTATED.
-        assertThatThrownBy(() -> flow.issueTokens(refreshRequest(issued.rawValue())))
-                .isInstanceOf(OAuthException.class);
-    }
+    assertThatThrownBy(() -> flow.issueTokens(refreshRequest(issued.rawValue())))
+        .isInstanceOf(OAuthException.class);
+  }
 
-    @Test
-    void reusingRotatedTokenRevokesEntireFamilyAndEmitsReuseDetected() {
-        IssuedRefreshToken first = refreshTokenIssuer.issueNew(client.clientId(), user.id(), Set.of("openid"), clock.instant());
-        TokenResponse afterFirstRefresh = flow.issueTokens(refreshRequest(first.rawValue()));
-        assertThat(afterFirstRefresh.refreshToken()).isNotBlank();
+  @Test
+  void reusingRotatedTokenRevokesEntireFamilyAndEmitsReuseDetected() {
+    IssuedRefreshToken first =
+        refreshTokenIssuer.issueNew(
+            client.clientId(), user.id(), Set.of("openid"), clock.instant());
+    TokenResponse afterFirstRefresh = flow.issueTokens(refreshRequest(first.rawValue()));
+    assertThat(afterFirstRefresh.refreshToken()).isNotBlank();
 
-        // An attacker (or a race) uses the already-rotated (old) token AGAIN.
-        assertThatThrownBy(() -> flow.issueTokens(refreshRequest(first.rawValue())))
-                .isInstanceOfSatisfying(OAuthException.class,
-                        ex -> assertThat(ex.errorCode()).isEqualTo(OAuthErrorCode.INVALID_GRANT));
+    assertThatThrownBy(() -> flow.issueTokens(refreshRequest(first.rawValue())))
+        .isInstanceOfSatisfying(
+            OAuthException.class,
+            ex -> assertThat(ex.errorCode()).isEqualTo(OAuthErrorCode.INVALID_GRANT));
 
-        assertThat(publishedEvents).filteredOn(e -> e instanceof AuthEvent.ReuseDetected).hasSize(1);
-        assertThat(refreshTokenRepository.isFamilyFullyRevoked(first.stored().familyId())).isTrue();
+    assertThat(publishedEvents).filteredOn(e -> e instanceof AuthEvent.ReuseDetected).hasSize(1);
+    assertThat(refreshTokenRepository.isFamilyFullyRevoked(first.stored().familyId())).isTrue();
 
-        // Even a legitimate, freshly-issued token from the same family is now unusable.
-        RefreshToken latest = refreshTokenRepository.findByTokenHashForUpdate(
-                com.oauthserver.core.crypto.Hashes.hmacSha256Hex(TOKEN_PEPPER,
-                        extractRawTokenFromResponse(afterFirstRefresh))).orElseThrow();
-        assertThat(latest.revoked()).isTrue();
-    }
+    RefreshToken latest =
+        refreshTokenRepository
+            .findByTokenHashForUpdate(
+                com.oauthserver.core.crypto.Hashes.hmacSha256Hex(
+                    TOKEN_PEPPER, extractRawTokenFromResponse(afterFirstRefresh)))
+            .orElseThrow();
+    assertThat(latest.revoked()).isTrue();
+  }
 
-    @Test
-    void expiredTokenIsRejected() {
-        IssuedRefreshToken issued = refreshTokenIssuer.issueNew(client.clientId(), user.id(), Set.of("openid"), clock.instant());
-        Clock later = Clock.offset(clock, Duration.ofDays(15)); // idleTtl = 14 days
+  @Test
+  void expiredTokenIsRejected() {
+    IssuedRefreshToken issued =
+        refreshTokenIssuer.issueNew(
+            client.clientId(), user.id(), Set.of("openid"), clock.instant());
+    Clock later = Clock.offset(clock, Duration.ofDays(15));
 
-        RefreshTokenFlow expiredFlow = flowWithClock(later);
-        assertThatThrownBy(() -> expiredFlow.issueTokens(refreshRequest(issued.rawValue())))
-                .isInstanceOfSatisfying(OAuthException.class,
-                        ex -> assertThat(ex.errorCode()).isEqualTo(OAuthErrorCode.INVALID_GRANT));
-    }
+    RefreshTokenFlow expiredFlow = flowWithClock(later);
+    assertThatThrownBy(() -> expiredFlow.issueTokens(refreshRequest(issued.rawValue())))
+        .isInstanceOfSatisfying(
+            OAuthException.class,
+            ex -> assertThat(ex.errorCode()).isEqualTo(OAuthErrorCode.INVALID_GRANT));
+  }
 
-    @Test
-    void scopeCannotBeWidenedOnRefresh() {
-        IssuedRefreshToken issued = refreshTokenIssuer.issueNew(client.clientId(), user.id(), Set.of("openid"), clock.instant());
-        TokenRequest wider = new TokenRequest("refresh_token", client.clientId(), "secret123",
-                null, null, null, issued.rawValue(), null, "openid profile");
+  @Test
+  void scopeCannotBeWidenedOnRefresh() {
+    IssuedRefreshToken issued =
+        refreshTokenIssuer.issueNew(
+            client.clientId(), user.id(), Set.of("openid"), clock.instant());
+    TokenRequest wider =
+        new TokenRequest(
+            "refresh_token",
+            client.clientId(),
+            "secret123",
+            null,
+            null,
+            null,
+            issued.rawValue(),
+            null,
+            "openid profile");
 
-        assertThatThrownBy(() -> flow.issueTokens(wider))
-                .isInstanceOfSatisfying(OAuthException.class,
-                        ex -> assertThat(ex.errorCode()).isEqualTo(OAuthErrorCode.INVALID_SCOPE));
-    }
+    assertThatThrownBy(() -> flow.issueTokens(wider))
+        .isInstanceOfSatisfying(
+            OAuthException.class,
+            ex -> assertThat(ex.errorCode()).isEqualTo(OAuthErrorCode.INVALID_SCOPE));
+  }
 
-    private RefreshTokenFlow flowWithClock(Clock otherClock) {
-        RefreshTokenIssuer issuerWithClock = new RefreshTokenIssuer(refreshTokenRepository, TOKEN_PEPPER,
-                Duration.ofDays(14), Duration.ofDays(30), otherClock);
-        ClientAuthenticator clientAuthenticator = new ClientAuthenticator(clientRepository, new PlainSecretVerifier());
-        AccessTokenIssuer accessTokenIssuer = new AccessTokenIssuer(null, "https://auth.test", Duration.ofMinutes(10), otherClock);
-        return new RefreshTokenFlow(clientAuthenticator, refreshTokenRepository, userRepository,
-                accessTokenIssuer, issuerWithClock, publishedEvents::add, TOKEN_PEPPER, otherClock);
-    }
+  private RefreshTokenFlow flowWithClock(Clock otherClock) {
+    RefreshTokenIssuer issuerWithClock =
+        new RefreshTokenIssuer(
+            refreshTokenRepository,
+            TOKEN_PEPPER,
+            Duration.ofDays(14),
+            Duration.ofDays(30),
+            otherClock);
+    ClientAuthenticator clientAuthenticator =
+        new ClientAuthenticator(clientRepository, new PlainSecretVerifier());
+    AccessTokenIssuer accessTokenIssuer =
+        new AccessTokenIssuer(null, "https://auth.test", Duration.ofMinutes(10), otherClock);
+    return new RefreshTokenFlow(
+        clientAuthenticator,
+        refreshTokenRepository,
+        userRepository,
+        accessTokenIssuer,
+        issuerWithClock,
+        publishedEvents::add,
+        TOKEN_PEPPER,
+        otherClock);
+  }
 
-    private String extractRawTokenFromResponse(TokenResponse response) {
-        return response.refreshToken();
-    }
+  private String extractRawTokenFromResponse(TokenResponse response) {
+    return response.refreshToken();
+  }
 }

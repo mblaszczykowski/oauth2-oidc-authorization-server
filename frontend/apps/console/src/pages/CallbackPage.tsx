@@ -1,17 +1,12 @@
 import { useOAuthCallback } from '@oauth-server/shared/useOAuthCallback'
 import { consumeReturnTo } from '../lib/auth'
 import { CLIENT_CONFIG, storage } from '../lib/config'
-
 export function CallbackPage() {
   const error = useOAuthCallback({
     config: CLIENT_CONFIG,
     storage,
-    // replace(), not href=: href PUSHES a history entry, so /callback?code=... would stay
-    // one Back press away — and going back would re-attempt the single-use code exchange
-    // (invalid_grant) or hang the page on "Finishing sign-in…" when restored from bfcache.
     onSuccess: () => window.location.replace(consumeReturnTo()),
   })
-
   if (error) {
     return (
       <div className="flex min-h-screen items-center justify-center p-6">
@@ -25,7 +20,6 @@ export function CallbackPage() {
       </div>
     )
   }
-
   return (
     <div className="flex min-h-screen items-center justify-center">
       <p className="animate-pulse text-slate-500 dark:text-slate-400">Finishing sign-in…</p>

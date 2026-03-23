@@ -10,38 +10,36 @@ import {
   type TokenSet,
   type UserInfo,
 } from '../lib/oauth'
-import { clearTokens, loadPreviousRefreshToken, loadTokens, saveTokens, stashPreviousRefreshToken } from '../lib/storage'
+import {
+  clearTokens,
+  loadPreviousRefreshToken,
+  loadTokens,
+  saveTokens,
+  stashPreviousRefreshToken,
+} from '../lib/storage'
 import { decodeJwt } from '../lib/jwt'
-
-type LogEntry = { at: string; kind: 'info' | 'success' | 'error' | 'danger'; text: string }
-
+type LogEntry = {
+  at: string
+  kind: 'info' | 'success' | 'error' | 'danger'
+  text: string
+}
 export function HomePage() {
   const [tokens, setTokens] = useState<TokenSet | null>(() => loadTokens())
   const [userInfo, setUserInfo] = useState<UserInfo | null>(null)
   const [userInfoError, setUserInfoError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [log, setLog] = useState<LogEntry[]>([])
-
   const appendLog = (kind: LogEntry['kind'], text: string) =>
     setLog((prev) => [{ at: new Date().toLocaleTimeString('en-US'), kind, text }, ...prev].slice(0, 12))
-
   useEffect(() => {
     if (!tokens) return
     let cancelled = false
-    // This effect synchronizes with an EXTERNAL system (the /userinfo endpoint), which is
-    // exactly the case the rule excludes in its own description: we clear the previous
-    // error because a token change invalidates the result of the previous request.
-    // oxlint-disable-next-line react/set-state-in-effect
     setUserInfoError(null)
     fetchUserInfo(tokens.access_token)
       .then((info) => {
         if (!cancelled) setUserInfo(info)
       })
       .catch((e: unknown) => {
-        // Without a separate error state, a failure was INDISTINGUISHABLE from a request
-        // still in flight, so "Loading /userinfo…" stayed on screen forever — easy to
-        // hit, since the access token lives 10 minutes and the theft simulation
-        // invalidates it.
         if (!cancelled) {
           setUserInfo(null)
           setUserInfoError(e instanceof OAuthApiError ? `${e.code}: ${e.message}` : String(e))
@@ -51,18 +49,14 @@ export function HomePage() {
       cancelled = true
     }
   }, [tokens])
-
   async function handleLogin() {
     try {
       appendLog('info', 'Redirecting to /authorize (with a code_challenge generated in the browser)…')
       window.location.href = await buildAuthorizeUrl()
     } catch (e) {
-      // crypto.subtle is undefined outside a secure context — it works on localhost, but
-      // demoing over plain HTTP from a LAN address would make the button a silent no-op.
       appendLog('error', `Failed to build the PKCE request: ${String(e)}`)
     }
   }
-
   async function handleRefresh() {
     if (!tokens?.refresh_token) return
     setBusy(true)
@@ -70,9 +64,6 @@ export function HomePage() {
       appendLog('info', 'POST /token (grant_type=refresh_token) — rotating…')
       const previous = tokens.refresh_token
       const next = await refreshTokens(previous)
-      // The old token is stashed only after a successful rotation — stashing it before the
-      // call would leave a still-valid token in storage on a failed refresh, making the
-      // "theft simulation" below succeed against a perfectly working backend.
       stashPreviousRefreshToken(previous)
       saveTokens(next)
       setTokens(next)
@@ -83,7 +74,6 @@ export function HomePage() {
       setBusy(false)
     }
   }
-
   async function handleSimulateTheft() {
     const stale = loadPreviousRefreshToken()
     if (!stale) {
@@ -99,12 +89,10 @@ export function HomePage() {
       appendLog('error', 'This should never succeed! Report an implementation bug.')
     } catch (e) {
       if (e instanceof OAuthApiError) {
-        // The server DELIBERATELY returns the same response for "reuse detected" and
-        // "unknown token" (RefreshTokenFlow: we don't tip off an attacker that we
-        // detected reuse) — so the client can't claim with certainty that this was
-        // reuse detection. Confirmation lives in the admin console, where the
-        // REUSE_DETECTED event appears ONLY on this path.
-        appendLog('danger', `Server rejected the rotated token: ${e.code} — the response is indistinguishable from "unknown token".`)
+        appendLog(
+          'danger',
+          `Server rejected the rotated token: ${e.code} — the response is indistinguishable from "unknown token".`,
+        )
         appendLog('info', "You'll see the REUSE_DETECTED confirmation in the admin console (:5173).")
         appendLog('info', 'Your current (legitimate) refresh_token no longer works either — try "Refresh token".')
       } else {
@@ -114,14 +102,10 @@ export function HomePage() {
       setBusy(false)
     }
   }
-
   async function handleLogout() {
     let revoked = true
     if (tokens) {
       appendLog('info', 'POST /token/revoke — revoking the refresh token AND the access token…')
-      // Both tokens: revoking just the refresh token isn't enough, since the access
-      // token JWT would keep working for its full 10-minute TTL, despite the "logged
-      // out server-side" message.
       const results = await revokeSession(tokens)
       revoked = results.every((r) => r.status === 'fulfilled')
     }
@@ -136,11 +120,9 @@ export function HomePage() {
         : 'Logged out locally, but server-side revocation of at least one token failed — it remains valid until it expires naturally.',
     )
   }
-
   if (!tokens) {
     return <LoggedOutView onLogin={handleLogin} />
   }
-
   return (
     <LoggedInView
       tokens={tokens}
@@ -154,7 +136,6 @@ export function HomePage() {
     />
   )
 }
-
 function LoggedOutView({ onLogin }: { onLogin: () => void }) {
   return (
     <div className="flex min-h-screen flex-col items-center justify-center gap-8 p-6">
@@ -188,7 +169,6 @@ function LoggedOutView({ onLogin }: { onLogin: () => void }) {
     </div>
   )
 }
-
 function LoggedInView({
   tokens,
   userInfo,
@@ -211,7 +191,6 @@ function LoggedInView({
   const now = useTickingClock(1000)
   const expiresAt = tokens.obtainedAt + tokens.expires_in * 1000
   const secondsLeft = Math.max(0, Math.round((expiresAt - now) / 1000))
-
   return (
     <div className="mx-auto flex min-h-screen max-w-3xl flex-col gap-6 p-6">
       <header className="flex items-center justify-between">
@@ -302,26 +281,28 @@ function LoggedInView({
     </div>
   )
 }
-
 function TokenInspectorSection({ tokens }: { tokens: TokenSet }) {
   const [open, setOpen] = useState(false)
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
       <button onClick={() => setOpen((o) => !o)} className="flex w-full items-center justify-between text-left">
-        <h2 className="text-sm font-medium text-slate-500 dark:text-slate-400">Raw tokens (paste into the JWT Inspector)</h2>
+        <h2 className="text-sm font-medium text-slate-500 dark:text-slate-400">
+          Raw tokens (paste into the JWT Inspector)
+        </h2>
         <span className="text-slate-500 dark:text-slate-400">{open ? '−' : '+'}</span>
       </button>
       {open && (
         <div className="mt-4 space-y-3">
           <TokenBlock label="access_token" value={tokens.access_token} />
           {tokens.id_token && <TokenBlock label="id_token" value={tokens.id_token} />}
-          {tokens.refresh_token && <TokenBlock label="refresh_token (opaque, not a JWT)" value={tokens.refresh_token} />}
+          {tokens.refresh_token && (
+            <TokenBlock label="refresh_token (opaque, not a JWT)" value={tokens.refresh_token} />
+          )}
         </div>
       )}
     </section>
   )
 }
-
 function TokenBlock({ label, value }: { label: string; value: string }) {
   const [copied, setCopied] = useState(false)
   const decoded = decodeJwt(value)

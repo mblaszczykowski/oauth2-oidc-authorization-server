@@ -1,6 +1,5 @@
 export { decodeJwt } from '@oauth-server/shared/jwt'
 export type { DecodedJwt } from '@oauth-server/shared/jwt'
-
 export const CLAIM_DESCRIPTIONS: Record<string, string> = {
   iss: 'Issuer — who signed this token.',
   sub: "Subject — the identifier of the token's principal (user_id or client_id).",

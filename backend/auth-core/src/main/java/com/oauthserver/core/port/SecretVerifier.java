@@ -1,12 +1,7 @@
 package com.oauthserver.core.port;
 
-/**
- * Port for hashing/verifying client_secret values and user passwords. The implementation
- * (Argon2id via Spring Security) lives in auth-web — auth-flows stays framework-free and
- * testable without a Spring container.
- */
 public interface SecretVerifier {
-    boolean matches(String rawSecret, String encodedHash);
+  boolean matches(String rawSecret, String encodedHash);
 
-    String encode(String rawSecret);
+  String encode(String rawSecret);
 }

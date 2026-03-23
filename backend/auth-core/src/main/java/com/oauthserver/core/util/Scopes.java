@@ -4,20 +4,18 @@ import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
-/** RFC 6749 §3.3: scope is a space-delimited list of values. */
 public final class Scopes {
 
-    private Scopes() {
-    }
+  private Scopes() {}
 
-    public static Set<String> parse(String rawScope) {
-        if (rawScope == null || rawScope.isBlank()) {
-            return Set.of();
-        }
-        return new LinkedHashSet<>(Arrays.asList(rawScope.trim().split("\\s+")));
+  public static Set<String> parse(String rawScope) {
+    if (rawScope == null || rawScope.isBlank()) {
+      return Set.of();
     }
+    return new LinkedHashSet<>(Arrays.asList(rawScope.trim().split("\\s+")));
+  }
 
-    public static String serialize(Set<String> scope) {
-        return String.join(" ", scope);
-    }
+  public static String serialize(Set<String> scope) {
+    return String.join(" ", scope);
+  }
 }

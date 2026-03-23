@@ -4,41 +4,13 @@ An authorization server built from scratch.
 
 ## Features
 
-- **Authorization Code Flow + PKCE** — mandatory for every client, confidential or public (RFC 7636)
+- **Authorization Code Flow + PKCE**
 - **Client Credentials** grant for service-to-service auth
 - **Refresh Token Rotation** with reuse detection — replaying a rotated token revokes its whole family
 - **Device Authorization Grant** — for browserless clients like TVs and CLIs (RFC 8628)
 - **JWKS with zero-downtime key rotation** — ACTIVE → RETIRING → RETIRED
 - **OIDC Core** — ID Token, `/userinfo`, discovery document
-- **Role-gated admin panel** with a live security-event stream over SSE — signs in through the very server it administers, no shared admin secret
-
-## Why built this way
-
-Built as a portfolio project for a senior full-stack role: `spring-authorization-server` gets the
-same protocol running in a few dozen lines of configuration, but configuring someone else's
-implementation doesn't demonstrate why an authorization server works the way it does. This README
-tries to be self-contained: what a reviewer needs should be below, not three clicks away — the
-[Threat model summary](#threat-model-summary) below covers the STRIDE pass. The per-app READMEs
-under `frontend/apps/*` add only operational detail (env vars, port numbers) that doesn't belong here.
-
-## Contents
-
-- [Features](#features)
-- [Why built this way](#why-built-this-way)
-- [Stack](#stack)
-- [Architecture](#architecture)
-- [Design patterns](#design-patterns)
-- [How the protocol flows work](#how-the-protocol-flows-work)
-- [Security decisions](#security-decisions)
-- [Threat model summary](#threat-model-summary)
-- [Specification compliance](#specification-compliance)
-- [The frontend apps](#the-frontend-apps)
-- [Observability](#observability)
-- [Running locally](#running-locally)
-- [Tests](#tests)
-- [Performance testing](#performance-testing)
-- [What's intentionally missing](#whats-intentionally-missing-portfolio-scope-not-an-oversight)
-- [What I'd do differently in production](#what-id-do-differently-in-production)
+- **Role-gated admin panel** with a live security-event stream over SSE
 
 ## Stack
 
@@ -72,34 +44,10 @@ frontend/apps/
 └── demo-client          # "Acme Notes" — a fictional public client (SPA + PKCE), an integration example
 ```
 
-`auth-core` and `auth-flows` don't depend on Spring at all (one documented exception:
-`@Transactional` in `auth-flows`, needed for refresh-token rotation atomicity), so they're
-testable with plain JUnit and no application context to bootstrap. The graph below comes straight
-from the six `pom.xml` files rather than being hand-drawn, and it's what "hexagonal architecture"
-actually resolves to here: `auth-core` depends on nothing of ours, `auth-flows` depends only on
-`auth-core` (plus `auth-jwt` for crypto), and only `auth-web` and `auth-persistence` know that HTTP
-or a database exist.
-
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/module-graph-dark.svg">
   <img src="docs/diagrams/module-graph-light.svg" alt="Maven module dependency graph: auth-app wires auth-web and auth-persistence, which in turn depend on the framework-free auth-flows and auth-jwt, all resting on auth-core">
 </picture>
-
-## Design patterns
-
-| Pattern | Where |
-|---|---|
-| Strategy | `TokenGrantStrategy` — one implementation each for `authorization_code`/`client_credentials`/`refresh_token` |
-| Template Method | `AbstractTokenFlow`: `validate → authenticate → authorize → buildTokens` |
-| Chain of Responsibility | `AuthorizeRequestHandler` — `/authorize` validation (Client → RedirectUri → ResponseType → Scope → PKCE) |
-| Factory | `TokenGrantStrategyFactory` — selects a strategy from `grant_type` |
-| Builder | `JwtBuilder` — fluent API for constructing a JWT |
-| Observer | `AuthEvent` — audit (Postgres), the live dashboard (SSE), the security log, and metrics are four independent listeners on the same event |
-
-`/authorize` and `/token` end up symmetric on purpose: `AuthorizationRequestService` mirrors
-`TokenGrantStrategy` (session lifecycle, login, consent, code issuance instead of grant validation
-and token issuance), keeping session/consent/code decisions out of `LoginController` and
-`ConsentController` so they stay thin and the domain logic stays independently testable.
 
 ## How the protocol flows work
 
@@ -126,9 +74,6 @@ responds by revoking the entire family, not just the token that was presented.
   <img src="docs/diagrams/refresh-token-rotation-light.svg" alt="Sequence diagram: a legitimate client rotates a refresh token; an attacker replays the old one; the server revokes the whole token family, logging out the legitimate client too">
 </picture>
 
-Family revocation runs in an independent transaction (`REQUIRES_NEW`), because otherwise the
-rollback triggered by rejecting the attacker's request would also undo the revocation.
-
 ### Device Authorization Grant (RFC 8628)
 
 For inputs a browser can't reach: a TV, a CLI, a device with no keyboard.
@@ -143,64 +88,6 @@ The user code leaves out characters people confuse when copying off a screen (`0
 rate limit of any endpoint here, since unlike everything else in this server, it's a guessable
 secret a human types into a form.
 
-## Security decisions
-
-- **PKCE (S256) is mandatory for every client**, not just public ones.
-- **Redirect URI**: exact string-to-string match, no normalization or wildcards. Defense against open redirect.
-- **Authorization code**: hashed in the database (SHA-256), single-use via an atomic `UPDATE ... WHERE used = false RETURNING *`, 60s TTL.
-- **Refresh tokens are opaque random strings, not JWTs** — a 256-bit token hashed (HMAC-SHA256) in Postgres, deliberately not self-verifying, since reuse detection needs the rotation chain in the database anyway. Every use rotates the token; using an already-rotated one revokes the entire family (`family_id`) and emits `ReuseDetected`.
-- **Access tokens are JWTs, and live 10 minutes.** Revocation before that is a `jti` blacklist in Valkey with a TTL equal to the token's remaining lifetime.
-- **Zero-downtime key rotation**: a new ACTIVE key signs; the old key goes RETIRING (still in JWKS, verification-only) for an overlap window, then RETIRED.
-- **CORS scoped per client's registered redirect_uri**, not `*`, for `/token`/`/userinfo`. The admin console origin (`/admin/**`) is configured separately, since it isn't a client of anyone else's; it's a client of this server.
-- **Argon2id** for password/client_secret hashing (the one place Spring Security does more than CSRF/session handling). The hash is always computed, even for a nonexistent user or client, since otherwise the response-time difference alone becomes an enumeration oracle.
-- **`/admin/**` requires an access token with the `admin` scope and a user holding the ADMIN
-  role.** Two independent checks, because scope is delegation (this client may act for me) and
-  role is authority (I am an administrator); either one alone is an escalation path. There's no
-  shared admin secret, since the admin console signs in through `/authorize` like any other
-  client, and roles are read from the database per request, so revoking admin rights takes effect
-  immediately instead of when the last token happens to expire.
-- **`typ: at+jwt`** (RFC 9068) on access tokens, verified at resource endpoints. Without it, an ID token and an access token are indistinguishable: same `iss`, `aud`, signing key.
-- **Revocation and introspection only for a client's own tokens** (RFC 7009 §2.1, RFC 7662 §4), otherwise any registered client could destroy another client's token family or learn another user's `sub`.
-- **Transaction boundaries are deliberate, not defaulted.** A write that's a side effect of rejecting a request (reuse-detection audit, authorization-code consumption, family revocation) runs in an independent transaction, or the rollback undoes it at the exact moment it was supposed to take effect.
-
-## Threat model summary
-
-A STRIDE pass over the credential lifecycle, from the authorization request through revocation. In
-scope: the authorization server and its data stores. Out of scope: host security, the network
-layer, and dependency supply chain. The headline control per category:
-
-| STRIDE category | Headline control |
-|---|---|
-| Spoofing | PKCE mandatory for all clients; a password/secret hash is computed even for a nonexistent user/client, so response time can't be used to enumerate accounts |
-| Tampering | Redirect URI is an exact string match (no open redirect); every consent-screen value goes through HTML-escaping under a `default-src 'none'` CSP |
-| Repudiation | Every security event has three independent consumers — the audit table, a dedicated logger, and metrics — plus an `X-Correlation-Id` tying one flow together across requests |
-| Information disclosure | Nothing is stored in directly usable form: SHA-256 codes, HMAC-with-pepper refresh tokens, Argon2id passwords, AES-256-GCM private keys |
-| Denial of service | Per-IP and per-client rate limiting (Caffeine/bucket4j) on login and every other endpoint; lockout counters are incremented and expired atomically so a crash can't leave a permanent lock |
-| Elevation of privilege | Refresh rotation + reuse detection revokes a whole token family on replay; scope can only narrow on refresh, never widen |
-
-Accepted risks: a public client's identity (`client_id`) isn't a secret by definition, so PKCE is
-the actual defense; the audit log isn't tamper-resistant against someone who already has database
-access, which is why it should ship to an external SIEM in production; the key-encrypting key sits
-in an environment variable rather than an HSM/KMS; and the login lockout is keyed by username
-alone, so anyone who knows a login can lock that account out on purpose for 15 minutes — in
-production this would be username+IP combined, or a CAPTCHA, instead of a hard lockout.
-
-## Specification compliance
-
-| RFC / spec | Status |
-|---|---|
-| RFC 6749 (OAuth 2.0 Core) | ✅ no implicit/ROPC (removed in the spirit of OAuth 2.1) |
-| RFC 7636 (PKCE) | ✅ S256 mandatory |
-| RFC 7009 (Token Revocation) | ✅ with token-ownership verification (§2.1) |
-| RFC 7662 (Token Introspection) | ✅ caller may only probe its own tokens (§4) |
-| RFC 8414 (Authorization Server Metadata) | ✅ served at both `/.well-known/oauth-authorization-server` and `/.well-known/openid-configuration` |
-| OIDC Core 1.0 | ✅ ID Token, `/userinfo`, discovery |
-| RFC 9700 (BCP 240, OAuth Security) | ✅ refresh token rotation, exact redirect match, short code TTLs |
-| RFC 9068 (JWT Profile for Access Tokens) | ✅ `typ: at+jwt`, type pinned at resource endpoints |
-| RFC 9207 (Authorization Server Issuer Identification) | ✅ `iss` on every authorization response, success and error alike |
-| RFC 8628 (Device Authorization Grant) | ✅ `POST /device_authorization`, user-code verification page, §3.5 polling errors |
-| OpenID Foundation Conformance Suite | ⏳ configuration ready in [`docs/conformance/`](./docs/conformance/), run not yet documented |
-
 ## The frontend apps
 
 Both are OAuth clients of this server, and neither has any privileged access of its own. The only
@@ -214,20 +101,6 @@ difference between them is `client_id` and requested `scope`.
 | Scope requested | `openid profile admin` | `openid profile email` |
 | Sign-in | `admin` / `admin1234` | `demo` / `demo1234` |
 | What it shows | Dashboard (clients, audit log, live SSE events), JWT Inspector, signing-key rotation timeline | The full flow end-to-end, plus a "simulate token theft" button that replays an already-rotated refresh token |
-
-The console is the more interesting one precisely because it has no special access path: it
-completes the same `/authorize → /login → /consent → /token` handshake as Acme Notes, and
-`/admin/**` then checks that the resulting token carries the `admin` scope and that its subject
-holds the ADMIN role in the database (see [Security decisions](#security-decisions)). Nothing in
-the console's bundle can leak an admin secret, because there isn't one.
-
-Both apps pull PKCE/token-handling code from `frontend/packages/shared` instead of each keeping
-its own copy of the security-relevant half of the flow. Neither verifies the ID token's signature
-client-side — consistent with OIDC Core §3.1.3.7, since it arrives directly from the token
-endpoint over TLS and the channel is already trusted — but both check its claims (`iss`, `aud`,
-`exp`, `nonce`). Access tokens live in `sessionStorage`, tab-scoped and cleared on tab close, still
-readable via XSS. The production answer is a BFF with an `httpOnly` cookie. That's a documented
-trade-off for a demo, not an oversight.
 
 ## Observability
 
@@ -256,11 +129,6 @@ startup ordering. Server on `:8080`, migrates the database, generates the first 
 seeds demo data: users `demo`/`demo1234` and `admin`/`admin1234` (ADMIN role), clients
 `demo-client` (public + PKCE), `console-client` (the admin console itself), `service-client`
 (client_credentials).
-
-> **Upgrading from an earlier checkout?** If you already have a Postgres volume from before a
-> migration file's comments changed, Flyway will refuse to start with a checksum mismatch.
-> `docker compose down -v` once to drop the `oauth-postgres-data` volume, then bring the stack
-> back up.
 
 ### Frontend
 
@@ -303,20 +171,7 @@ cd frontend && npm run test      # vitest: decodeJwt, PKCE
 k6 run perf/token-throughput.js  # load test — see Performance testing below
 ```
 
-213 tests: 169 unit, 44 integration against a live Postgres/Valkey. Among other things, the
-integration tests cover an authorization-code race condition (20 concurrent threads, exactly one
-success), proof that the `SELECT ... FOR UPDATE` lock actually holds for the duration of the
-caller's transaction, that writes marked as durable survive the rollback that triggered them,
-that an ordinary user with an admin-scoped token gets refused `/admin/**` just as an
-administrator with a token that lacks the scope does (`AdminAccessIT`), and that CSRF doesn't
-block the `POST /userinfo` endpoint required by OIDC Core §5.3.1. One of them drives the whole
-application over real HTTP through the actual Spring Security filter chain rather than calling a
-controller method directly, which is what caught percent-encoded paths slipping past the admin
-access filter and rate limiting.
-
-CI (`.github/workflows/ci.yml`) runs the same backend suite plus a Docker build (catches a broken
-`Dockerfile` before it ships), and lints, typechecks, builds, and tests each frontend app in its
-own matrix job.
+213 tests: 169 unit, 44 integration against a live Postgres/Valkey.
 
 ## Performance testing
 
@@ -324,24 +179,3 @@ own matrix job.
 cd infra && docker compose up -d && cd ..
 k6 run perf/token-throughput.js
 ```
-
-`client_credentials` isolates the hot cryptographic path (client authentication, signing-key
-resolution, JWT signing) without the noise of a browser session. Argon2id (m=16 MiB, t=2)
-dominates the time budget on purpose, so these numbers mostly reflect the cost of client
-authentication rather than the signature itself. Full methodology note in
-[`perf/README.md`](./perf/README.md): this runs on a developer laptop against a containerized
-database on the same host, which measures the laptop, not a server. The value here is relative,
-before and after a change, not a number to publish as throughput.
-
-## What's intentionally missing (portfolio scope, not an oversight)
-
-- **OpenID Foundation Conformance Suite** — configuration and known deviations are described
-  in [`docs/conformance/`](./docs/conformance/), but the run itself hasn't happened yet. Needs a
-  publicly reachable issuer.
-- **Live deployment** — the project is containerized and starts with one command, so deploying to
-  Fly.io/Railway is unblocked, just not done in this iteration.
-
-## What I'd do differently in production
-
-- HSM/KMS instead of an env-var encryption key to protect the private signing keys stored in the database.
-- A formal pentest before any production deployment.

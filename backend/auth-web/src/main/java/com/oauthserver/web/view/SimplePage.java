@@ -4,56 +4,41 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 
-/**
- * A minimal, JDK-only HTML renderer for /login and /consent — deliberately a stopgap: the
- * intended, polished version of these screens is React (apps/console); this exists so the whole
- * flow can be walked end-to-end before the frontend exists.
- * <p>
- * EVERY value that isn't a literal in the code must go through {@link #esc(String)}. The
- * consent screen renders {@code client.name()} and scope names coming from the client
- * registration — without escaping, that's stored XSS on the very page holding the CSRF token
- * and the form that issues the authorization code, i.e. the worst possible place for it (found
- * during audit).
- */
 public final class SimplePage {
 
-    private SimplePage() {
-    }
+  private SimplePage() {}
 
-    /** HTML escaping sufficient for text content and quoted attribute contexts. */
-    public static String esc(String raw) {
-        if (raw == null) {
-            return "";
-        }
-        return raw.replace("&", "&amp;")
-                .replace("<", "&lt;")
-                .replace(">", "&gt;")
-                .replace("\"", "&quot;")
-                .replace("'", "&#39;");
+  public static String esc(String raw) {
+    if (raw == null) {
+      return "";
     }
+    return raw.replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace("\"", "&quot;")
+        .replace("'", "&#39;");
+  }
 
-    /** A ready-made error response with the content-type pinned — four controllers used to
-     *  render four different variants of the same page, some without a forced type. */
-    public static ResponseEntity<String> error(HttpStatus status, String title, String heading, String detail) {
-        String body = "<h1>" + esc(heading) + "</h1>"
-                + (detail == null ? "" : "<p class=\"subtitle\">" + esc(detail) + "</p>");
-        return ResponseEntity.status(status)
-                .contentType(MediaType.TEXT_HTML)
-                .body(wrap(title, body));
-    }
+  public static ResponseEntity<String> error(
+      HttpStatus status, String title, String heading, String detail) {
+    String body =
+        "<h1>"
+            + esc(heading)
+            + "</h1>"
+            + (detail == null ? "" : "<p class=\"subtitle\">" + esc(detail) + "</p>");
+    return ResponseEntity.status(status).contentType(MediaType.TEXT_HTML).body(wrap(title, body));
+  }
 
-    public static ResponseEntity<String> sessionExpired() {
-        return error(HttpStatus.BAD_REQUEST, "Error", "Session expired",
-                "Start over from the client application.");
-    }
+  public static ResponseEntity<String> sessionExpired() {
+    return error(
+        HttpStatus.BAD_REQUEST,
+        "Error",
+        "Session expired",
+        "Start over from the client application.");
+  }
 
-    /**
-     * Hand-authored to match the console's own palette (slate/indigo, {@code prefers-color-scheme}
-     * dark mode) without pulling in Tailwind or any build step — this page is plain, unbuilt HTML
-     * served straight from the JAR. {@code style-src 'unsafe-inline'} in {@code WebSecurityConfig}
-     * is what allows this block to render at all; there is deliberately no {@code script-src}.
-     */
-    private static final String CSS = """
+  private static final String CSS =
+      """
             * { box-sizing: border-box; }
             body {
                 margin: 0; min-height: 100vh; display: flex; flex-direction: column;
@@ -114,10 +99,8 @@ public final class SimplePage {
             .scope-list li::before { content: "\\2713"; color: #4f46e5; font-weight: 700; flex-shrink: 0; }
             """;
 
-    /** {@code bodyHtml} must already be safe HTML — the caller is responsible for escaping any
-     *  values embedded in it. {@code title} is escaped here. */
-    public static String wrap(String title, String bodyHtml) {
-        return """
+  public static String wrap(String title, String bodyHtml) {
+    return """
                 <!doctype html>
                 <html lang="en">
                 <head>
@@ -136,6 +119,7 @@ public final class SimplePage {
                     </div>
                 </body>
                 </html>
-                """.formatted(esc(title), CSS, bodyHtml);
-    }
+                """
+        .formatted(esc(title), CSS, bodyHtml);
+  }
 }

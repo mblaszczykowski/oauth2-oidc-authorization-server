@@ -1,24 +1,14 @@
 import { useState } from 'react'
 import { signIn } from '../lib/auth'
 import { AUTH_SERVER, CLIENT_CONFIG } from '../lib/config'
-
-/**
- * The console has no password field of its own and never sees one: it hands the operator
- * to /authorize and gets back a token, exactly like any other client of this server.
- */
 export function LoginPage({ returnTo }: { returnTo: string }) {
   const [error, setError] = useState<string | null>(null)
-
   const handleSignIn = () => {
     setError(null)
     signIn(returnTo).catch((e: unknown) => {
-      // crypto.subtle is undefined outside a secure context — it works on localhost, but
-      // opening the console over plain HTTP from a LAN address would otherwise make this
-      // button a silent no-op.
       setError(`Could not start the login: ${String(e)}`)
     })
   }
-
   return (
     <div className="flex min-h-screen flex-col items-center justify-center gap-8 p-6">
       <div className="flex items-center gap-3">
@@ -31,9 +21,9 @@ export function LoginPage({ returnTo }: { returnTo: string }) {
       <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <h1 className="mb-2 text-lg font-semibold">Admin sign-in</h1>
         <p className="mb-6 text-sm text-slate-500 dark:text-slate-400">
-          The console authenticates through the server it administers — Authorization Code
-          Flow + PKCE as a <strong>public client</strong>, then <code>/admin/**</code> checks
-          the <code>admin</code> scope and the ADMIN role on the token's subject.
+          The console authenticates through the server it administers — Authorization Code Flow + PKCE as a{' '}
+          <strong>public client</strong>, then <code>/admin/**</code> checks the <code>admin</code> scope and the ADMIN
+          role on the token's subject.
         </p>
         <button
           onClick={handleSignIn}

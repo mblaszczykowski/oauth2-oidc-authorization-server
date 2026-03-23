@@ -8,7 +8,6 @@ const STYLES: Record<string, string> = {
   KEY_ROTATED: 'bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300',
   KEY_RETIRED: 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
 }
-
 const LABELS: Record<string, string> = {
   TOKEN_ISSUED: 'Token issued',
   TOKEN_REVOKED: 'Token revoked',
@@ -19,7 +18,6 @@ const LABELS: Record<string, string> = {
   KEY_ROTATED: 'Key rotated',
   KEY_RETIRED: 'Key retired',
 }
-
 export function EventBadge({ type }: { type: string }) {
   const style = STYLES[type] ?? 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
   return <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${style}`}>{LABELS[type] ?? type}</span>

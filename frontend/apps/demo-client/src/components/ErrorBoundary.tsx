@@ -1,29 +1,18 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
-
 interface Props {
   children: ReactNode
 }
-
 interface State {
   hasError: boolean
 }
-
-/**
- * Last-resort fallback. Without this, an uncaught render error (e.g. the malformed-token
- * edge cases documented in jwt.ts and storage.ts) unmounts the whole React tree and leaves
- * a blank white screen with no way to recover short of a manual, uninstructed refresh.
- */
 export class ErrorBoundary extends Component<Props, State> {
   state: State = { hasError: false }
-
   static getDerivedStateFromError(): State {
     return { hasError: true }
   }
-
   componentDidCatch(error: unknown, info: ErrorInfo): void {
     console.error('Unhandled error caught by ErrorBoundary:', error, info.componentStack)
   }
-
   render() {
     if (this.state.hasError) {
       return (

@@ -1,11 +1,14 @@
 package com.oauthserver.app;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.oauthserver.core.port.SigningKeyRepository;
 import com.oauthserver.flows.TokenGrantStrategyFactory;
 import com.oauthserver.flows.authorize.AuthorizationRequestService;
 import com.oauthserver.jwt.JwksService;
 import com.oauthserver.jwt.SigningKeyResolver;
 import com.oauthserver.oidc.DiscoveryDocumentService;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -17,94 +20,74 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-import java.util.Map;
-
-import static org.assertj.core.api.Assertions.assertThat;
-
-/**
- * Smoke test for the whole application context.
- * <p>
- * Until now, NOTHING verified that the bean graph even wired up: five hand-wired configuration
- * classes, an explicit component scan, {@code @EntityScan} — and no test that ever ran any of
- * it. {@code mvn verify} passed on a build where {@code DELETE /admin/clients} didn't work at all.
- * <p>
- * This one test covers: the context starting up, the Flyway migrations (V1-V4), datasource and
- * Redis autoconfiguration, and — most importantly — that a signing key EXISTS right after
- * startup, because the bootstrap runs before the HTTP port opens.
- */
 @Testcontainers
 @ActiveProfiles("demo")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class ApplicationContextIT {
 
-    @Container
-    @ServiceConnection
-    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:17-alpine");
+  @Container @ServiceConnection
+  static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:17-alpine");
 
-    @Container
-    @ServiceConnection(name = "redis")
-    static GenericContainer<?> valkey = new GenericContainer<>("valkey/valkey:8-alpine").withExposedPorts(6379);
+  @Container
+  @ServiceConnection(name = "redis")
+  static GenericContainer<?> valkey =
+      new GenericContainer<>("valkey/valkey:8-alpine").withExposedPorts(6379);
 
-    @Autowired
-    private TokenGrantStrategyFactory tokenGrantStrategyFactory;
-    @Autowired
-    private AuthorizationRequestService authorizationRequestService;
-    @Autowired
-    private SigningKeyRepository signingKeyRepository;
-    @Autowired
-    private SigningKeyResolver signingKeyResolver;
-    @Autowired
-    private JwksService jwksService;
-    @Autowired
-    private DiscoveryDocumentService discoveryDocumentService;
-    @Autowired
-    private JdbcTemplate jdbcTemplate;
+  @Autowired private TokenGrantStrategyFactory tokenGrantStrategyFactory;
+  @Autowired private AuthorizationRequestService authorizationRequestService;
+  @Autowired private SigningKeyRepository signingKeyRepository;
+  @Autowired private SigningKeyResolver signingKeyResolver;
+  @Autowired private JwksService jwksService;
+  @Autowired private DiscoveryDocumentService discoveryDocumentService;
+  @Autowired private JdbcTemplate jdbcTemplate;
 
-    @Test
-    void contextLoadsWithEveryHandWiredBeanResolved() {
-        assertThat(tokenGrantStrategyFactory).isNotNull();
-        assertThat(authorizationRequestService).isNotNull();
-        assertThat(jwksService).isNotNull();
-        assertThat(discoveryDocumentService).isNotNull();
-    }
+  @Test
+  void contextLoadsWithEveryHandWiredBeanResolved() {
+    assertThat(tokenGrantStrategyFactory).isNotNull();
+    assertThat(authorizationRequestService).isNotNull();
+    assertThat(jwksService).isNotNull();
+    assertThat(discoveryDocumentService).isNotNull();
+  }
 
-    @Test
-    void allThreeGrantTypesAreRegistered() {
-        assertThat(tokenGrantStrategyFactory.resolve("authorization_code")).isNotNull();
-        assertThat(tokenGrantStrategyFactory.resolve("client_credentials")).isNotNull();
-        assertThat(tokenGrantStrategyFactory.resolve("refresh_token")).isNotNull();
-    }
+  @Test
+  void allThreeGrantTypesAreRegistered() {
+    assertThat(tokenGrantStrategyFactory.resolve("authorization_code")).isNotNull();
+    assertThat(tokenGrantStrategyFactory.resolve("client_credentials")).isNotNull();
+    assertThat(tokenGrantStrategyFactory.resolve("refresh_token")).isNotNull();
+  }
 
-    @Test
-    void startupProducesExactlyOneActiveSigningKey() {
-        assertThat(signingKeyRepository.findActiveSigningKey())
-                .as("bootstrap must complete before the HTTP port opens")
-                .isPresent();
-        assertThat(signingKeyResolver.resolveActiveSigningKey()).isNotNull();
+  @Test
+  void startupProducesExactlyOneActiveSigningKey() {
+    assertThat(signingKeyRepository.findActiveSigningKey())
+        .as("bootstrap must complete before the HTTP port opens")
+        .isPresent();
+    assertThat(signingKeyResolver.resolveActiveSigningKey()).isNotNull();
 
-        Integer activeCount = jdbcTemplate.queryForObject(
-                "SELECT count(*) FROM signing_keys WHERE status = 'ACTIVE'", Integer.class);
-        assertThat(activeCount).isEqualTo(1);
-    }
+    Integer activeCount =
+        jdbcTemplate.queryForObject(
+            "SELECT count(*) FROM signing_keys WHERE status = 'ACTIVE'", Integer.class);
+    assertThat(activeCount).isEqualTo(1);
+  }
 
-    @Test
-    void jwksPublishesTheActiveKeyWithoutPrivateMaterial() {
-        Map<String, Object> jwks = jwksService.currentJwkSet();
+  @Test
+  void jwksPublishesTheActiveKeyWithoutPrivateMaterial() {
+    Map<String, Object> jwks = jwksService.currentJwkSet();
 
-        assertThat(jwks).containsKey("keys");
-        assertThat(jwks.toString()).doesNotContain("privateKey").doesNotContain("PRIVATE");
-    }
+    assertThat(jwks).containsKey("keys");
+    assertThat(jwks.toString()).doesNotContain("privateKey").doesNotContain("PRIVATE");
+  }
 
-    @Test
-    void allMigrationsApplied() {
-        Integer applied = jdbcTemplate.queryForObject(
-                "SELECT count(*) FROM flyway_schema_history WHERE success = true", Integer.class);
-        assertThat(applied).isGreaterThanOrEqualTo(4);
-    }
+  @Test
+  void allMigrationsApplied() {
+    Integer applied =
+        jdbcTemplate.queryForObject(
+            "SELECT count(*) FROM flyway_schema_history WHERE success = true", Integer.class);
+    assertThat(applied).isGreaterThanOrEqualTo(4);
+  }
 
-    @Test
-    void retentionFunctionIsCallable() {
-        assertThat(jdbcTemplate.queryForMap("SELECT * FROM purge_expired_authorization_data()"))
-                .containsKeys("codes_deleted", "tokens_deleted", "consents_deleted", "audit_deleted");
-    }
+  @Test
+  void retentionFunctionIsCallable() {
+    assertThat(jdbcTemplate.queryForMap("SELECT * FROM purge_expired_authorization_data()"))
+        .containsKeys("codes_deleted", "tokens_deleted", "consents_deleted", "audit_deleted");
+  }
 }
