@@ -87,9 +87,10 @@ class AuthorizeControllerTest {
 
     @Test
     void missingRedirectUriIsRejectedAsInvalidRequestNotAsAServerError() {
-        // Regression: Client.redirectUris is Set.copyOf(...), and contains(null) throws NPE on
-        // JDK immutable collections — the most common client mistake used to produce a 500
-        // instead of invalid_request, bypassing OAuthExceptionHandler.
+        // Client.redirectUris is Set.copyOf(...), and contains(null) throws NPE on JDK
+        // immutable collections — a missing redirect_uri, the most common client mistake,
+        // must be caught before it reaches that check, or it surfaces as a 500 instead of
+        // invalid_request.
         ResponseEntity<?> response = authorize("demo-client", null, "code", "xyz");
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);

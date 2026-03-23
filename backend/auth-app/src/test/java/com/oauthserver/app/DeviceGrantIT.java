@@ -189,7 +189,7 @@ class DeviceGrantIT {
         Browser browser = openVerificationPage(userCode);
 
         // Straight to the decision step, with a CSRF token this browser is perfectly entitled to
-        // and no sign-in at all — the same bug shape once found against POST /consent.
+        // and no sign-in at all — a valid CSRF token proves nothing about authentication.
         HttpResponse<String> forged = browser.post("/device",
                 "user_code=" + URLEncoder.encode(userCode, StandardCharsets.UTF_8)
                         + "&step=decision&approved=true&handle=guessed");

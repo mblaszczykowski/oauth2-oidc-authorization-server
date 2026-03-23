@@ -8,9 +8,9 @@ import java.util.Base64;
  * Resolves client credentials from a request to /token, /token/introspect and /token/revoke —
  * RFC 6749 §2.3.1 (client_secret_basic) with a fallback to client_secret_post.
  * <p>
- * This same block (parse Basic + ternary over form parameters) used to be copy-pasted across
- * three controllers, so every fix — form-decoding below, and also binding the token to the
- * caller — required editing three places, and in practice only ever got made in one.
+ * Centralized here instead of copy-pasted across the three controllers that need it, so a
+ * change to how credentials are parsed — form-decoding below, or binding the token to the
+ * caller — only has to be made once.
  */
 public record ClientCredentials(String clientId, String clientSecret) {
 

@@ -15,8 +15,8 @@ public interface RefreshTokenRepository {
      *  concurrent requests using the same token. Use ONLY when the caller itself is about to
      *  modify that specific row in the SAME transaction — {@link #revokeFamily} runs in an
      *  INDEPENDENT transaction (REQUIRES_NEW), and trying to update a row locked here from
-     *  within it will deadlock (a bug found and fixed during audit — see
-     *  {@link #findByTokenHash}, which is the right choice for admin revocation). */
+     *  within it will deadlock; use {@link #findByTokenHash} instead, which is the right
+     *  choice for admin revocation. */
     Optional<RefreshToken> findByTokenHashForUpdate(String tokenHash);
 
     /** A plain read, with NO lock — for a one-off check/revocation (RFC 7009), where there's

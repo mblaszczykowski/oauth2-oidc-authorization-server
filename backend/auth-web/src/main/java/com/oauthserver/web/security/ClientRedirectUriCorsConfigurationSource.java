@@ -34,11 +34,11 @@ public class ClientRedirectUriCorsConfigurationSource implements CorsConfigurati
             Set.of("/token", "/token/introspect", "/token/revoke", "/userinfo");
 
     /**
-     * The origin list used to be rebuilt with a {@code findAll()} query on EVERY REQUEST — and
-     * before the Origin header was even checked, since CorsFilter asks the source
-     * unconditionally. That's a full table scan of the clients table on every call to /token,
-     * /userinfo, jwks.json, even /actuator/health; with Postgres unreachable, EVERY endpoint got
-     * a 500.
+     * Without this cache, the origin list would be rebuilt with a {@code findAll()} query on
+     * EVERY request — before the Origin header is even checked, since CorsFilter asks the
+     * source unconditionally. That's a full table scan of the clients table on every call to
+     * /token, /userinfo, jwks.json, even /actuator/health, and it would couple every endpoint's
+     * availability to Postgres being reachable.
      */
     private static final Duration CACHE_TTL = Duration.ofMinutes(1);
 

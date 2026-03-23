@@ -23,17 +23,14 @@ import static org.assertj.core.api.Assertions.assertThat;
  * The only test that drives the application over REAL HTTP, through the REAL filter chain.
  * <p>
  * Every other web test in this repo calls a controller method directly with hand-built
- * arguments, which means the filters, the Spring Security chain and the exception advice were
- * never exercised together. Three separate security bugs lived in exactly that blind spot:
- * <ol>
- *   <li>{@code AdminApiKeyFilter} matched on the RAW request URI while Spring MVC routes on the
- *       DECODED one, so {@code GET /%61dmin/clients} reached the admin controller with no API
- *       key checked at all;</li>
- *   <li>the same mismatch let {@code /%6Cogin} skip rate limiting entirely;</li>
- *   <li>{@code POST /userinfo} — which OIDC Core §5.3.1 REQUIRES — was rejected by CSRF before
- *       the controller ran, because the exemption list only covered {@code /token*}.</li>
- * </ol>
- * None of the three were visible to a single existing test. They are all pinned below.
+ * arguments, which means the filters, the Spring Security chain and the exception advice are
+ * never exercised together. That matters because a filter and Spring MVC can each see a
+ * different form of the same request: a filter that matches on the raw request URI checks a
+ * different string than the decoded path Spring MVC routes on, so a percent-encoded segment
+ * (e.g. {@code %61} for {@code a}) can reach a controller while skipping any filter keyed on
+ * the raw path — including admin access control and rate limiting. CSRF exemptions have a
+ * similar gap: an endpoint OIDC Core §5.3.1 requires to accept POST is only actually reachable
+ * if its path is on the exemption list.
  */
 @Testcontainers
 @ActiveProfiles("demo")
@@ -64,16 +61,16 @@ class HttpEndpointSecurityIT {
     }
 
     /**
-     * The regression that matters most: {@code %61} decodes to {@code a}, so Spring MVC routes
-     * this to {@code AdminClientsController} — the filter MUST see the same path the router does.
+     * {@code %61} decodes to {@code a}, so Spring MVC routes this to
+     * {@code AdminClientsController} — the access filter must see the same path the router does.
      */
     @Test
     void adminApiCannotBeReachedByPercentEncodingThePath() throws Exception {
         assertThat(get("/%61dmin/clients").statusCode())
-                .as("percent-encoded /admin must still hit the API-key filter")
+                .as("percent-encoded /admin must still hit the admin access filter")
                 .isEqualTo(401);
         assertThat(get("/%61%64%6D%69%6E/clients").statusCode())
-                .as("fully percent-encoded /admin must still hit the API-key filter")
+                .as("fully percent-encoded /admin must still hit the admin access filter")
                 .isEqualTo(401);
         assertThat(get("/admin/%63lients").statusCode())
                 .as("percent-encoding in a later segment must not matter either")
@@ -82,10 +79,8 @@ class HttpEndpointSecurityIT {
 
     // ---------------------------------------------------------------- rate limiting
 
-    /**
-     * /login allows 20 requests per minute per IP. Before the path fix, an encoded path skipped
-     * the rule lookup entirely and could be hammered without limit.
-     */
+    /** /login allows 20 requests per minute per IP; the rule lookup must key on the decoded
+     *  path, or a percent-encoded request escapes the bucket entirely. */
     @Test
     void rateLimitingAppliesToAPercentEncodedPathToo() throws Exception {
         int lastStatus = 200;

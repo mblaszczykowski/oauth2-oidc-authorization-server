@@ -16,11 +16,11 @@ interface RefreshTokenJpaRepository extends JpaRepository<RefreshTokenEntity, UU
     /**
      * SELECT ... FOR UPDATE. Propagation MANDATORY, not REQUIRED: with REQUIRED, a call with
      * no active transaction would open its own and commit it IMMEDIATELY, releasing the lock
-     * before the method even returned — the contract "the lock is held until the caller's
-     * transaction ends" silently stopped holding (confirmed empirically: without a surrounding
-     * transaction, a concurrent UPDATE went through right away). MANDATORY turns that silent
-     * contract violation into a loud error. In production this is called from
-     * {@code issueTokens()}, which is @Transactional, so the lock is held for the whole flow.
+     * before the method even returned, so a concurrent UPDATE would go through right away —
+     * silently breaking the contract that the lock is held until the caller's transaction ends.
+     * MANDATORY turns that silent contract violation into a loud error. In production this is
+     * called from {@code issueTokens()}, which is @Transactional, so the lock is held for the
+     * whole flow.
      */
     @Transactional(propagation = Propagation.MANDATORY)
     @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -36,7 +36,7 @@ interface RefreshTokenJpaRepository extends JpaRepository<RefreshTokenEntity, UU
      * OAuthException to reject the request — and a RuntimeException by default ROLLS BACK the
      * whole surrounding transaction from {@code issueTokens()}. Without its own, independent
      * transaction, the token family's invalidation would be undone at the exact moment it was
-     * supposed to take effect — discovered empirically during manual flow testing.
+     * supposed to take effect.
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     // clearAutomatically clears the persistence context of THIS (inner) transaction. The outer
@@ -56,9 +56,9 @@ interface RefreshTokenJpaRepository extends JpaRepository<RefreshTokenEntity, UU
     /**
      * Revoke a single token in an INDEPENDENT transaction — for paths that immediately reject
      * the request with an exception right afterward (the family's absolute lifetime limit in
-     * RefreshTokenFlow). Plain markRevoked() joins the caller's transaction and gets rolled
-     * back along with it, so a token that exceeded the limit was never actually marked EXPIRED
-     * (confirmed empirically: revoked_after_rollback=false).
+     * RefreshTokenFlow). Plain markRevoked() joins the caller's transaction and would get
+     * rolled back along with it, so a token that exceeded the limit would never actually end
+     * up marked EXPIRED.
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     @Modifying

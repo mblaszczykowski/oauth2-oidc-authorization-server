@@ -13,11 +13,11 @@ public sealed interface AuthEvent {
     Instant at();
 
     /**
-     * The canonical wire name. Defined HERE, because previously every consumer derived its
-     * own: SSE emitted {@code TOKEN_ISSUED}, while the audit adapter stored
-     * {@code getClass().getSimpleName()}, i.e. {@code TokenIssued}. The same event therefore
-     * had two different names, and the dashboard showed "Token issued" (live panel) right
-     * next to "TokenIssued" (audit table).
+     * The canonical wire name, defined here rather than left to each consumer to derive its
+     * own — otherwise SSE and the audit adapter would each pick a different string for the
+     * same event (e.g. {@code TOKEN_ISSUED} vs. {@code getClass().getSimpleName()}'s
+     * {@code TokenIssued}), and the admin panel's live feed and audit table would disagree
+     * on what to call it.
      */
     String type();
 

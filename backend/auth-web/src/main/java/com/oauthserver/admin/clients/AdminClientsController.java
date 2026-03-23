@@ -53,8 +53,8 @@ public class AdminClientsController {
     @ResponseStatus(HttpStatus.CREATED)
     public CreatedClientResponse create(@Valid @RequestBody CreateClientRequest request) {
         // GrantType.fromWireValue (and the Client constructor) throw IllegalArgumentException
-        // for invalid input — without this catch, a request with a typo in grant_type ended
-        // up as a bare 500 instead of a readable 400 (found during audit).
+        // for invalid input — without this catch, a request with a typo in grant_type would end
+        // up as a bare 500 instead of a readable 400.
         try {
             return doCreate(request);
         } catch (IllegalArgumentException e) {

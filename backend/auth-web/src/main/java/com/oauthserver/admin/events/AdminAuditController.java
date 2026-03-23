@@ -20,7 +20,7 @@ public class AdminAuditController {
     @GetMapping("/admin/audit")
     public List<AuditEventEntry> recent(@RequestParam(defaultValue = "50") int limit) {
         // clamp, not min: PageRequest.of(0, 0) throws IllegalArgumentException, so
-        // ?limit=0 (or negative) used to end in a 500.
+        // ?limit=0 (or negative) would otherwise end in a 500.
         return auditEventRepository.findRecent(Math.clamp(limit, 1, 200));
     }
 }

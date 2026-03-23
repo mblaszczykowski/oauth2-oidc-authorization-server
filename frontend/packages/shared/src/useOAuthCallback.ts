@@ -21,7 +21,7 @@ export function useOAuthCallback({ config, storage, onSuccess }: OAuthCallbackOp
   // React StrictMode (dev) mount->unmount->remount fires this effect twice. The
   // authorization code is single-use — without this guard, the second exchange would
   // get invalid_grant and briefly show an error before the first (successful) exchange
-  // has a chance to redirect (found during the audit).
+  // has a chance to redirect.
   const exchangeStarted = useRef(false)
 
   // This whole effect synchronizes with EXTERNAL systems (the callback URL + the token

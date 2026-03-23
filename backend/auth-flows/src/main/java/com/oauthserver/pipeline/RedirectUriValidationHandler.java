@@ -14,10 +14,10 @@ public final class RedirectUriValidationHandler extends AbstractAuthorizeRequest
     @Override
     protected void doHandle(AuthorizeRequestContext context) {
         // The null guard MUST come before hasExactRedirectUri: Client.redirectUris is
-        // Set.copyOf(...), and JDK immutable collections throw NPE on contains(null)
-        // (verified empirically). Without this, the most common client mistake — an omitted
-        // redirect_uri — produced a 500 with the whitelabel error page instead of
-        // invalid_request, bypassing OAuthExceptionHandler entirely.
+        // Set.copyOf(...), and JDK immutable collections throw NPE on contains(null). Without
+        // this, the most common client mistake — an omitted redirect_uri — would produce a
+        // 500 with the whitelabel error page instead of invalid_request, bypassing
+        // OAuthExceptionHandler entirely.
         if (context.redirectUri() == null || context.redirectUri().isBlank()
                 || !context.resolvedClient().hasExactRedirectUri(context.redirectUri())) {
             throw new OAuthException(OAuthErrorCode.INVALID_REQUEST,

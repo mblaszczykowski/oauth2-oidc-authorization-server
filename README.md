@@ -98,8 +98,8 @@ or a database exist.
 
 `/authorize` and `/token` end up symmetric on purpose: `AuthorizationRequestService` mirrors
 `TokenGrantStrategy` (session lifecycle, login, consent, code issuance instead of grant validation
-and token issuance). Four of the nine blocking bugs found in the security audit were domain logic
-that had leaked into `LoginController`/`ConsentController` before this layer existed.
+and token issuance), keeping session/consent/code decisions out of `LoginController` and
+`ConsentController` so they stay thin and the domain logic stays independently testable.
 
 ## How the protocol flows work
 
@@ -127,8 +127,7 @@ responds by revoking the entire family, not just the token that was presented.
 </picture>
 
 Family revocation runs in an independent transaction (`REQUIRES_NEW`), because otherwise the
-rollback triggered by rejecting the attacker's request would also undo the revocation. That bug
-was found and fixed during manual end-to-end testing.
+rollback triggered by rejecting the attacker's request would also undo the revocation.
 
 ### Device Authorization Grant (RFC 8628)
 

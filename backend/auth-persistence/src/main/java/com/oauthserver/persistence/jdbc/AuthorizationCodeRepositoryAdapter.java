@@ -82,10 +82,9 @@ public class AuthorizationCodeRepositoryAdapter implements AuthorizationCodeRepo
      * with no transaction of its own joins the caller's transaction ({@code
      * AbstractTokenFlow.issueTokens()} is {@code @Transactional}), so ANY validation that
      * rejects the request AFTER the code was consumed (mismatched client_id, redirect_uri,
-     * PKCE) also rolled back the consumption itself — the code became valid again and gave an
-     * attacker unlimited attempts instead of one (confirmed empirically: used_after_rollback=
-     * false, reconsumable=true). Code consumption must be durable regardless of the exchange's
-     * outcome.
+     * PKCE) would also roll back the consumption itself — the code would become valid again
+     * and give an attacker unlimited attempts instead of one. Code consumption must be durable
+     * regardless of the exchange's outcome.
      */
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)

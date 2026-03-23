@@ -20,9 +20,9 @@ describe('decodeJwt', () => {
   })
 
   it('returns null for a payload that is the literal null instead of throwing', () => {
-    // Regression: JSON.parse("null") sails through the try/catch, and Object.entries(null)
-    // throws — a three-part token with valid base64url and valid JSON crashed the whole
-    // console to a white screen, since there's no error boundary anywhere.
+    // JSON.parse("null") sails through the try/catch, and Object.entries(null) throws —
+    // a three-part token with valid base64url and valid JSON would otherwise crash the
+    // caller instead of being treated as an invalid token.
     expect(decodeJwt(`${b64url('null')}.${b64url('null')}.sig`)).toBeNull()
   })
 

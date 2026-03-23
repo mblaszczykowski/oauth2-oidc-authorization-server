@@ -8,8 +8,8 @@ import java.time.Instant;
  * Result of checking a username/password pair, independent of what the caller wants to do with
  * it. Sealed for the same reason as
  * {@link com.oauthserver.flows.authorize.LoginOutcome}: the "locked out" vs. "wrong password"
- * distinction must not degenerate into a chain of ifs where a branch can quietly go missing —
- * that is the exact shape of a missing {@code isAuthenticated()} check once found in production.
+ * distinction must not degenerate into a chain of ifs, where the compiler cannot tell the
+ * caller that a branch — an authentication check, say — has been left out.
  */
 public sealed interface UserAuthenticationOutcome {
 

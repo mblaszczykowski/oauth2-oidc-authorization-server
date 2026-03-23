@@ -3,10 +3,10 @@ package com.oauthserver.persistence.redis;
 /**
  * Shared namespace prefix for every key in Valkey.
  * <p>
- * Without it, keys were simply named {@code authz_session:*}, {@code revoked_jti:*} and
- * {@code login_attempts:*}. A single Valkey instance shared between environments (or with
- * another application) would silently mix sessions AND the token blacklist — i.e. data for
- * which a cross-environment mix-up is a security incident, not an inconvenience.
+ * Without it, keys would simply be named {@code authz_session:*}, {@code revoked_jti:*} and
+ * {@code login_attempts:*}, and a single Valkey instance shared between environments (or with
+ * another application) would silently mix sessions AND the token blacklist — data for which a
+ * cross-environment mix-up is a security incident, not an inconvenience.
  */
 final class RedisKeys {
 

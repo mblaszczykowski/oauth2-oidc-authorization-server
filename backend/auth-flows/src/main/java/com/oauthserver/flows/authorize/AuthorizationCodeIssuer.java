@@ -13,8 +13,9 @@ import java.util.UUID;
 /**
  * Issues authorization codes — the /authorize-side counterpart to
  * {@link com.oauthserver.flows.AccessTokenIssuer} and
- * {@link com.oauthserver.flows.RefreshTokenIssuer}. This logic (random generation, hashing,
- * TTL, copying PKCE and nonce from the session) used to live directly in the web controller.
+ * {@link com.oauthserver.flows.RefreshTokenIssuer}. Random generation, hashing, TTL, and
+ * copying PKCE and nonce from the session live here rather than in the web controller, so
+ * this logic is testable without an HTTP layer.
  */
 public final class AuthorizationCodeIssuer {
 

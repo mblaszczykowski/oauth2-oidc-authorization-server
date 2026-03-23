@@ -30,8 +30,8 @@ public final class AccessTokenIssuer {
         this.clock = clock;
     }
 
-    /** {@code client_id} used to be appended identically by each of the three flows, always
-     *  with the same value as {@code audience} — it belongs to the issuer, not to the strategy. */
+    /** {@code client_id} always equals {@code audience} here — it belongs to the issuer, not
+     *  to the strategy, so every flow gets it identically without having to append it itself. */
     SignedJwt issue(String subject, String audience, Set<String> scope) {
         JwtBuilder builder = JwtBuilder.create()
                 .issuer(issuer)

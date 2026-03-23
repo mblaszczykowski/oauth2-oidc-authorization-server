@@ -33,8 +33,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Tests for the /authorize domain layer — no Spring context, exactly like the /token tests.
- * This logic used to live in controllers and was only testable via HTTP, which is why none of
- * the four blocker bugs in it had any coverage.
  */
 class AuthorizationRequestServiceTest {
 
@@ -250,8 +248,8 @@ class AuthorizationRequestServiceTest {
 
     @Test
     void rememberingConsentTwiceDoesNotCreateASecondRow() {
-        // Regression: the controller used to generate a new UUID on every approval, which
-        // with UNIQUE(user_id, client_id) ended in a 500 on repeat consent.
+        // Consent has UNIQUE(user_id, client_id); generating a new UUID on every approval
+        // instead of reusing the existing row would violate it on repeat consent.
         AuthorizationSession authenticated =
                 ((LoginOutcome.Success) service.authenticate(newSession(), "alice", "correct")).session();
 

@@ -54,8 +54,9 @@ class AesGcmKeyEncryptionServiceTest {
 
     @Test
     void rejectsATruncatedBlobWithoutLeakingAnUnwrappedException() {
-        // A too-short blob used to throw IllegalArgumentException from Arrays.copyOfRange,
-        // i.e. OUTSIDE the catch block — a raw 500 instead of "failed to decrypt".
+        // A too-short blob would make the second Arrays.copyOfRange throw
+        // IllegalArgumentException, which the catch block doesn't cover — the service checks
+        // the length up front instead, so this fails as "failed to decrypt", not a raw 500.
         assertThatThrownBy(() -> service.decrypt(new byte[]{1, 2, 3}))
                 .isInstanceOf(IllegalStateException.class);
         assertThatThrownBy(() -> service.decrypt(new byte[0]))

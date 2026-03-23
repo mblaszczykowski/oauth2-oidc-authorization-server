@@ -50,8 +50,8 @@ import java.time.Instant;
  * JDBC transaction. That is worth stating rather than assuming: a rolled-back poll record would
  * make {@code slow_down} unenforceable (every rejection would erase the evidence of the poll
  * that caused it), and a rolled-back consumption would make the device code reusable after a
- * failed exchange — the same bug once found against {@code consumeByCodeHash}, which is
- * why that one is {@code REQUIRES_NEW}.
+ * failed exchange — the same hazard {@code consumeByCodeHash} guards against by running as
+ * {@code REQUIRES_NEW}.
  */
 // Not "final" — see the comment in AuthorizationCodeFlow (CGLIB proxy for @Transactional).
 public class DeviceCodeFlow extends AbstractTokenFlow<DeviceCodeFlowContext, User> {

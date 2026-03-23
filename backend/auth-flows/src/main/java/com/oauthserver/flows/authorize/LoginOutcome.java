@@ -4,8 +4,8 @@ import com.oauthserver.core.model.AuthorizationSession;
 
 /**
  * Result of a login attempt in the context of a specific /authorize session. Sealed so the
- * controller is forced to handle every case — the "locked out" vs. "wrong password"
- * distinction used to live in the controller as a chain of ifs.
+ * controller is forced to handle every case, rather than the "locked out" vs. "wrong password"
+ * distinction living there as a chain of ifs where a branch could quietly go unhandled.
  */
 public sealed interface LoginOutcome {
 

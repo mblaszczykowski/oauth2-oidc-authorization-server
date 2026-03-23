@@ -19,9 +19,9 @@ public final class ClientAuthenticator {
      * A dummy hash with a real Argon2id cost, verified against on EVERY call — even when
      * client_id doesn't exist, or belongs to a public client with no hash of its own. Same
      * principle as {@code AuthorizationRequestService.dummyPasswordHash}: without this, an
-     * unknown client_id returned instantly while a known confidential client with a wrong
-     * secret paid the full Argon2id cost — a single-request-readable client-enumeration oracle
-     * on /token, /token/introspect and /token/revoke (found during a manual audit).
+     * unknown client_id would return instantly while a known confidential client with a wrong
+     * secret pays the full Argon2id cost — a single-request-readable client-enumeration oracle
+     * on /token, /token/introspect and /token/revoke.
      */
     private final String dummyClientSecretHash;
 
@@ -33,9 +33,8 @@ public final class ClientAuthenticator {
 
     // One, deliberately identical message for "unknown client_id" and "wrong secret" — RFC
     // 6749 §5.2 doesn't distinguish these cases, and differing error_description content
-    // would be a client-enumeration oracle (found during a manual audit: two different texts
-    // revealed whether a given client_id existed at all, even though the "error" field was
-    // the same).
+    // would be a client-enumeration oracle even with the same "error" field, since the text
+    // would still reveal whether a given client_id exists at all.
     private static final String GENERIC_AUTH_FAILURE = "Unknown client or invalid credentials";
 
     /**

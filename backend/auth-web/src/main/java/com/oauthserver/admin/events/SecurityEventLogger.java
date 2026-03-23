@@ -7,9 +7,9 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
 /**
- * Third {@link AuthEvent} listener — security log. The whole backend previously had EXACTLY
- * three logger calls (all in the demo data seeder), so the only trace of security events was
- * the audit table — unreachable by an external SIEM, and silent whenever the database is down.
+ * Third {@link AuthEvent} listener — security log. Without it, the only trace of a security
+ * event would be the audit table, which an external SIEM can't reach and which goes silent
+ * whenever the database is down.
  * <p>
  * Level is deliberately differentiated: reuse detection and revocation are WARN (things
  * someone should react to), the rest is INFO.

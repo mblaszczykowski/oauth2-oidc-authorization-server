@@ -22,11 +22,11 @@ public class AuditEventRepositoryAdapter implements AuditEventRepository {
     }
 
     /**
-     * REQUIRES_NEW: the audit trail MUST survive the rollback of the transaction it's
+     * REQUIRES_NEW: the audit trail must survive the rollback of the transaction it's
      * observing. The key case is {@code RefreshTokenFlow.handleReuse()} — it publishes
      * ReuseDetected and immediately throws OAuthException to reject the request. Without its
-     * own transaction, the only trace of a detected refresh-token theft disappeared along with
-     * that rollback (confirmed empirically on a real Postgres: rows_after_rollback=0).
+     * own transaction, the only trace of a detected refresh-token theft would disappear along
+     * with that rollback.
      */
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)

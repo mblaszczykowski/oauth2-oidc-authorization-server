@@ -25,10 +25,10 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The admin API used to be gated by one shared API key. This drives what replaced it, end to end
- * and over real HTTP: the console is now an OAuth client of the server it administers, so getting
- * in means completing the same {@code /authorize -> /login -> /consent -> /token} flow as any
- * other client and presenting the resulting access token.
+ * Drives admin access end to end over real HTTP: the console is an OAuth client of the server
+ * it administers, so getting in means completing the same
+ * {@code /authorize -> /login -> /consent -> /token} flow as any other client and presenting
+ * the resulting access token.
  * <p>
  * The two negative cases are the point of the design, and neither is redundant:
  * <ul>

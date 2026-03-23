@@ -109,11 +109,9 @@ public class DeviceController {
 
     private ResponseEntity<String> decide(DeviceAuthorization authorization, String handle, boolean approved,
                                            Client client, CsrfToken csrfToken) {
-        // CRITICAL, and the same omission once found against POST /consent: a CSRF token
-        // is handed to anyone who performs a GET, so "this POST carried a CSRF token, therefore
-        // whoever sent it signed in" is not an argument. The device authorization must say so
-        // itself — and the handle must match, because the user code alone is short enough to
-        // read off a screen across a room.
+        // A CSRF token alone doesn't prove this caller signed in — anyone who loads the page
+        // via GET gets one. The handle ties this decision to that specific sign-in, which also
+        // stops someone who just read the user code off another person's screen from approving it.
         if (!verificationService.isVerifiedBy(authorization, handle)) {
             return html(HttpStatus.BAD_REQUEST,
                     renderSignInForm(authorization.userCode(), csrfToken, "Please sign in again to continue."));

@@ -45,9 +45,9 @@ public final class AesGcmKeyEncryptionService implements KeyEncryptionService {
     public byte[] decrypt(byte[] blob) {
         try {
             // Arrays.copyOfRange allows `to > length` and silently zero-pads, but the SECOND
-            // call (from > length) throws IllegalArgumentException — i.e. NOT a
-            // GeneralSecurityException, so it used to escape the catch block as a raw 500
-            // instead of "failed to decrypt".
+            // call (from > length) throws IllegalArgumentException — not a
+            // GeneralSecurityException, so without this check it would escape the catch block
+            // below as a raw 500 instead of "failed to decrypt".
             if (blob == null || blob.length < IV_LENGTH_BYTES + TAG_LENGTH_BITS / 8) {
                 throw new IllegalStateException("Encrypted key is too short to be valid");
             }

@@ -28,9 +28,9 @@ import java.util.UUID;
  * the code.
  * <p>
  * This exists because /token was nicely layered (Strategy + Template Method + issuers, thin
- * controllers), while /authorize wasn't: the validation pipeline did validation only, and all
- * the domain logic lived in {@code LoginController} and {@code ConsentController}. All four
- * blocker bugs from the audit were in those two files.
+ * controllers), while /authorize wasn't: the validation pipeline did validation only, leaving
+ * session lifecycle, authentication, and consent decisions to live directly in
+ * {@code LoginController} and {@code ConsentController} instead of a testable domain layer.
  */
 public final class AuthorizationRequestService {
 
@@ -48,9 +48,9 @@ public final class AuthorizationRequestService {
 
     /**
      * A dummy hash with a real Argon2id cost. Verifying against it when the user doesn't
-     * exist equalizes response time — without this, a missing user returned instantly while
-     * an existing one took ~50ms, which is a single-request-readable account-enumeration
-     * oracle (the same bug as with client_id, fixed there by unifying the messages).
+     * exist equalizes response time — without this, a missing user would return instantly
+     * while an existing one takes ~50ms, which is a single-request-readable account-enumeration
+     * oracle. The same principle applies to {@code ClientAuthenticator.dummyClientSecretHash}.
      */
     private final String dummyPasswordHash;
 
@@ -136,7 +136,7 @@ public final class AuthorizationRequestService {
         Instant now = clock.instant();
         // id: the adapter swaps it for the existing one if this (user, client) pair already
         // has a consent — the table has UNIQUE(user_id, client_id), so a blind INSERT of a
-        // new UUID used to end in a 500.
+        // new UUID would violate it.
         consentRepository.save(new Consent(UUID.randomUUID(), session.userId(), session.clientId(),
                 session.requestedScope(), now, now.plus(consentTtl)));
         eventPublisher.publish(new AuthEvent.ConsentGranted(session.clientId(), session.userId(), now));

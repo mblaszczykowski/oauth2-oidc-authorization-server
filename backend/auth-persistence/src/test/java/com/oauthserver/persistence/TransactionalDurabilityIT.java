@@ -40,9 +40,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * Which writes MUST survive the caller's rollback, and which shouldn't.
  * <p>
  * Each of these tests reproduces the PRODUCTION transaction shape — i.e. a repository call
- * inside a wider transaction that then rolls back. The previous version of these tests called
- * repositories with no surrounding transaction (autocommit), so it certified a path production
- * never takes, and every bug in this family slipped through it.
+ * inside a wider transaction that then rolls back — rather than calling a repository with no
+ * surrounding transaction (autocommit), which would certify a path production never takes and
+ * say nothing about rollback behavior.
  */
 @Testcontainers
 @SpringBootTest(classes = TestApplication.class)

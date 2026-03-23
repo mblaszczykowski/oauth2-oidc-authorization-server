@@ -16,9 +16,9 @@ import java.time.ZoneOffset;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * retireExpiredKeys() previously had zero test coverage — added alongside the fix that makes
- * it publish AuthEvent.KeyRetired (without this, the JWKS/signing-key cache was never
- * invalidated on retirement, only on the next rotation, up to a month later).
+ * retireExpiredKeys() publishes AuthEvent.KeyRetired so the JWKS/signing-key cache can be
+ * invalidated at the moment of retirement — without it, the cache would only refresh on the
+ * next rotation, which can be up to a month later.
  */
 class KeyRotationServiceTest {
 

@@ -10,8 +10,9 @@ import java.time.Duration;
 /** All protocol parameters in one place. Bound from the {@code oauth.*} prefix in
  *  application.yml — record binding (Spring Boot 3+).
  *  <p>
- *  Session/code/consent TTLs used to be constants scattered across the web controllers, so
- *  the authorization code lifetime — a security-relevant value — was invisible to the operator.
+ *  Keeping session/code/consent TTLs here rather than as constants in the web controllers makes
+ *  the authorization code lifetime — a security-relevant value — visible and tunable by the
+ *  operator instead of buried in code.
  *  <p>
  *  One key under {@code oauth.*} is deliberately NOT bound here: {@code console-origin}. Its
  *  real consumer, {@code ClientRedirectUriCorsConfigurationSource}, lives in {@code auth-web} —

@@ -79,9 +79,8 @@ export async function buildAuthorizeUrl(config: OAuthClientConfig, storage: Toke
   const state = generateOpaqueValue()
   const nonce = generateOpaqueValue()
 
-  // The nonce used to be generated and sent, but never stored anywhere — so it could
-  // never be checked against the ID Token. The server faithfully echoes it through to
-  // the claim; the client simply never looked (OIDC Core §3.1.3.7).
+  // Stored alongside the PKCE verifier so the callback can check it against the ID Token's
+  // nonce claim (OIDC Core §3.1.3.7) — the server only echoes back what it was sent.
   storage.saveHandshake({ verifier, state, nonce })
 
   const params = new URLSearchParams({

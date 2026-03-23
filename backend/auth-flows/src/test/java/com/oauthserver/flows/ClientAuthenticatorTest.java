@@ -83,11 +83,11 @@ class ClientAuthenticatorTest {
 
     @Test
     void theSecretVerifierRunsExactlyOnceEvenWhenTheClientIdIsUnknown() {
-        // This is the regression test for the timing oracle: before the fix, an unknown
-        // client_id short-circuited before ever calling the (Argon2id-cost) verifier, while a
-        // known confidential client with a wrong secret always paid that cost — a response-time
-        // signal for whether a given client_id is registered. Now both paths always verify
-        // against a hash (real or dummy), so the verifier call count is identical.
+        // If an unknown client_id short-circuited before ever calling the (Argon2id-cost)
+        // verifier, while a known confidential client with a wrong secret always paid that
+        // cost, the response-time difference would signal whether a given client_id is
+        // registered. Both paths verify against a hash (real or dummy), so the verifier call
+        // count must be identical.
         assertThatThrownBy(() -> authenticator.authenticate("no-such-client", "whatever"))
                 .isInstanceOf(OAuthException.class);
         int callsForUnknownClient = secretVerifierInvocations.get();
