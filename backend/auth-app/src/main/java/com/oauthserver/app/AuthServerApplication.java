@@ -10,7 +10,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
  * The main class lives in the {@code com.oauthserver.app} package, but the code is spread
- * across {@code com.oauthserver.*} (core/jwt/pipeline/flows/oidc/persistence/web/admin) —
+ * across {@code com.oauthserver.*} (core/jwt/flows/persistence/web) —
  * {@code @SpringBootApplication}'s default component scan only reaches downward from its own
  * package, so it has to be widened explicitly via {@code scanBasePackages} (same story for the
  * JPA entities/repositories below).

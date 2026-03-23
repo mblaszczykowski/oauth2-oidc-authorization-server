@@ -30,12 +30,9 @@
     <modules>
         <module>backend/auth-core</module>
         <module>backend/auth-jwt</module>
-        <module>backend/auth-pipeline</module>
         <module>backend/auth-flows</module>
-        <module>backend/auth-oidc</module>
         <module>backend/auth-persistence</module>
         <module>backend/auth-web</module>
-        <module>backend/auth-admin-api</module>
         <module>backend/auth-app</module>
     </modules>
 

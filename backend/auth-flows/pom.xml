@@ -14,7 +14,7 @@
     <artifactId>auth-flows</artifactId>
     <packaging>jar</packaging>
     <name>auth-flows</name>
-    <description>Implementations of the grant types (Strategy + Template Method): authorization_code, client_credentials, refresh_token.</description>
+    <description>The framework-free application layer: grant types (Strategy + Template Method), the /authorize validation pipeline (Chain of Responsibility), and OIDC Core (ID Token, /userinfo, discovery).</description>
 
     <dependencies>
         <dependency>

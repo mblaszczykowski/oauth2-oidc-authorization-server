@@ -7,12 +7,9 @@ COPY .mvn/ .mvn/
 COPY mvnw pom.xml ./
 COPY backend/auth-core/pom.xml backend/auth-core/
 COPY backend/auth-jwt/pom.xml backend/auth-jwt/
-COPY backend/auth-pipeline/pom.xml backend/auth-pipeline/
 COPY backend/auth-flows/pom.xml backend/auth-flows/
-COPY backend/auth-oidc/pom.xml backend/auth-oidc/
 COPY backend/auth-persistence/pom.xml backend/auth-persistence/
 COPY backend/auth-web/pom.xml backend/auth-web/
-COPY backend/auth-admin-api/pom.xml backend/auth-admin-api/
 COPY backend/auth-app/pom.xml backend/auth-app/
 RUN ./mvnw -B -q dependency:go-offline
 

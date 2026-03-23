@@ -14,7 +14,7 @@
     <artifactId>auth-web</artifactId>
     <packaging>jar</packaging>
     <name>auth-web</name>
-    <description>REST controllers: /authorize /login /consent /token /userinfo /.well-known/*, Spring Security configuration (session + CSRF only, not OAuth).</description>
+    <description>REST controllers: /authorize /login /consent /token /userinfo /.well-known/*, the admin API + SSE, Spring Security configuration (session + CSRF only, not OAuth).</description>
 
     <dependencies>
         <dependency>
@@ -24,17 +24,7 @@
         </dependency>
         <dependency>
             <groupId>com.oauthserver</groupId>
-            <artifactId>auth-pipeline</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>com.oauthserver</groupId>
             <artifactId>auth-flows</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>com.oauthserver</groupId>
-            <artifactId>auth-oidc</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>
@@ -50,6 +40,21 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-security</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-validation</artifactId>
+        </dependency>
+        <dependency>
+            <!-- @TransactionalEventListener on the admin audit/SSE listeners: audit and SSE
+                 have different commit requirements, see ADR-0005. -->
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-tx</artifactId>
+        </dependency>
+        <dependency>
+            <!-- Security event counters (AuthEventMetrics), exposed via the actuator from auth-app. -->
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-core</artifactId>
         </dependency>
         <dependency>
             <!-- Spring Security's Argon2PasswordEncoder delegates the actual Argon2

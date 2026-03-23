@@ -1,12 +1,6 @@
 # OAuth 2.1 / OpenID Connect Authorization Server
 
-![Java 21](https://img.shields.io/badge/Java-21-red)
-![Spring Boot 4.1](https://img.shields.io/badge/Spring%20Boot-4.1-brightgreen)
-![React 19](https://img.shields.io/badge/React-19-61dafb)
-![License: MIT](https://img.shields.io/badge/License-MIT-blue)
-![Tests](https://img.shields.io/badge/tests-213%20passing-success)
-
-An authorization server built from scratch, without `spring-authorization-server`.
+An authorization server built from scratch.
 
 ## Features
 
@@ -70,30 +64,27 @@ detail (env vars, port numbers) that doesn't belong here.
 backend/
 ├── auth-core          # domain models + repository ports — ZERO framework dependencies
 ├── auth-jwt            # JWT signing/verification, JWKS, key rotation (Nimbus)
-├── auth-pipeline        # Chain of Responsibility — /authorize validation
-├── auth-flows           # Strategy + Template Method — 3 grant types + the /authorize layer
-├── auth-oidc             # ID Token, /userinfo, discovery document
+├── auth-flows           # grant types, the /authorize pipeline, and OIDC Core — all framework-free
 ├── auth-persistence       # the only module that knows about Postgres/Valkey (adapters for auth-core ports)
-├── auth-web                # REST controllers, Spring Security (CSRF/CORS), rate limiting
-├── auth-admin-api           # REST + SSE for the admin panel (Observer -> live events)
-└── auth-app                  # wires everything together: main class, application.yml, wiring, demo seed data
+├── auth-web                # REST controllers (protocol + admin API), Spring Security (CSRF/CORS), rate limiting, SSE
+└── auth-app                 # wires everything together: main class, application.yml, wiring, demo seed data
 
 frontend/apps/
 ├── console             # admin panel (dashboard + live SSE events) + JWT Inspector — itself an OAuth client
 └── demo-client          # "Acme Notes" — a fictional public client (SPA + PKCE), an integration example
 ```
 
-`auth-core`, `auth-jwt`, `auth-pipeline`, `auth-flows`, `auth-oidc` don't depend on Spring at all
-(one documented exception: `@Transactional` in `auth-flows`, needed for refresh-token rotation
-atomicity), so they're testable with plain JUnit and no application context to bootstrap. The
-graph below comes straight from the nine `pom.xml` files rather than being hand-drawn, and it's
-what "hexagonal architecture" actually resolves to here: `auth-core` depends on nothing of ours,
-every domain/application module depends only on `auth-core` (plus `auth-jwt` for crypto), and only
-`auth-web`, `auth-persistence`, and `auth-admin-api` know that HTTP or a database exist.
+`auth-core` and `auth-flows` don't depend on Spring at all (one documented exception:
+`@Transactional` in `auth-flows`, needed for refresh-token rotation atomicity), so they're
+testable with plain JUnit and no application context to bootstrap. The graph below comes straight
+from the six `pom.xml` files rather than being hand-drawn, and it's what "hexagonal architecture"
+actually resolves to here: `auth-core` depends on nothing of ours, `auth-flows` depends only on
+`auth-core` (plus `auth-jwt` for crypto), and only `auth-web` and `auth-persistence` know that HTTP
+or a database exist.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/module-graph-dark.svg">
-  <img src="docs/diagrams/module-graph-light.svg" alt="Maven module dependency graph: auth-app wires auth-web, auth-admin-api and auth-persistence, which in turn depend on the framework-free auth-flows, auth-pipeline, auth-oidc and auth-jwt, all resting on auth-core">
+  <img src="docs/diagrams/module-graph-light.svg" alt="Maven module dependency graph: auth-app wires auth-web and auth-persistence, which in turn depend on the framework-free auth-flows and auth-jwt, all resting on auth-core">
 </picture>
 
 ## Design patterns

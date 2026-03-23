@@ -22,8 +22,8 @@ import java.util.Map;
 
 /**
  * RFC 6749 §4.1.1 — GET /authorize. Validation goes through the Chain of Responsibility
- * (auth-pipeline); session state is owned by {@link AuthorizationRequestService} (auth-flows);
- * this controller only unpacks the request and translates the result to HTTP.
+ * ({@code pipeline}); session state is owned by {@link AuthorizationRequestService} — both
+ * live in auth-flows; this controller only unpacks the request and translates the result to HTTP.
  * <p>
  * ADR-0004: an error for an untrusted redirect_uri/client_id NEVER comes back as a redirect —
  * guaranteed by {@code OAuthException.isRedirectable()}.

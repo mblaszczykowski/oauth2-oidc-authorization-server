@@ -5,9 +5,9 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Result of a flow — no id_token field: deliberate, since OIDC is not a dependency of
- * auth-flows. The web layer (auth-web), which knows about both auth-flows and auth-oidc,
- * adds id_token to the final JSON response when scope contains "openid".
+ * Result of a flow — no id_token field: deliberate, since issuing an OAuth token response
+ * doesn't need to know whether OIDC scope was requested. auth-web calls {@code IdTokenService}
+ * separately and adds id_token to the final JSON response when scope contains "openid".
  */
 public record TokenResponse(
         String accessToken,

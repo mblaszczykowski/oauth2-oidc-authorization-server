@@ -29,17 +29,7 @@
         </dependency>
         <dependency>
             <groupId>com.oauthserver</groupId>
-            <artifactId>auth-pipeline</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>com.oauthserver</groupId>
             <artifactId>auth-flows</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>com.oauthserver</groupId>
-            <artifactId>auth-oidc</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>
@@ -50,11 +40,6 @@
         <dependency>
             <groupId>com.oauthserver</groupId>
             <artifactId>auth-web</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>com.oauthserver</groupId>
-            <artifactId>auth-admin-api</artifactId>
             <version>${project.version}</version>
         </dependency>
 

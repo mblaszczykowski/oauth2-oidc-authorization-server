@@ -8,7 +8,7 @@ import java.util.Base64;
 /**
  * RFC 7636 §4.6: code_challenge = BASE64URL-ENCODE(SHA256(ASCII(code_verifier))).
  * Only S256 is supported here — "plain" is rejected earlier in the /authorize validation
- * pipeline (see auth-pipeline's PkceValidationHandler and ADR-0004).
+ * pipeline (see auth-flows' PkceValidationHandler and ADR-0004).
  */
 public final class Pkce {
 

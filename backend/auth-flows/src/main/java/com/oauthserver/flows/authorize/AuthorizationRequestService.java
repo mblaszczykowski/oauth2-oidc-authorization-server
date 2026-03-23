@@ -28,7 +28,7 @@ import java.util.UUID;
  * the code.
  * <p>
  * This exists because /token was nicely layered (Strategy + Template Method + issuers, thin
- * controllers), while /authorize wasn't: {@code auth-pipeline} did validation only, and all
+ * controllers), while /authorize wasn't: the validation pipeline did validation only, and all
  * the domain logic lived in {@code LoginController} and {@code ConsentController}. All four
  * blocker bugs from the audit were in those two files. See ADR-0006.
  */

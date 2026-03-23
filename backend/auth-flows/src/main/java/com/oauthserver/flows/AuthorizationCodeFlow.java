@@ -19,7 +19,7 @@ import java.time.Clock;
 /**
  * RFC 6749 §4.1 + RFC 7636 (PKCE). Exchanges an authorization code for tokens — the only place
  * where code_verifier is actually cryptographically verified (only the presence of
- * code_challenge is checked at /authorize, see auth-pipeline's PkceValidationHandler).
+ * code_challenge is checked at /authorize, see {@code PkceValidationHandler}).
  */
 // Not "final": Spring needs to generate a CGLIB subclass for @Transactional on issueTokens()
 // inherited from AbstractTokenFlow (auth-app constructs this bean as a Spring component).
