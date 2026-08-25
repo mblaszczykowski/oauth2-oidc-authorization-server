@@ -30,7 +30,7 @@ jobs:
 
       - name: Upload surefire/failsafe reports on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-reports
           path: |
@@ -38,7 +38,7 @@ jobs:
             backend/**/target/failsafe-reports
 
       - name: Upload server jar
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: auth-server-jar
           path: backend/auth-app/target/auth-server.jar
