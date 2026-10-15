@@ -61,7 +61,7 @@
                  implementation to BouncyCastle — it is not pulled in transitively, so it must be added explicitly. -->
             <groupId>org.bouncycastle</groupId>
             <artifactId>bcprov-jdk18on</artifactId>
-            <version>1.85.2</version>
+            <version>1.86</version>
         </dependency>
         <dependency>
             <!-- Brute-force protection (RateLimitFilter) — buckets per client_id/IP in memory,
