@@ -194,6 +194,66 @@ class RefreshTokenFlowTest {
             ex -> assertThat(ex.errorCode()).isEqualTo(OAuthErrorCode.INVALID_SCOPE));
   }
 
+  @Test
+  void removedClientScopesCannotBeRestoredByRefreshing() {
+    IssuedRefreshToken issued =
+        refreshTokenIssuer.issueNew(
+            client.clientId(), user.id(), Set.of("openid", "profile"), clock.instant());
+    clientRepository.save(
+        new Client(
+            client.clientId(),
+            client.clientSecretHash(),
+            client.name(),
+            true,
+            client.redirectUris(),
+            client.allowedGrantTypes(),
+            Set.of("openid"),
+            client.tokenEndpointAuthMethod(),
+            client.createdAt(),
+            client.updatedAt()));
+    assertThatThrownBy(() -> flow.issueTokens(refreshRequest(issued.rawValue())))
+        .isInstanceOfSatisfying(
+            OAuthException.class,
+            ex -> assertThat(ex.errorCode()).isEqualTo(OAuthErrorCode.INVALID_SCOPE));
+    assertThat(publishedEvents).isEmpty();
+  }
+
+  @Test
+  void firstRefreshTokenNeverOutlivesTheFamilyAbsoluteLimit() {
+    RefreshTokenIssuer issuer =
+        new RefreshTokenIssuer(
+            refreshTokenRepository, TOKEN_PEPPER, Duration.ofDays(60), Duration.ofDays(30), clock);
+    IssuedRefreshToken issued =
+        issuer.issueNew(client.clientId(), user.id(), Set.of("openid"), clock.instant());
+    assertThat(issued.stored().expiresAt()).isEqualTo(clock.instant().plus(Duration.ofDays(30)));
+  }
+
+  @Test
+  void reducedAbsoluteLimitRejectsAnExistingFamilyBeforeIssuingTokens() {
+    IssuedRefreshToken issued =
+        refreshTokenIssuer.issueNew(
+            client.clientId(), user.id(), Set.of("openid"), clock.instant());
+    Clock later = Clock.offset(clock, Duration.ofDays(2));
+    RefreshTokenIssuer restricted =
+        new RefreshTokenIssuer(
+            refreshTokenRepository, TOKEN_PEPPER, Duration.ofDays(14), Duration.ofDays(1), later);
+    RefreshTokenFlow restrictedFlow =
+        new RefreshTokenFlow(
+            new ClientAuthenticator(clientRepository, new PlainSecretVerifier()),
+            refreshTokenRepository,
+            userRepository,
+            new AccessTokenIssuer(null, "https://auth.test", Duration.ofMinutes(10), later),
+            restricted,
+            publishedEvents::add,
+            TOKEN_PEPPER,
+            later);
+    assertThatThrownBy(() -> restrictedFlow.issueTokens(refreshRequest(issued.rawValue())))
+        .isInstanceOfSatisfying(
+            OAuthException.class,
+            ex -> assertThat(ex.errorCode()).isEqualTo(OAuthErrorCode.INVALID_GRANT));
+    assertThat(publishedEvents).isEmpty();
+  }
+
   private RefreshTokenFlow flowWithClock(Clock otherClock) {
     RefreshTokenIssuer issuerWithClock =
         new RefreshTokenIssuer(

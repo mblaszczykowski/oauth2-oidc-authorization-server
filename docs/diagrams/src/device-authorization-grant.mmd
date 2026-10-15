@@ -10,14 +10,17 @@ sequenceDiagram
 
     Dev->>U: display user_code + verification_uri
     U->>Br: open verification_uri, type user_code
-    Br->>S: login + consent (same screens as /authorize)
-    Br->>S: approve
+    Br->>S: POST /device (user_code, credentials, CSRF)
+    S-->>Br: device consent form with verification handle
+    Br->>S: POST /device (approval, handle, CSRF)
+    S->>S: atomically change pending state to approved
 
     loop every `interval` seconds
-        Dev->>S: POST /token grant_type=device_code
+        Dev->>S: POST /token grant_type=urn:ietf:params:oauth:grant-type:device_code
         S-->>Dev: authorization_pending
     end
-    Dev->>S: POST /token grant_type=device_code
-    S-->>Dev: access_token + refresh_token
+    Dev->>S: POST /token (device grant, device_code)
+    S->>S: atomically consume approved device code
+    S-->>Dev: access_token + optional refresh_token and id_token
 
     Note over Dev,S: also returns slow_down (interval too fast),<br/>expired_token, or access_denied

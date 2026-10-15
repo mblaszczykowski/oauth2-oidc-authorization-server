@@ -117,24 +117,24 @@ class TokenControllerTest {
   }
 
   @Test
-  void basicAuthHeaderOverridesFormClientCredentials() {
-    TokenGrantStrategy strategy = mock(TokenGrantStrategy.class);
-    when(strategy.issueTokens(any()))
-        .thenReturn(new TokenResponse("jwt", 600, null, Set.of(), null, "demo-client", null, null));
-    TokenGrantStrategyFactory factory = mock(TokenGrantStrategyFactory.class);
-    when(factory.resolve(any())).thenReturn(strategy);
-
+  void rejectsConflictingClientCredentials() {
     TokenController controller =
-        new TokenController(factory, mock(IdTokenService.class), mock(UserRepository.class), clock);
-    String basic =
-        "Basic " + java.util.Base64.getEncoder().encodeToString("demo-client:s3cr3t".getBytes());
-
-    controller.token(Map.of("grant_type", "client_credentials"), basic);
-
-    ArgumentCaptor<TokenRequest> captor = ArgumentCaptor.forClass(TokenRequest.class);
-    verify(strategy).issueTokens(captor.capture());
-    assertThat(captor.getValue().clientId()).isEqualTo("demo-client");
-    assertThat(captor.getValue().clientSecret()).isEqualTo("s3cr3t");
+        new TokenController(
+            mock(TokenGrantStrategyFactory.class),
+            mock(IdTokenService.class),
+            mock(UserRepository.class),
+            clock);
+    Map<String, String> form = new HashMap<>();
+    form.put("grant_type", "client_credentials");
+    form.put("client_id", "other-client");
+    form.put("client_secret", "secret");
+    String header =
+        "Basic "
+            + java.util.Base64.getEncoder()
+                .encodeToString(
+                    "basic-client:secret".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    org.assertj.core.api.Assertions.assertThatThrownBy(() -> controller.token(form, header))
+        .isInstanceOf(com.oauthserver.core.exception.OAuthException.class);
   }
 
   @Test

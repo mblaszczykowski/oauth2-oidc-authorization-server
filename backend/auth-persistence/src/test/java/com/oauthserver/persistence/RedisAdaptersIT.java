@@ -4,7 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.oauthserver.core.model.AuthorizationSession;
 import com.oauthserver.core.model.CodeChallengeMethod;
+import com.oauthserver.core.model.DeviceAuthorization;
+import com.oauthserver.core.model.DeviceAuthorizationStatus;
 import com.oauthserver.core.port.AuthorizationSessionStore;
+import com.oauthserver.core.port.DeviceAuthorizationStore;
 import com.oauthserver.core.port.LoginAttemptStore;
 import com.oauthserver.core.port.TokenRevocationStore;
 import java.time.Duration;
@@ -43,6 +46,95 @@ class RedisAdaptersIT {
   @Autowired private AuthorizationSessionStore sessionStore;
   @Autowired private TokenRevocationStore revocationStore;
   @Autowired private LoginAttemptStore loginAttemptStore;
+  @Autowired private DeviceAuthorizationStore deviceStore;
+
+  @Test
+  void authorizationSessionBindingAndConsentPolicySurviveSingleUseConsumption() {
+    Instant now = Instant.now();
+    String id = UUID.randomUUID().toString();
+    var session =
+        new AuthorizationSession(
+            id,
+            "client",
+            "https://app.example/callback",
+            Set.of("openid"),
+            "state",
+            "challenge",
+            CodeChallengeMethod.S256,
+            "nonce",
+            UUID.randomUUID(),
+            now,
+            now,
+            now.plusSeconds(60),
+            "binding-hash",
+            true);
+    sessionStore.save(session, Duration.ofMinutes(1));
+    assertThat(sessionStore.findById(id)).contains(session);
+    assertThat(sessionStore.consumeById(id)).contains(session);
+    assertThat(sessionStore.consumeById(id)).isEmpty();
+    assertThat(sessionStore.findById(id)).isEmpty();
+  }
+
+  @Test
+  void deviceDecisionsCannotOverwriteAnotherDecisionOrRecreateConsumedState() {
+    var pending = deviceAuthorization(Duration.ofSeconds(5));
+    assertThat(deviceStore.create(pending, Duration.ofMinutes(1))).isTrue();
+    var bound = pending.withAuthenticatedUser(UUID.randomUUID(), Instant.now(), "handle");
+    assertThat(deviceStore.compareAndSet(pending, bound, Duration.ofMinutes(1))).isTrue();
+    var approved = bound.withStatus(DeviceAuthorizationStatus.APPROVED);
+    assertThat(deviceStore.compareAndSet(bound, approved, Duration.ofMinutes(1))).isTrue();
+    assertThat(
+            deviceStore.compareAndSet(
+                bound, bound.withStatus(DeviceAuthorizationStatus.DENIED), Duration.ofMinutes(1)))
+        .isFalse();
+    assertThat(deviceStore.consume(pending.deviceCodeHash())).contains(approved);
+    assertThat(deviceStore.compareAndSet(bound, approved, Duration.ofMinutes(1))).isFalse();
+    assertThat(deviceStore.consume(pending.deviceCodeHash())).isEmpty();
+  }
+
+  @Test
+  void slowDownExtendsTheNextAllowedPollAndLoginPreservesPollingState() {
+    var pending = deviceAuthorization(Duration.ofSeconds(1));
+    deviceStore.create(pending, Duration.ofMinutes(1));
+    Instant now = pending.createdAt();
+    assertThat(deviceStore.registerPoll(pending, now).tooSoon()).isFalse();
+    var early = deviceStore.registerPoll(pending, now.plusMillis(100));
+    assertThat(early.tooSoon()).isTrue();
+    assertThat(early.interval()).isEqualTo(Duration.ofSeconds(6));
+    var bound = pending.withAuthenticatedUser(UUID.randomUUID(), now, "new-handle");
+    assertThat(deviceStore.compareAndSet(pending, bound, Duration.ofMinutes(1))).isTrue();
+    var current = deviceStore.findByDeviceCodeHash(pending.deviceCodeHash()).orElseThrow();
+    assertThat(current.interval()).isEqualTo(Duration.ofSeconds(6));
+    assertThat(deviceStore.registerPoll(current, now.plusMillis(1100)).tooSoon()).isTrue();
+    current = deviceStore.findByDeviceCodeHash(pending.deviceCodeHash()).orElseThrow();
+    assertThat(deviceStore.registerPoll(current, now.plusSeconds(13)).tooSoon()).isFalse();
+  }
+
+  @Test
+  void latePollDoesNotRecreateConsumedHash() {
+    var pending = deviceAuthorization(Duration.ofSeconds(5));
+    deviceStore.create(pending, Duration.ofMinutes(1));
+    deviceStore.consume(pending.deviceCodeHash());
+    deviceStore.registerPoll(pending, Instant.now());
+    assertThat(deviceStore.findByDeviceCodeHash(pending.deviceCodeHash())).isEmpty();
+  }
+
+  private DeviceAuthorization deviceAuthorization(Duration interval) {
+    Instant now = Instant.now();
+    return new DeviceAuthorization(
+        UUID.randomUUID().toString(),
+        UUID.randomUUID().toString(),
+        "device-client",
+        Set.of("openid"),
+        DeviceAuthorizationStatus.PENDING,
+        null,
+        null,
+        null,
+        interval,
+        null,
+        now,
+        now.plusSeconds(60));
+  }
 
   @Test
   void authorizationSessionRoundTripsAndExpires() throws InterruptedException {

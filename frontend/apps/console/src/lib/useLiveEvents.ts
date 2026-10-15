@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { adminEventsUrl } from './api'
-import { getAccessToken, useSession } from './auth'
+import { SseParser } from '@oauth-server/shared/sse'
+import { adminFetch } from './api'
+import { useSession } from './auth'
 export interface LiveEvent {
   type: string
   at: string
@@ -8,49 +9,73 @@ export interface LiveEvent {
 }
 export function useLiveEvents(maxEvents = 30) {
   const [events, setEvents] = useState<LiveEvent[]>([])
-  const [connected, setConnected] = useState(false)
+  const [connectedToken, setConnectedToken] = useState<string | null>(null)
+  const [connectionError, setConnectionError] = useState<string | null>(null)
   const accessToken = useSession()?.accessToken
   useEffect(() => {
     if (!accessToken) return
-    const source = new EventSource(adminEventsUrl(accessToken))
-    source.onopen = () => setConnected(true)
-    source.onerror = () => {
-      setConnected(false)
-      void getAccessToken()
-    }
-    const eventTypes = [
-      'TOKEN_ISSUED',
-      'TOKEN_REVOKED',
-      'REUSE_DETECTED',
-      'LOGIN_FAILED',
-      'LOGIN_SUCCEEDED',
-      'CONSENT_GRANTED',
-      'KEY_ROTATED',
-      'KEY_RETIRED',
-    ]
-    const handler = (evt: MessageEvent) => {
-      try {
-        const value: unknown = JSON.parse(evt.data)
-        if (
-          value !== null &&
-          typeof value === 'object' &&
-          !Array.isArray(value) &&
-          typeof (
-            value as {
-              type?: unknown
+    const controller = new AbortController()
+    async function connect() {
+      while (!controller.signal.aborted) {
+        try {
+          const response = await adminFetch('/admin/events', controller.signal)
+          if (response.status === 403) {
+            setConnectionError('You do not have permission to view the event stream.')
+            return
+          }
+          if (!response.ok || !response.body || !response.headers.get('content-type')?.includes('text/event-stream'))
+            throw new Error('Event stream unavailable')
+          setConnectedToken(accessToken ?? null)
+          setConnectionError(null)
+          const reader = response.body.getReader()
+          const decoder = new TextDecoder()
+          const parser = new SseParser()
+          try {
+            while (!controller.signal.aborted) {
+              const { value, done } = await reader.read()
+              if (done) break
+              for (const event of parser.push(decoder.decode(value, { stream: true }))) {
+                try {
+                  const payload: unknown = JSON.parse(event.data)
+                  if (
+                    payload &&
+                    typeof payload === 'object' &&
+                    'type' in payload &&
+                    typeof payload.type === 'string' &&
+                    'at' in payload &&
+                    typeof payload.at === 'string'
+                  ) {
+                    setEvents((previous) => [payload as LiveEvent, ...previous].slice(0, maxEvents))
+                  }
+                } catch {
+                  /* Ignore malformed individual events. */
+                }
+              }
             }
-          ).type === 'string'
-        ) {
-          const payload = value as LiveEvent
-          setEvents((prev) => [payload, ...prev].slice(0, maxEvents))
+          } finally {
+            await reader.cancel().catch(() => undefined)
+            reader.releaseLock()
+          }
+        } catch {
+          /* Reconnect after network errors; adminFetch handles session expiry. */
         }
-      } catch {}
+        if (controller.signal.aborted) break
+        setConnectedToken(null)
+        await new Promise<void>((resolve) => {
+          const onAbort = () => {
+            clearTimeout(timer)
+            resolve()
+          }
+          const timer = setTimeout(() => {
+            controller.signal.removeEventListener('abort', onAbort)
+            resolve()
+          }, 3000)
+          controller.signal.addEventListener('abort', onAbort, { once: true })
+        })
+      }
     }
-    eventTypes.forEach((type) => source.addEventListener(type, handler))
-    return () => {
-      eventTypes.forEach((type) => source.removeEventListener(type, handler))
-      source.close()
-    }
+    void connect()
+    return () => controller.abort()
   }, [accessToken, maxEvents])
-  return { events, connected }
+  return { events, connected: Boolean(accessToken) && connectedToken === accessToken, connectionError }
 }

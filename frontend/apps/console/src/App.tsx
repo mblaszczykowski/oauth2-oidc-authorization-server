@@ -32,8 +32,14 @@ function ConsoleLayout() {
   }
   return (
     <div className="min-h-screen">
-      <nav className="border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-        <div className="mx-auto flex max-w-6xl items-center gap-6 px-6 py-3">
+      <a href="#main-content" className="sr-only focus:not-sr-only">
+        Skip to content
+      </a>
+      <nav
+        aria-label="Main navigation"
+        className="border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
+      >
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-4 px-6 py-3">
           <span className="font-semibold">MyAuth Console</span>
           {NAV_ITEMS.map((item) => (
             <NavLink
@@ -62,7 +68,9 @@ function ConsoleLayout() {
         </div>
       </nav>
 
-      <Outlet />
+      <main id="main-content">
+        <Outlet />
+      </main>
     </div>
   )
 }

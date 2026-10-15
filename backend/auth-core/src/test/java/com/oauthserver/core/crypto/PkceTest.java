@@ -73,4 +73,20 @@ class PkceTest {
   void nullExpectedChallengeReturnsFalseInsteadOfThrowing() {
     assertThat(Pkce.verify(RFC_VERIFIER, null)).isFalse();
   }
+
+  @Test
+  void rejectsNonAsciiAndCharactersOutsideTheVerifierAlphabet() {
+    for (String invalid : new String[] {"ą".repeat(43), "?".repeat(43), " ".repeat(43)}) {
+      assertThat(Pkce.verify(invalid, Pkce.challengeFromVerifier(invalid))).isFalse();
+    }
+  }
+
+  @Test
+  void acceptsOnlyCanonicalS256Challenges() {
+    assertThat(Pkce.isValidS256Challenge(RFC_CHALLENGE)).isTrue();
+    assertThat(Pkce.isValidS256Challenge(RFC_CHALLENGE + "=")).isFalse();
+    assertThat(Pkce.isValidS256Challenge("A".repeat(42))).isFalse();
+    assertThat(Pkce.isValidS256Challenge("A".repeat(42) + "B")).isFalse();
+    assertThat(Pkce.isValidS256Challenge("ą".repeat(43))).isFalse();
+  }
 }

@@ -19,7 +19,7 @@ import org.springframework.web.cors.CorsConfigurationSource;
 public class ClientRedirectUriCorsConfigurationSource implements CorsConfigurationSource {
 
   private static final Set<String> CLIENT_FACING_PATHS =
-      Set.of("/token", "/token/introspect", "/token/revoke", "/userinfo");
+      Set.of("/token", "/token/introspect", "/token/revoke", "/userinfo", "/device_authorization");
 
   private static final Duration CACHE_TTL = Duration.ofMinutes(1);
 
@@ -39,6 +39,13 @@ public class ClientRedirectUriCorsConfigurationSource implements CorsConfigurati
   public CorsConfiguration getCorsConfiguration(HttpServletRequest request) {
     String path = RequestPaths.of(request);
 
+    if (Set.of(
+            "/.well-known/openid-configuration",
+            "/.well-known/oauth-authorization-server",
+            "/.well-known/jwks.json")
+        .contains(path)) {
+      return configuration(List.of("*"), List.of("GET", "OPTIONS"));
+    }
     if (RequestPaths.isUnder(request, "/admin")) {
       return configuration(List.of(consoleOrigin), List.of("GET", "POST", "DELETE", "OPTIONS"));
     }
@@ -55,6 +62,7 @@ public class ClientRedirectUriCorsConfigurationSource implements CorsConfigurati
     config.setAllowedOrigins(origins);
     config.setAllowedMethods(methods);
     config.setAllowedHeaders(List.of("Content-Type", "Authorization", "X-XSRF-TOKEN"));
+    config.setExposedHeaders(List.of("X-Correlation-Id", "Retry-After", "WWW-Authenticate"));
     config.setAllowCredentials(false);
     config.setMaxAge(300L);
     return config;

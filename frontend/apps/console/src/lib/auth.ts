@@ -1,10 +1,14 @@
 import { useSyncExternalStore } from 'react'
+import { SessionGeneration } from '@oauth-server/shared/sessionGeneration'
 import { decodeJwt } from '@oauth-server/shared/jwt'
 import {
+  OAuthApiError,
+  OAuthFlowError,
   accessTokenExpiresAt,
   buildAuthorizeUrl,
   isAccessTokenExpiring,
   refreshTokens,
+  preserveAccessOnlySession,
   revokeSession,
   type TokenSet,
 } from '@oauth-server/shared/oauth'
@@ -19,6 +23,8 @@ export interface Session {
 }
 let tokens: TokenSet | null = storage.loadTokens()
 let session: Session | null = toSession(tokens)
+const generation = new SessionGeneration()
+let refreshUncertain = false
 let refreshInFlight: Promise<string | null> | null = null
 const listeners = new Set<() => void>()
 function displayName(current: TokenSet): string {
@@ -57,35 +63,59 @@ export function useSession(): Session | null {
 }
 async function runRefresh(): Promise<string | null> {
   const current = tokens
+  const requestGeneration = generation.current()
   if (!current?.refresh_token) {
     endSession()
     return null
   }
   try {
-    const next = await refreshTokens(CLIENT_CONFIG, current.refresh_token)
+    // A reload during the request must never recover a refresh token that may already be rotated.
+    preserveAccessOnlySession(storage, current)
+    const next = await refreshTokens(CLIENT_CONFIG, current.refresh_token, current)
+    if (!generation.isCurrent(requestGeneration)) return null
     const merged: TokenSet = { ...next, refresh_token: next.refresh_token ?? current.refresh_token }
     storage.saveTokens(merged)
     publish(merged)
     return merged.access_token
-  } catch {
-    endSession()
-    return null
+  } catch (error) {
+    if (!generation.isCurrent(requestGeneration)) return null
+    if (
+      error instanceof OAuthApiError &&
+      ['invalid_grant', 'invalid_client', 'unauthorized_client'].includes(error.code)
+    ) {
+      endSession()
+      return null
+    }
+    refreshUncertain = true
+    publish(preserveAccessOnlySession(storage, current))
+    throw error
   }
 }
 export function renewAccessToken(): Promise<string | null> {
-  refreshInFlight ??= runRefresh().finally(() => {
-    refreshInFlight = null
+  if (refreshUncertain)
+    return Promise.reject(
+      new OAuthFlowError(
+        'The previous refresh result could not be confirmed. Sign in again; the old refresh token will not be replayed.',
+      ),
+    )
+  if (refreshInFlight) return refreshInFlight
+  const request = runRefresh().finally(() => {
+    if (refreshInFlight === request) refreshInFlight = null
   })
-  return refreshInFlight
+  refreshInFlight = request
+  return request
 }
 export function getAccessToken(): Promise<string | null> {
   if (!tokens) return Promise.resolve(null)
-  if (!isAccessTokenExpiring(tokens, Date.now(), EXPIRY_SKEW_MS)) {
+  if (!isAccessTokenExpiring(tokens, Date.now(), refreshUncertain || !tokens.refresh_token ? 0 : EXPIRY_SKEW_MS)) {
     return Promise.resolve(tokens.access_token)
   }
   return renewAccessToken()
 }
 export function endSession(): void {
+  generation.invalidate()
+  refreshInFlight = null
+  refreshUncertain = false
   storage.clearTokens()
   storage.clearHandshake()
   publish(null)
@@ -96,8 +126,11 @@ export async function signOut(): Promise<void> {
   if (current) await revokeSession(CLIENT_CONFIG, current)
 }
 export async function signIn(returnTo: string): Promise<void> {
+  endSession()
+  const requestGeneration = generation.current()
   sessionStorage.setItem(RETURN_TO_KEY, returnTo)
-  window.location.href = await buildAuthorizeUrl(CLIENT_CONFIG, storage)
+  const url = await buildAuthorizeUrl(CLIENT_CONFIG, storage, () => generation.isCurrent(requestGeneration))
+  if (generation.isCurrent(requestGeneration)) window.location.href = url
 }
 export function consumeReturnTo(): string {
   const target = sessionStorage.getItem(RETURN_TO_KEY)

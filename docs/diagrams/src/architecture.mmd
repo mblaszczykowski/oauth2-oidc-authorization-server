@@ -15,7 +15,7 @@ flowchart LR
         redis[("Valkey 8<br/>authz sessions · revocation<br/>login lockout · device codes")]
     end
 
-    obs["Prometheus / Grafana<br/>/actuator/prometheus"]
+    obs["Prometheus / Grafana<br/>management :8081 · loopback only<br/>/actuator/prometheus"]
 
     user --> demo
     user --> console

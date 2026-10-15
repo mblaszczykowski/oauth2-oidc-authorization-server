@@ -33,7 +33,10 @@ public class DeviceAuthorizationController {
 
     DeviceAuthorizationResponse issued =
         deviceAuthorizationService.authorize(
-            credentials.clientId(), credentials.clientSecret(), form.get("scope"));
+            credentials.clientId(),
+            credentials.clientSecret(),
+            form.get("scope"),
+            credentials.authMethod());
 
     Map<String, Object> body = new LinkedHashMap<>();
     body.put("device_code", issued.deviceCode());

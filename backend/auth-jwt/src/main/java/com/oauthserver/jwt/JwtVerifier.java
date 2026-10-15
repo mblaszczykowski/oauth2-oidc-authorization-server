@@ -17,7 +17,15 @@ import java.time.Instant;
 
 public final class JwtVerifier {
 
-  private static final Duration CLOCK_SKEW = Duration.ofSeconds(30);
+  public static final Duration CLOCK_SKEW = Duration.ofSeconds(30);
+
+  public static Instant acceptanceEndsAt(Instant expiration) {
+    return expiration.plus(CLOCK_SKEW);
+  }
+
+  public static Instant acceptanceDeadline(JWTClaimsSet claims) {
+    return acceptanceEndsAt(claims.getExpirationTime().toInstant());
+  }
 
   private final SigningKeyRepository repository;
   private final Clock clock;
@@ -44,7 +52,7 @@ public final class JwtVerifier {
     SigningKey key =
         repository
             .findByKid(kid)
-            .filter(SigningKey::isValidForVerification)
+            .filter(candidate -> candidate.isValidForVerification(clock.instant()))
             .orElseThrow(() -> new JwtVerificationException("Unknown or expired signing key"));
 
     verifySignature(jwt, key);
@@ -52,8 +60,21 @@ public final class JwtVerifier {
     JWTClaimsSet claims = extractClaims(jwt);
     Instant now = clock.instant();
 
+    if (claims.getSubject() == null
+        || claims.getSubject().isBlank()
+        || claims.getIssueTime() == null) {
+      throw new JwtVerificationException("Required JWT claims are missing");
+    }
+    if (JwtType.ACCESS_TOKEN.headerType().equals(jwt.getHeader().getType())
+        && (claims.getJWTID() == null || claims.getJWTID().isBlank())) {
+      throw new JwtVerificationException("Access token has no jti");
+    }
+    if (claims.getIssueTime().toInstant().isAfter(now.plus(CLOCK_SKEW))) {
+      throw new JwtVerificationException("Token issued in the future");
+    }
+
     if (claims.getExpirationTime() == null
-        || claims.getExpirationTime().toInstant().plus(CLOCK_SKEW).isBefore(now)) {
+        || !now.isBefore(acceptanceEndsAt(claims.getExpirationTime().toInstant()))) {
       throw new JwtVerificationException("Token has expired");
     }
     if (claims.getNotBeforeTime() != null

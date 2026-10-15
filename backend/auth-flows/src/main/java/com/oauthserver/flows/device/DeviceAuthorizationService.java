@@ -7,6 +7,7 @@ import com.oauthserver.core.model.Client;
 import com.oauthserver.core.model.DeviceAuthorization;
 import com.oauthserver.core.model.DeviceAuthorizationStatus;
 import com.oauthserver.core.model.GrantType;
+import com.oauthserver.core.model.TokenEndpointAuthMethod;
 import com.oauthserver.core.port.DeviceAuthorizationStore;
 import com.oauthserver.core.util.Scopes;
 import com.oauthserver.flows.ClientAuthenticator;
@@ -45,7 +46,12 @@ public final class DeviceAuthorizationService {
 
   public DeviceAuthorizationResponse authorize(
       String clientId, String clientSecret, String rawScope) {
-    Client client = clientAuthenticator.authenticate(clientId, clientSecret);
+    return authorize(clientId, clientSecret, rawScope, null);
+  }
+
+  public DeviceAuthorizationResponse authorize(
+      String clientId, String clientSecret, String rawScope, TokenEndpointAuthMethod authMethod) {
+    Client client = clientAuthenticator.authenticate(clientId, clientSecret, authMethod);
     if (!client.supportsGrantType(GrantType.DEVICE_CODE)) {
       throw new OAuthException(
           OAuthErrorCode.UNAUTHORIZED_CLIENT, "Client does not have the device_code grant", false);

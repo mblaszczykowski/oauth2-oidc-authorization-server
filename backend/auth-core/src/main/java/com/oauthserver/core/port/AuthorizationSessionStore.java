@@ -9,5 +9,7 @@ public interface AuthorizationSessionStore {
 
   Optional<AuthorizationSession> findById(String id);
 
+  Optional<AuthorizationSession> consumeById(String id);
+
   void deleteById(String id);
 }

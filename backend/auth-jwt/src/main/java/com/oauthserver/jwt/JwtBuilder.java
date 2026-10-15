@@ -56,6 +56,9 @@ public final class JwtBuilder {
   }
 
   public JwtBuilder claim(String name, Object value) {
+    if (Set.of("iss", "sub", "aud", "jti", "iat", "exp").contains(name)) {
+      throw new IllegalArgumentException("Use the dedicated builder method for claim " + name);
+    }
     this.claims.put(name, value);
     return this;
   }
@@ -91,6 +94,9 @@ public final class JwtBuilder {
     Objects.requireNonNull(subject, "subject(...) is required before build()");
     if (audience.isEmpty()) {
       throw new IllegalStateException("audience(...) is required before build()");
+    }
+    if (!ttl.isPositive()) {
+      throw new IllegalArgumentException("JWT lifetime must be positive");
     }
     Instant issued = issuedAt != null ? issuedAt : clock.instant();
     Instant expiry = issued.plus(ttl);

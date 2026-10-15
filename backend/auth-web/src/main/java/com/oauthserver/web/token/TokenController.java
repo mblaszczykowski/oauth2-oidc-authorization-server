@@ -2,17 +2,12 @@ package com.oauthserver.web.token;
 
 import com.oauthserver.core.exception.OAuthErrorCode;
 import com.oauthserver.core.exception.OAuthException;
-import com.oauthserver.core.model.User;
 import com.oauthserver.core.port.UserRepository;
-import com.oauthserver.core.util.Scopes;
 import com.oauthserver.flows.TokenGrantStrategyFactory;
 import com.oauthserver.flows.TokenRequest;
-import com.oauthserver.flows.TokenResponse;
-import com.oauthserver.jwt.SignedJwt;
 import com.oauthserver.oidc.IdTokenService;
 import com.oauthserver.web.security.ClientCredentials;
 import java.time.Clock;
-import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -23,20 +18,19 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class TokenController {
 
-  private final TokenGrantStrategyFactory grantStrategyFactory;
-  private final IdTokenService idTokenService;
-  private final UserRepository userRepository;
-  private final Clock clock;
+  private final TokenEndpointService endpoint;
+
+  @org.springframework.beans.factory.annotation.Autowired
+  public TokenController(TokenEndpointService endpoint) {
+    this.endpoint = endpoint;
+  }
 
   public TokenController(
-      TokenGrantStrategyFactory grantStrategyFactory,
-      IdTokenService idTokenService,
-      UserRepository userRepository,
+      TokenGrantStrategyFactory factory,
+      IdTokenService idTokens,
+      UserRepository users,
       Clock clock) {
-    this.grantStrategyFactory = grantStrategyFactory;
-    this.idTokenService = idTokenService;
-    this.userRepository = userRepository;
-    this.clock = clock;
+    this(new TokenEndpointService(factory, idTokens, users));
   }
 
   @PostMapping(value = "/token", consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE)
@@ -61,34 +55,9 @@ public class TokenController {
             form.get("code_verifier"),
             form.get("refresh_token"),
             form.get("device_code"),
-            form.get("scope"));
+            form.get("scope"),
+            credentials.authMethod());
 
-    TokenResponse result = grantStrategyFactory.resolve(request.grantType()).issueTokens(request);
-    return toJson(result);
-  }
-
-  private Map<String, Object> toJson(TokenResponse result) {
-    Map<String, Object> body = new LinkedHashMap<>();
-    body.put("access_token", result.accessToken());
-    body.put("token_type", "Bearer");
-    body.put("expires_in", result.expiresInSeconds());
-    if (result.refreshToken() != null) {
-      body.put("refresh_token", result.refreshToken());
-    }
-    body.put("scope", Scopes.serialize(result.scope()));
-
-    if (result.scope().contains("openid") && result.userId() != null) {
-      User user =
-          userRepository
-              .findById(result.userId())
-              .orElseThrow(
-                  () -> new OAuthException(OAuthErrorCode.SERVER_ERROR, "User does not exist"));
-
-      SignedJwt idToken =
-          idTokenService.issue(
-              user, result.clientId(), result.nonce(), result.authTime(), result.scope());
-      body.put("id_token", idToken.compact());
-    }
-    return body;
+    return endpoint.issue(request);
   }
 }

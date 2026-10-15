@@ -5,14 +5,14 @@ Configuration for running the official conformance test suite against this insta
 ## Which profile
 
 `oidcc-basic-certification-test-plan`, the Basic OP profile: Authorization Code Flow,
-`response_type=code`, `client_secret_basic`. That's exactly what this server implements.
+`response_type=code`, `client_secret_basic`. This exercises the implemented code flow; the repository does not contain a completed certification result.
 
 Not run, because the server doesn't support these and doesn't pretend to: `implicit`, `hybrid`,
 `form_post`, Dynamic Registration, `request_uri`.
 
 ## Prerequisite: a public issuer
 
-The suite is a hosted service, so it needs to reach the server from outside. Locally:
+A hosted suite needs a dedicated, reachable HTTPS test issuer. Configure separate secrets and test accounts before making an instance reachable; the bundled Compose configuration contains known local demo credentials. A tunnel provides reachability, not production configuration:
 
 ```bash
 ngrok http 8080
@@ -25,16 +25,16 @@ from it, and the suite checks that `issuer` matches exactly what it asked for.
 
 ## Registering test clients
 
-The suite needs two clients. Register them via the Admin API (needs `ADMIN_API_KEY`):
+The suite needs two confidential clients. Sign in through the admin console as an ADMIN user and obtain an access token with the `admin` scope using that authorized client. Set it as `ADMIN_ACCESS_TOKEN` in the shell used for registration. There is no admin API key. Run these commands from `docs/conformance`:
 
 ```bash
 curl -X POST "$ISSUER/admin/clients" \
-  -H "X-Admin-Api-Key: $ADMIN_API_KEY" \
+  -H "Authorization: Bearer $ADMIN_ACCESS_TOKEN" \
   -H 'Content-Type: application/json' \
   -d @client-1.json
 ```
 
-The returned `clientSecret` only appears once, and it goes into the test plan configuration.
+Register `client-2.json` in the same way. Keep the returned `clientId` and one-time `clientSecret` for each registration in the test plan configuration. Replace the example callback URLs with those assigned by your actual suite run. Do not commit credentials or unredacted token responses.
 
 ## Known deviations (read before running)
 

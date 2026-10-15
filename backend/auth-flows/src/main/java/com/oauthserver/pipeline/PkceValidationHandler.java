@@ -1,5 +1,6 @@
 package com.oauthserver.pipeline;
 
+import com.oauthserver.core.crypto.Pkce;
 import com.oauthserver.core.exception.OAuthErrorCode;
 import com.oauthserver.core.exception.OAuthException;
 import com.oauthserver.core.model.CodeChallengeMethod;
@@ -31,5 +32,9 @@ public final class PkceValidationHandler extends AbstractAuthorizeRequestHandler
           "code_challenge_method=plain is not supported — S256 is required");
     }
     context.setCodeChallengeMethod(method);
+    if (!Pkce.isValidS256Challenge(context.codeChallenge())) {
+      throw new OAuthException(
+          OAuthErrorCode.INVALID_REQUEST, "code_challenge must be a valid S256 challenge");
+    }
   }
 }

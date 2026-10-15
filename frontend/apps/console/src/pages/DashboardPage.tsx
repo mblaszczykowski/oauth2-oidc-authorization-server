@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { fetchAuditLog, fetchClients, type AuditEventEntry, type ClientView } from '../lib/api'
 import { useLiveEvents, type LiveEvent } from '../lib/useLiveEvents'
 import { EventBadge } from '../components/EventBadge'
@@ -13,49 +13,83 @@ function describeEvent(e: LiveEvent): string {
   return parts.join(' · ')
 }
 export function DashboardPage() {
-  const { events, connected } = useLiveEvents()
+  const { events, connected, connectionError } = useLiveEvents()
   const [clients, setClients] = useState<ClientView[]>([])
   const [audit, setAudit] = useState<AuditEventEntry[]>([])
-  const [error, setError] = useState<string | null>(null)
+  const [clientsError, setClientsError] = useState<string | null>(null)
+  const [auditError, setAuditError] = useState<string | null>(null)
+  const [clientsLoaded, setClientsLoaded] = useState(false)
+  const [auditLoaded, setAuditLoaded] = useState(false)
+  const [retry, setRetry] = useState(0)
   useEffect(() => {
-    fetchClients()
+    const controller = new AbortController()
+    fetchClients(controller.signal)
       .then((data) => {
-        setClients(data)
-        setError(null)
+        if (!controller.signal.aborted) {
+          setClients(data)
+          setClientsError(null)
+        }
       })
-      .catch((e) => setError(String(e)))
-    fetchAuditLog(20)
-      .then((data) => {
-        setAudit(data)
-        setError(null)
+      .catch((error) => {
+        if (!controller.signal.aborted) setClientsError(String(error))
       })
-      .catch((e) => setError(String(e)))
-  }, [])
+      .finally(() => {
+        if (!controller.signal.aborted) setClientsLoaded(true)
+      })
+    return () => controller.abort()
+  }, [retry])
+  const pendingAudit = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const auditRequest = useRef<AbortController | null>(null)
+  const latestEvent = events[0]
   useEffect(() => {
-    if (events.length === 0) return
-    const timeout = setTimeout(
-      () =>
-        fetchAuditLog(20)
+    // Throttle rather than debounce so sustained traffic never starves audit updates.
+    if (pendingAudit.current !== null) return
+    pendingAudit.current = setTimeout(
+      () => {
+        pendingAudit.current = null
+        auditRequest.current?.abort()
+        const controller = new AbortController()
+        auditRequest.current = controller
+        fetchAuditLog(20, controller.signal)
           .then((data) => {
-            setAudit(data)
-            setError(null)
+            if (!controller.signal.aborted) {
+              setAudit(data)
+              setAuditError(null)
+            }
           })
-          .catch(() => undefined),
-      300,
+          .catch((error) => {
+            if (!controller.signal.aborted) setAuditError(String(error))
+          })
+          .finally(() => {
+            if (!controller.signal.aborted) setAuditLoaded(true)
+          })
+      },
+      latestEvent ? 1000 : 0,
     )
-    return () => clearTimeout(timeout)
-  }, [events.length])
+  }, [latestEvent, retry])
+  useEffect(
+    () => () => {
+      if (pendingAudit.current !== null) clearTimeout(pendingAudit.current)
+      pendingAudit.current = null
+      auditRequest.current?.abort()
+    },
+    [],
+  )
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-6">
       <div className="flex items-center justify-between">
         <h1 className="text-lg font-semibold">Admin Dashboard</h1>
-        <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+        <div role="status" className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
           <span className={`h-2 w-2 rounded-full ${connected ? 'bg-emerald-500' : 'bg-red-500'}`} />
-          {connected ? 'Connected to /admin/events (SSE)' : 'Disconnected — retrying…'}
+          {connectionError ?? (connected ? 'Live events connected' : 'Disconnected — retrying…')}
         </div>
       </div>
 
-      {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+      {(clientsError || auditError) && (
+        <button onClick={() => setRetry((value) => value + 1)} className="text-sm underline">
+          Retry failed panels
+        </button>
+      )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
@@ -88,6 +122,9 @@ export function DashboardPage() {
 
         <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
           <h2 className="mb-3 text-sm font-medium text-slate-500 dark:text-slate-400">Registered clients</h2>
+          {clientsError && <p role="alert">Clients: {clientsError}</p>}
+          {!clientsLoaded && <p role="status">Loading clients…</p>}
+          {clientsLoaded && !clientsError && clients.length === 0 && <p>No registered clients.</p>}
           <div className="space-y-3">
             {clients.map((c) => (
               <div key={c.clientId} className="rounded-lg border border-slate-100 p-3 text-sm dark:border-slate-800">
@@ -114,9 +151,10 @@ export function DashboardPage() {
       </div>
 
       <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-        <h2 className="mb-3 text-sm font-medium text-slate-500 dark:text-slate-400">
-          Audit log (audit_events, durable)
-        </h2>
+        <h2 className="mb-3 text-sm font-medium text-slate-500 dark:text-slate-400">Audit log</h2>
+        {auditError && <p role="alert">Audit log: {auditError}</p>}
+        {!auditLoaded && <p role="status">Loading audit log…</p>}
+        {auditLoaded && !auditError && audit.length === 0 && <p>No audit events yet.</p>}
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead>

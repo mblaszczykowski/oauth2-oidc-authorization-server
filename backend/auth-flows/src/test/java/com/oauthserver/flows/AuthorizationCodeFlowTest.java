@@ -64,7 +64,7 @@ class AuthorizationCodeFlowTest {
             "Demo",
             true,
             Set.of(REDIRECT_URI),
-            Set.of(GrantType.AUTHORIZATION_CODE),
+            Set.of(GrantType.AUTHORIZATION_CODE, GrantType.REFRESH_TOKEN),
             Set.of("openid", "profile"),
             TokenEndpointAuthMethod.CLIENT_SECRET_BASIC,
             Instant.now(),
@@ -137,6 +137,27 @@ class AuthorizationCodeFlowTest {
         null,
         null,
         null);
+  }
+
+  @Test
+  void doesNotIssueRefreshTokensWithoutTheRefreshGrant() {
+    clientRepository.save(
+        new Client(
+            client.clientId(),
+            client.clientSecretHash(),
+            client.name(),
+            true,
+            client.redirectUris(),
+            Set.of(GrantType.AUTHORIZATION_CODE),
+            client.allowedScopes(),
+            client.tokenEndpointAuthMethod(),
+            client.createdAt(),
+            client.updatedAt()));
+    issueCode(REDIRECT_URI, "without-refresh");
+    assertThat(
+            flow.issueTokens(tokenRequest("without-refresh", REDIRECT_URI, CODE_VERIFIER))
+                .refreshToken())
+        .isNull();
   }
 
   @Test

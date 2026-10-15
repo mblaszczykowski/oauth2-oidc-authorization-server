@@ -11,7 +11,6 @@ import com.oauthserver.web.security.ClientCredentials;
 import java.text.ParseException;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -32,7 +31,7 @@ public class IntrospectionController {
       ClientAuthenticator clientAuthenticator,
       JwtVerifier jwtVerifier,
       TokenRevocationStore revocationStore,
-      @Value("${oauth.issuer}") String issuer) {
+      @org.springframework.beans.factory.annotation.Qualifier("oauthIssuer") String issuer) {
     this.clientAuthenticator = clientAuthenticator;
     this.jwtVerifier = jwtVerifier;
     this.revocationStore = revocationStore;
@@ -49,7 +48,7 @@ public class IntrospectionController {
         ClientCredentials.resolve(authorizationHeader, clientIdParam, clientSecretParam);
     Client caller =
         clientAuthenticator.authenticateConfidential(
-            credentials.clientId(), credentials.clientSecret());
+            credentials.clientId(), credentials.clientSecret(), credentials.authMethod());
 
     try {
       JWTClaimsSet claims = jwtVerifier.verify(token, issuer, null, JwtType.ACCESS_TOKEN);

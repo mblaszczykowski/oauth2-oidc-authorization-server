@@ -20,6 +20,7 @@ public class WebSecurityConfig {
             csrf ->
                 csrf.csrfTokenRepository(cookieCsrfTokenRepository())
                     .ignoringRequestMatchers(
+                        "/authorize",
                         "/token",
                         "/token/introspect",
                         "/token/revoke",
@@ -33,10 +34,19 @@ public class WebSecurityConfig {
             headers ->
                 headers
                     .frameOptions(HeadersConfigurer.FrameOptionsConfig::deny)
-                    .contentSecurityPolicy(
-                        csp ->
-                            csp.policyDirectives(
-                                "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'"))
+                    .addHeaderWriter(
+                        (request, response) -> {
+                          String path = com.oauthserver.web.http.RequestPaths.of(request);
+                          boolean docs =
+                              path.startsWith("/swagger-ui") || path.startsWith("/v3/api-docs");
+                          response.setHeader(
+                              "Content-Security-Policy",
+                              docs
+                                  ? "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; form-action 'self'; frame-ancestors 'none'"
+                                  : "default-src 'none'; style-src 'unsafe-inline'; "
+                                      + AuthorizationFormPolicy.directive(request)
+                                      + " frame-ancestors 'none'");
+                        })
                     .referrerPolicy(
                         referrer ->
                             referrer.policy(

@@ -12,6 +12,8 @@ public interface DeviceAuthorizationStore {
 
   void update(DeviceAuthorization authorization, Duration ttl);
 
+  boolean compareAndSet(DeviceAuthorization expected, DeviceAuthorization updated, Duration ttl);
+
   Optional<DeviceAuthorization> findByDeviceCodeHash(String deviceCodeHash);
 
   Optional<DeviceAuthorization> findByUserCode(String userCode);

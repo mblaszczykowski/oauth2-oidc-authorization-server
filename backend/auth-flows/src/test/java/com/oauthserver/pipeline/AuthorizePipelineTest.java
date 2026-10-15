@@ -51,7 +51,7 @@ class AuthorizePipelineTest {
         "code",
         "openid profile",
         "xyz-state",
-        "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLM123",
+        "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
         "S256",
         null);
   }
@@ -129,7 +129,7 @@ class AuthorizePipelineTest {
             "code",
             "",
             "s",
-            "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLM123",
+            "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
             "S256",
             null);
 

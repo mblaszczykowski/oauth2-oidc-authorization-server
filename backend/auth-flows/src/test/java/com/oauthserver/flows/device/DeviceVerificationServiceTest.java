@@ -244,9 +244,9 @@ class DeviceVerificationServiceTest {
 
   @Test
   void denyingRecordsAccessDeniedRatherThanDeletingTheAuthorization() {
-    DeviceAuthorization pending = pending();
+    DeviceAuthorization pending = authenticated();
 
-    serviceAt(NOW).deny(pending);
+    assertThat(serviceAt(NOW).deny(pending)).isTrue();
 
     assertThat(store.findByDeviceCodeHash(pending.deviceCodeHash()))
         .as("a deleted record would be answered invalid_grant and the device would keep polling")
@@ -256,8 +256,8 @@ class DeviceVerificationServiceTest {
 
   @Test
   void aDecidedCodeIsNoLongerOfferedToTheVerificationPage() {
-    DeviceAuthorization pending = pending();
-    serviceAt(NOW).approve(pending);
+    DeviceAuthorization pending = authenticated();
+    assertThat(serviceAt(NOW).approve(pending)).isTrue();
 
     assertThat(serviceAt(NOW).findPending(pending.userCode()))
         .as("re-approving, or denying after approving, must not be reachable from a stale tab")
@@ -266,13 +266,37 @@ class DeviceVerificationServiceTest {
 
   @Test
   void approvingHalfWayThroughDoesNotBuyTheDeviceMoreTimeThanExpiresInPromised() {
-    DeviceAuthorization pending = pending();
+    DeviceAuthorization pending = authenticated();
 
-    serviceAt(NOW.plusSeconds(120)).approve(pending);
+    assertThat(serviceAt(NOW.plusSeconds(120)).approve(pending)).isTrue();
 
     assertThat(store.ttlOf(pending.deviceCodeHash()))
         .as("a fresh TTL here would silently outlive the expires_in the device was given")
         .isEqualTo(TTL.minusSeconds(120));
+  }
+
+  @Test
+  void staleDecisionCannotRestoreAConsumedDeviceAuthorization() {
+    DeviceAuthorization bound = authenticated();
+    assertThat(serviceAt(NOW).approve(bound)).isTrue();
+    assertThat(store.consume(bound.deviceCodeHash())).isPresent();
+    assertThat(serviceAt(NOW).approve(bound)).isFalse();
+    assertThat(serviceAt(NOW).deny(bound)).isFalse();
+    assertThat(store.findByDeviceCodeHash(bound.deviceCodeHash())).isEmpty();
+  }
+
+  @Test
+  void decisionsRequireAuthenticationAndCannotOverrideAnEarlierDecision() {
+    assertThat(serviceAt(NOW).approve(pending())).isFalse();
+    assertThat(serviceAt(NOW).deny(pending())).isFalse();
+    DeviceAuthorization bound = authenticated();
+    assertThat(serviceAt(NOW).deny(bound)).isTrue();
+    assertThat(serviceAt(NOW).approve(bound)).isFalse();
+  }
+
+  private DeviceAuthorization authenticated() {
+    return ((DeviceSignInOutcome.Success) serviceAt(NOW).signIn(pending(), "alice", "secret1234"))
+        .authorization();
   }
 
   private DeviceVerificationService serviceAt(Instant instant) {

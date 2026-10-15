@@ -10,16 +10,24 @@ public final class Pkce {
   private Pkce() {}
 
   public static boolean verify(String codeVerifier, String expectedCodeChallenge) {
-    if (codeVerifier == null || codeVerifier.length() < 43 || codeVerifier.length() > 128) {
+    if (codeVerifier == null || !codeVerifier.matches("[A-Za-z0-9._~-]{43,128}")) {
       return false;
     }
-    if (expectedCodeChallenge == null) {
+    if (!isValidS256Challenge(expectedCodeChallenge)) {
       return false;
     }
     String computed = challengeFromVerifier(codeVerifier);
     return MessageDigest.isEqual(
         computed.getBytes(StandardCharsets.UTF_8),
         expectedCodeChallenge.getBytes(StandardCharsets.UTF_8));
+  }
+
+  public static boolean isValidS256Challenge(String challenge) {
+    if (challenge == null || !challenge.matches("[A-Za-z0-9_-]{43}")) {
+      return false;
+    }
+    byte[] decoded = Base64.getUrlDecoder().decode(challenge);
+    return Base64.getUrlEncoder().withoutPadding().encodeToString(decoded).equals(challenge);
   }
 
   public static String challengeFromVerifier(String codeVerifier) {

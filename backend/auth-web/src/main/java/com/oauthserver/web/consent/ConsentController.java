@@ -4,11 +4,13 @@ import com.oauthserver.core.model.AuthorizationSession;
 import com.oauthserver.core.model.Client;
 import com.oauthserver.flows.authorize.AuthorizationDecision;
 import com.oauthserver.flows.authorize.AuthorizationRequestService;
+import com.oauthserver.web.security.AuthorizationBrowserBinding;
+import com.oauthserver.web.security.AuthorizationFormPolicy;
 import com.oauthserver.web.view.RedirectResponses;
 import com.oauthserver.web.view.SimplePage;
+import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import java.util.Optional;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -26,16 +28,17 @@ public class ConsentController {
 
   public ConsentController(
       AuthorizationRequestService authorizationRequestService,
-      @Value("${oauth.issuer}") String issuer) {
+      @org.springframework.beans.factory.annotation.Qualifier("oauthIssuer") String issuer) {
     this.authorizationRequestService = authorizationRequestService;
     this.issuer = issuer;
   }
 
   @GetMapping(value = "/consent", produces = MediaType.TEXT_HTML_VALUE)
   public ResponseEntity<?> consentForm(
-      @RequestParam("session") String session, CsrfToken csrfToken) {
+      @RequestParam("session") String session, CsrfToken csrfToken, HttpServletRequest request) {
     Optional<AuthorizationSession> maybeSession = authorizationRequestService.findSession(session);
-    if (maybeSession.isEmpty()) {
+    if (maybeSession.isEmpty()
+        || !AuthorizationBrowserBinding.matches(request, maybeSession.get())) {
       return SimplePage.sessionExpired();
     }
     AuthorizationSession authzSession = maybeSession.get();
@@ -54,6 +57,7 @@ public class ConsentController {
           "Contact the provider of the application that redirected you here.");
     }
 
+    AuthorizationFormPolicy.allowCallback(request, authzSession);
     if (authorizationRequestService.hasRememberedConsent(authzSession)) {
       return issueCode(authzSession);
     }
@@ -63,9 +67,11 @@ public class ConsentController {
   @PostMapping(value = "/consent", consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE)
   public ResponseEntity<?> decide(
       @RequestParam("session") String session,
-      @RequestParam(value = "approved", defaultValue = "false") boolean approved) {
+      @RequestParam(value = "approved", defaultValue = "false") boolean approved,
+      HttpServletRequest request) {
     Optional<AuthorizationSession> maybeSession = authorizationRequestService.findSession(session);
-    if (maybeSession.isEmpty()) {
+    if (maybeSession.isEmpty()
+        || !AuthorizationBrowserBinding.matches(request, maybeSession.get())) {
       return SimplePage.sessionExpired();
     }
     AuthorizationSession authzSession = maybeSession.get();
@@ -81,6 +87,7 @@ public class ConsentController {
           HttpStatus.BAD_REQUEST, "Error", "The application is no longer registered", null);
     }
 
+    AuthorizationFormPolicy.allowCallback(request, authzSession);
     if (!approved) {
       authorizationRequestService.denyConsent(authzSession);
       return RedirectResponses.authorizationResponse(

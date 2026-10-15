@@ -23,6 +23,7 @@ export function InspectorPage() {
         onChange={(e) => setInput(e.target.value)}
         placeholder="eyJhbGciOiJSUzI1NiIs..."
         rows={4}
+        maxLength={65536}
         className="w-full rounded-xl border border-slate-200 bg-white p-3 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:border-slate-800 dark:bg-slate-900"
       />
 
@@ -39,9 +40,8 @@ export function InspectorPage() {
           <div className="rounded-2xl border-2 border-sky-200 bg-sky-50 p-4 dark:border-sky-900 dark:bg-sky-950">
             <h2 className="mb-3 text-xs font-bold tracking-wide text-sky-700 dark:text-sky-300">SIGNATURE</h2>
             <p className="mb-2 text-xs text-sky-800 dark:text-sky-300">
-              Verified using the public key from <code>/.well-known/jwks.json</code> matching the <code>kid</code> in
-              the header. This inspector doesn't verify the signature — it only displays its raw content (that would
-              require the private/public key; the inspector runs purely client-side).
+              Decoded only — signature, issuer and audience are not verified. This inspector displays the raw signature.
+              Verification requires the issuer’s public key from its JWKS endpoint.
             </p>
             <code className="block break-all rounded-lg bg-white/60 p-2 text-[10px] dark:bg-black/20">
               {decoded.signatureB64}
@@ -98,7 +98,7 @@ function TimestampSummary({ payload }: { payload: Record<string, unknown> }) {
         {lifetimeSec !== null && <span className="text-slate-500 dark:text-slate-400"> (lifetime {lifetimeSec}s)</span>}
       </p>
       <p className={expired ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'}>
-        {expired ? '⚠ Token expired' : '✓ Token still valid'}: {new Date(exp * 1000).toLocaleString('en-US')}
+        {expired ? 'Expiration reached' : 'Expiration not reached'}: {new Date(exp * 1000).toLocaleString('en-US')}
       </p>
     </div>
   )

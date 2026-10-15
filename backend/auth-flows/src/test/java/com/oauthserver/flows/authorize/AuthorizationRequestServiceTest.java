@@ -62,6 +62,11 @@ class AuthorizationRequestServiceTest {
           }
 
           @Override
+          public Optional<AuthorizationSession> consumeById(String id) {
+            return Optional.ofNullable(sessions.remove(id));
+          }
+
+          @Override
           public void deleteById(String id) {
             sessions.remove(id);
           }
@@ -279,5 +284,39 @@ class AuthorizationRequestServiceTest {
     service.rememberConsent(authenticated);
 
     assertThat(consents).hasSize(1);
+  }
+
+  @Test
+  void loginRotatesTheSessionAndKeepsTheBrowserBinding() {
+    String id =
+        service.startSession(
+            "c",
+            "https://app.example/cb",
+            Set.of("openid"),
+            "state",
+            "challenge",
+            CodeChallengeMethod.S256,
+            null,
+            "browser-hash",
+            true);
+    AuthorizationSession original = sessions.get(id);
+    AuthorizationSession authenticated =
+        ((LoginOutcome.Success) service.authenticate(original, "alice", "correct")).session();
+    assertThat(authenticated.id()).isNotEqualTo(id);
+    assertThat(service.findSession(id)).isEmpty();
+    assertThat(authenticated.browserBindingHash()).isEqualTo("browser-hash");
+    assertThat(authenticated.forceConsent()).isTrue();
+    service.rememberConsent(authenticated);
+    assertThat(service.hasRememberedConsent(authenticated)).isFalse();
+  }
+
+  @Test
+  void anApprovedSessionCannotIssueAnotherCodeFromAStaleSnapshot() {
+    AuthorizationSession authenticated =
+        ((LoginOutcome.Success) service.authenticate(newSession(), "alice", "correct")).session();
+    service.approve(authenticated);
+    org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.approve(authenticated))
+        .isInstanceOf(com.oauthserver.core.exception.OAuthException.class);
+    assertThat(issuedCodes).hasSize(1);
   }
 }

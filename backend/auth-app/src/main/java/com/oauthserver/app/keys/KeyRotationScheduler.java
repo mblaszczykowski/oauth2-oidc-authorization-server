@@ -32,7 +32,9 @@ public class KeyRotationScheduler implements InitializingBean {
   @Override
   public void afterPropertiesSet() {
     withLeaderLock(
-        "key bootstrap", () -> keyRotationService.ensureActiveKeyExists(SigningAlgorithm.RS256));
+        "key bootstrap",
+        () -> keyRotationService.ensureActiveKeyExists(SigningAlgorithm.RS256),
+        true);
   }
 
   @Scheduled(cron = "0 0 3 * * *", zone = "UTC")
@@ -46,10 +48,14 @@ public class KeyRotationScheduler implements InitializingBean {
   }
 
   private void withLeaderLock(String operation, Runnable work) {
+    withLeaderLock(operation, work, false);
+  }
+
+  private void withLeaderLock(String operation, Runnable work, boolean waitForLeader) {
     jdbcTemplate.execute(
         (ConnectionCallback<Void>)
             connection -> {
-              if (!tryLock(connection)) {
+              if (!tryLock(connection, waitForLeader)) {
                 log.debug("Skipping {} — another instance holds the lock", operation);
                 return null;
               }
@@ -66,12 +72,13 @@ public class KeyRotationScheduler implements InitializingBean {
             });
   }
 
-  private static boolean tryLock(Connection connection) throws SQLException {
+  private static boolean tryLock(Connection connection, boolean waitForLeader) throws SQLException {
     try (PreparedStatement statement =
-        connection.prepareStatement("SELECT pg_try_advisory_lock(?)")) {
+        connection.prepareStatement(
+            waitForLeader ? "SELECT pg_advisory_lock(?)" : "SELECT pg_try_advisory_lock(?)")) {
       statement.setLong(1, ROTATION_LOCK_ID);
       try (ResultSet rs = statement.executeQuery()) {
-        return rs.next() && rs.getBoolean(1);
+        return rs.next() && (waitForLeader || rs.getBoolean(1));
       }
     }
   }

@@ -70,7 +70,8 @@ class IntrospectionControllerTest {
 
   @Test
   void describesTheCallersOwnToken() throws Exception {
-    when(clientAuthenticator.authenticateConfidential(any(), any())).thenReturn(client("owner"));
+    when(clientAuthenticator.authenticateConfidential(any(), any(), any()))
+        .thenReturn(client("owner"));
     when(jwtVerifier.verify(eq("tok"), any(), any(), eq(JwtType.ACCESS_TOKEN)))
         .thenReturn(claimsFor("owner"));
 
@@ -87,7 +88,8 @@ class IntrospectionControllerTest {
   @Test
   void reportsAnotherClientsTokenAsInactiveRatherThanDescribingIt() throws Exception {
 
-    when(clientAuthenticator.authenticateConfidential(any(), any())).thenReturn(client("snooper"));
+    when(clientAuthenticator.authenticateConfidential(any(), any(), any()))
+        .thenReturn(client("snooper"));
     when(jwtVerifier.verify(eq("tok"), any(), any(), eq(JwtType.ACCESS_TOKEN)))
         .thenReturn(claimsFor("owner"));
 
@@ -98,7 +100,8 @@ class IntrospectionControllerTest {
 
   @Test
   void reportsARevokedTokenAsInactive() throws Exception {
-    when(clientAuthenticator.authenticateConfidential(any(), any())).thenReturn(client("owner"));
+    when(clientAuthenticator.authenticateConfidential(any(), any(), any()))
+        .thenReturn(client("owner"));
     when(jwtVerifier.verify(eq("tok"), any(), any(), eq(JwtType.ACCESS_TOKEN)))
         .thenReturn(claimsFor("owner"));
     when(revocationStore.isRevoked("jti-1")).thenReturn(true);
@@ -109,7 +112,8 @@ class IntrospectionControllerTest {
 
   @Test
   void reportsAnUnverifiableTokenAsInactive() throws Exception {
-    when(clientAuthenticator.authenticateConfidential(any(), any())).thenReturn(client("owner"));
+    when(clientAuthenticator.authenticateConfidential(any(), any(), any()))
+        .thenReturn(client("owner"));
     when(jwtVerifier.verify(any(), any(), any(), any()))
         .thenThrow(new JwtVerificationException("bad signature"));
 

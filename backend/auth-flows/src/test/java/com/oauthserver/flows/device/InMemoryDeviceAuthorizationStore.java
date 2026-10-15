@@ -35,6 +35,34 @@ public final class InMemoryDeviceAuthorizationStore implements DeviceAuthorizati
   }
 
   @Override
+  public synchronized boolean compareAndSet(
+      DeviceAuthorization expected, DeviceAuthorization updated, Duration ttl) {
+    DeviceAuthorization current = byDeviceCodeHash.get(expected.deviceCodeHash());
+    if (current == null
+        || current.status() != com.oauthserver.core.model.DeviceAuthorizationStatus.PENDING
+        || !java.util.Objects.equals(current.userId(), expected.userId())
+        || !java.util.Objects.equals(current.verificationHandle(), expected.verificationHandle())) {
+      return false;
+    }
+    DeviceAuthorization merged =
+        new DeviceAuthorization(
+            current.deviceCodeHash(),
+            current.userCode(),
+            current.clientId(),
+            current.requestedScope(),
+            updated.status(),
+            updated.userId(),
+            updated.authenticatedAt(),
+            updated.verificationHandle(),
+            current.interval(),
+            current.lastPolledAt(),
+            current.createdAt(),
+            current.expiresAt());
+    update(merged, ttl);
+    return true;
+  }
+
+  @Override
   public Optional<DeviceAuthorization> findByDeviceCodeHash(String deviceCodeHash) {
     return Optional.ofNullable(byDeviceCodeHash.get(deviceCodeHash));
   }
@@ -61,6 +89,7 @@ public final class InMemoryDeviceAuthorizationStore implements DeviceAuthorizati
     }
 
     Duration increased = authorization.interval().plusSeconds(5);
+    pollGates.put(authorization.deviceCodeHash(), now.plus(increased));
     byDeviceCodeHash.computeIfPresent(
         authorization.deviceCodeHash(), (hash, stored) -> withInterval(stored, increased));
     return new DevicePollDecision(true, increased);

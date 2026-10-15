@@ -132,4 +132,29 @@ class ClientAuthenticatorTest {
             OAuthException.class,
             ex -> assertThat(ex.errorCode()).isEqualTo(OAuthErrorCode.INVALID_CLIENT));
   }
+
+  @Test
+  void credentialsMustUseTheClientsRegisteredAuthenticationMethod() {
+    assertThat(
+            authenticator
+                .authenticate(
+                    "confidential-client", "secret123", TokenEndpointAuthMethod.CLIENT_SECRET_BASIC)
+                .clientId())
+        .isEqualTo("confidential-client");
+    assertThatThrownBy(
+            () ->
+                authenticator.authenticate(
+                    "confidential-client", "secret123", TokenEndpointAuthMethod.CLIENT_SECRET_POST))
+        .isInstanceOf(OAuthException.class);
+    assertThatThrownBy(
+            () ->
+                authenticator.authenticate(
+                    "public-client", null, TokenEndpointAuthMethod.CLIENT_SECRET_BASIC))
+        .isInstanceOf(OAuthException.class);
+    assertThat(
+            authenticator
+                .authenticate("public-client", null, TokenEndpointAuthMethod.NONE)
+                .clientId())
+        .isEqualTo("public-client");
+  }
 }

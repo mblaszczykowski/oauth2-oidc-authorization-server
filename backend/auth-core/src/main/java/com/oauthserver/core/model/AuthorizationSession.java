@@ -16,7 +16,69 @@ public record AuthorizationSession(
     UUID userId,
     Instant authenticatedAt,
     Instant createdAt,
-    Instant expiresAt) {
+    Instant expiresAt,
+    String browserBindingHash,
+    boolean forceConsent) {
+
+  public AuthorizationSession(
+      String id,
+      String clientId,
+      String redirectUri,
+      Set<String> requestedScope,
+      String state,
+      String codeChallenge,
+      CodeChallengeMethod codeChallengeMethod,
+      String nonce,
+      UUID userId,
+      Instant authenticatedAt,
+      Instant createdAt,
+      Instant expiresAt,
+      String browserBindingHash) {
+    this(
+        id,
+        clientId,
+        redirectUri,
+        requestedScope,
+        state,
+        codeChallenge,
+        codeChallengeMethod,
+        nonce,
+        userId,
+        authenticatedAt,
+        createdAt,
+        expiresAt,
+        browserBindingHash,
+        false);
+  }
+
+  public AuthorizationSession(
+      String id,
+      String clientId,
+      String redirectUri,
+      Set<String> requestedScope,
+      String state,
+      String codeChallenge,
+      CodeChallengeMethod codeChallengeMethod,
+      String nonce,
+      UUID userId,
+      Instant authenticatedAt,
+      Instant createdAt,
+      Instant expiresAt) {
+    this(
+        id,
+        clientId,
+        redirectUri,
+        requestedScope,
+        state,
+        codeChallenge,
+        codeChallengeMethod,
+        nonce,
+        userId,
+        authenticatedAt,
+        createdAt,
+        expiresAt,
+        null);
+  }
 
   public AuthorizationSession {
     requestedScope = Set.copyOf(requestedScope);
@@ -40,6 +102,26 @@ public record AuthorizationSession(
         authenticatedUserId,
         authenticatedAt,
         createdAt,
-        expiresAt);
+        expiresAt,
+        browserBindingHash,
+        forceConsent);
+  }
+
+  public AuthorizationSession withId(String newId) {
+    return new AuthorizationSession(
+        newId,
+        clientId,
+        redirectUri,
+        requestedScope,
+        state,
+        codeChallenge,
+        codeChallengeMethod,
+        nonce,
+        userId,
+        authenticatedAt,
+        createdAt,
+        expiresAt,
+        browserBindingHash,
+        forceConsent);
   }
 }

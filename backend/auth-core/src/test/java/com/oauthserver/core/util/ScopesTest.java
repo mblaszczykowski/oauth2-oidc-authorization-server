@@ -50,4 +50,16 @@ class ScopesTest {
   void serializeOfAnEmptySetReturnsAnEmptyString() {
     assertThat(Scopes.serialize(Set.of())).isEmpty();
   }
+
+  @Test
+  void invalidScopeTokensCannotChangeMeaningWhenSerialized() {
+    for (String scope :
+        new String[] {"two scopes", "quoted\"", "back\\slash", "email\tprofile", "ą"}) {
+      assertThat(Scopes.isValidToken(scope)).isFalse();
+      org.assertj.core.api.Assertions.assertThatThrownBy(() -> Scopes.serialize(Set.of(scope)))
+          .isInstanceOf(IllegalArgumentException.class);
+    }
+    org.assertj.core.api.Assertions.assertThatThrownBy(() -> Scopes.parse("email\tprofile"))
+        .isInstanceOf(com.oauthserver.core.exception.OAuthException.class);
+  }
 }

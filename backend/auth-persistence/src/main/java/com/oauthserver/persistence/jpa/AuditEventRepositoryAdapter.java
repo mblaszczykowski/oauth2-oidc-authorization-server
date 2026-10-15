@@ -8,7 +8,6 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Component
@@ -21,7 +20,7 @@ public class AuditEventRepositoryAdapter implements AuditEventRepository {
   }
 
   @Override
-  @Transactional(propagation = Propagation.REQUIRES_NEW)
+  @Transactional
   public void save(AuthEvent event) {
     jpaRepository.save(toEntity(event));
   }

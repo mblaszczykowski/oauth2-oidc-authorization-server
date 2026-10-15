@@ -93,7 +93,7 @@ class RevocationControllerTest {
   @Test
   void revokesTheWholeFamilyForTheOwningClient() {
     Client caller = confidentialClient("owner-client");
-    when(clientAuthenticator.authenticateConfidential(any(), any())).thenReturn(caller);
+    when(clientAuthenticator.authenticate(any(), any(), any())).thenReturn(caller);
     RefreshToken token = tokenOwnedBy("owner-client", "raw-token");
     when(refreshTokenRepository.findByTokenHash(token.tokenHash())).thenReturn(Optional.of(token));
 
@@ -105,7 +105,7 @@ class RevocationControllerTest {
   @Test
   void refusesToRevokeARefreshTokenBelongingToAnotherClient() {
 
-    when(clientAuthenticator.authenticateConfidential(any(), any()))
+    when(clientAuthenticator.authenticate(any(), any(), any()))
         .thenReturn(confidentialClient("other-client"));
     RefreshToken victim = tokenOwnedBy("owner-client", "raw-token");
     when(refreshTokenRepository.findByTokenHash(victim.tokenHash()))
@@ -118,7 +118,7 @@ class RevocationControllerTest {
 
   @Test
   void blacklistsAnAccessTokenOwnedByTheCaller() throws Exception {
-    when(clientAuthenticator.authenticateConfidential(any(), any()))
+    when(clientAuthenticator.authenticate(any(), any(), any()))
         .thenReturn(confidentialClient("owner-client"));
     when(refreshTokenRepository.findByTokenHash(any())).thenReturn(Optional.empty());
     when(jwtVerifier.verify(eq("jwt"), any(), any(), eq(JwtType.ACCESS_TOKEN)))
@@ -131,12 +131,12 @@ class RevocationControllerTest {
 
     controller.revoke("jwt", "owner-client", "secret", null);
 
-    verify(revocationStore).revoke(eq("jti-1"), any());
+    verify(revocationStore).revoke(eq("jti-1"), eq(java.time.Duration.ofSeconds(330)));
   }
 
   @Test
   void refusesToBlacklistAnAccessTokenBelongingToAnotherClient() throws Exception {
-    when(clientAuthenticator.authenticateConfidential(any(), any()))
+    when(clientAuthenticator.authenticate(any(), any(), any()))
         .thenReturn(confidentialClient("other-client"));
     when(refreshTokenRepository.findByTokenHash(any())).thenReturn(Optional.empty());
     when(jwtVerifier.verify(eq("jwt"), any(), any(), eq(JwtType.ACCESS_TOKEN)))
@@ -155,7 +155,7 @@ class RevocationControllerTest {
   @Test
   void returnsSuccessfullyForAnUnknownToken() {
 
-    when(clientAuthenticator.authenticateConfidential(any(), any()))
+    when(clientAuthenticator.authenticate(any(), any(), any()))
         .thenReturn(confidentialClient("owner-client"));
     when(refreshTokenRepository.findByTokenHash(any())).thenReturn(Optional.empty());
     when(jwtVerifier.verify(any(), any(), any(), any()))
@@ -164,5 +164,55 @@ class RevocationControllerTest {
     controller.revoke("garbage", "owner-client", "secret", null);
 
     verify(revocationStore, never()).revoke(any(), any());
+  }
+
+  @Test
+  void publicClientCanRevokeItsOwnTokenWithoutASecret() {
+    var clients = mock(com.oauthserver.core.port.ClientRepository.class);
+    var caller =
+        new Client(
+            "public-client",
+            null,
+            "Public",
+            false,
+            Set.of(),
+            Set.of(GrantType.REFRESH_TOKEN),
+            Set.of("openid"),
+            TokenEndpointAuthMethod.NONE,
+            NOW,
+            NOW);
+    when(clients.findByClientId("public-client")).thenReturn(Optional.of(caller));
+    var authenticator =
+        new ClientAuthenticator(clients, mock(com.oauthserver.core.port.SecretVerifier.class));
+    var endpoint =
+        new RevocationController(
+            authenticator,
+            refreshTokenRepository,
+            revocationStore,
+            jwtVerifier,
+            mock(AuthEventPublisher.class),
+            PEPPER,
+            "https://auth.test",
+            Clock.fixed(NOW, ZoneOffset.UTC));
+    var token = tokenOwnedBy("public-client", "public-refresh");
+    when(refreshTokenRepository.findByTokenHash(token.tokenHash())).thenReturn(Optional.of(token));
+    endpoint.revoke("public-refresh", "public-client", null, null);
+    verify(refreshTokenRepository).revokeFamily(token.familyId(), RevocationReason.ADMIN);
+  }
+
+  @Test
+  void revocationRemainsEffectiveDuringAcceptedClockSkewWindow() {
+    when(clientAuthenticator.authenticate(any(), any(), any()))
+        .thenReturn(confidentialClient("owner-client"));
+    when(refreshTokenRepository.findByTokenHash(any())).thenReturn(Optional.empty());
+    when(jwtVerifier.verify(eq("jwt-skew"), any(), any(), eq(JwtType.ACCESS_TOKEN)))
+        .thenReturn(
+            new JWTClaimsSet.Builder()
+                .jwtID("jti-skew")
+                .claim("client_id", "owner-client")
+                .expirationTime(Date.from(NOW.minusSeconds(5)))
+                .build());
+    controller.revoke("jwt-skew", "owner-client", "secret", null);
+    verify(revocationStore).revoke("jti-skew", java.time.Duration.ofSeconds(25));
   }
 }

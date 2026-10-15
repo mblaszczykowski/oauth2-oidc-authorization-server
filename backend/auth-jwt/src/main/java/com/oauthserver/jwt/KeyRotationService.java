@@ -50,7 +50,7 @@ public final class KeyRotationService {
     for (SigningKey key : repository.findAllValidForVerification()) {
       if (key.status() == SigningKeyStatus.RETIRING
           && key.activeUntil() != null
-          && now.isAfter(key.activeUntil())) {
+          && !now.isBefore(key.activeUntil())) {
         repository.updateStatus(key.kid(), SigningKeyStatus.RETIRED, key.activeUntil());
 
         eventPublisher.publish(new AuthEvent.KeyRetired(key.kid(), now));

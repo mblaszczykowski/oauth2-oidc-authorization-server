@@ -3,10 +3,14 @@ import { signIn } from '../lib/auth'
 import { AUTH_SERVER, CLIENT_CONFIG } from '../lib/config'
 export function LoginPage({ returnTo }: { returnTo: string }) {
   const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
   const handleSignIn = () => {
+    if (busy) return
+    setBusy(true)
     setError(null)
     signIn(returnTo).catch((e: unknown) => {
       setError(`Could not start the login: ${String(e)}`)
+      setBusy(false)
     })
   }
   return (
@@ -27,11 +31,16 @@ export function LoginPage({ returnTo }: { returnTo: string }) {
         </p>
         <button
           onClick={handleSignIn}
+          disabled={busy}
           className="w-full rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-slate-700 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200"
         >
-          Sign in with MyAuth
+          {busy ? 'Starting sign-in…' : 'Sign in with MyAuth'}
         </button>
-        {error && <p className="mt-4 text-sm text-red-600 dark:text-red-400">{error}</p>}
+        {error && (
+          <p role="alert" className="mt-4 text-sm text-red-600 dark:text-red-400">
+            {error}
+          </p>
+        )}
         <p className="mt-6 text-xs text-slate-500 dark:text-slate-400">
           client_id <code>{CLIENT_CONFIG.clientId}</code> · scope <code>{CLIENT_CONFIG.scope}</code>
         </p>

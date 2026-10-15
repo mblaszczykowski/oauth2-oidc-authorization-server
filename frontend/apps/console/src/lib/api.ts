@@ -8,27 +8,32 @@ export class SessionExpiredError extends Error {
 function bearer(token: string): HeadersInit {
   return { Authorization: `Bearer ${token}` }
 }
-async function adminFetch(path: string): Promise<Response> {
+export async function adminFetch(path: string, signal?: AbortSignal): Promise<Response> {
   const token = await getAccessToken()
   if (!token) throw new SessionExpiredError()
-  const res = await fetch(`${AUTH_SERVER}${path}`, { headers: bearer(token) })
+  const res = await fetch(`${AUTH_SERVER}${path}`, {
+    headers: bearer(token),
+    signal: signal ?? AbortSignal.timeout(15000),
+  })
   if (res.status !== 401) return res
-  const renewed = await renewAccessToken()
+  const latest = await getAccessToken()
+  const renewed = latest && latest !== token ? latest : await renewAccessToken()
   if (!renewed) throw new SessionExpiredError()
-  const retry = await fetch(`${AUTH_SERVER}${path}`, { headers: bearer(renewed) })
+  const retry = await fetch(`${AUTH_SERVER}${path}`, {
+    headers: bearer(renewed),
+    signal: signal ?? AbortSignal.timeout(15000),
+  })
   if (retry.status === 401) {
     endSession()
     throw new SessionExpiredError()
   }
   return retry
 }
-async function getJson<T>(path: string): Promise<T> {
-  const res = await adminFetch(path)
+async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
+  const res = await adminFetch(path, signal)
+  if (res.status === 403) throw new Error('Access denied. Your account needs the admin scope and ADMIN role.')
   if (!res.ok) throw new Error(`GET ${path} -> ${res.status}`)
   return res.json()
-}
-export function adminEventsUrl(accessToken: string): string {
-  return `${AUTH_SERVER}/admin/events?access_token=${encodeURIComponent(accessToken)}`
 }
 export interface ClientView {
   clientId: string
@@ -46,11 +51,11 @@ export interface AuditEventEntry {
   metadata: Record<string, unknown>
   occurredAt: string
 }
-export function fetchClients(): Promise<ClientView[]> {
-  return getJson('/admin/clients')
+export function fetchClients(signal?: AbortSignal): Promise<ClientView[]> {
+  return getJson('/admin/clients', signal)
 }
-export function fetchAuditLog(limit = 50): Promise<AuditEventEntry[]> {
-  return getJson(`/admin/audit?limit=${limit}`)
+export function fetchAuditLog(limit = 50, signal?: AbortSignal): Promise<AuditEventEntry[]> {
+  return getJson(`/admin/audit?limit=${limit}`, signal)
 }
 export interface SigningKeyView {
   kid: string
@@ -62,6 +67,6 @@ export interface SigningKeyView {
   usableForSigning: boolean
   usableForVerification: boolean
 }
-export function fetchSigningKeys(): Promise<SigningKeyView[]> {
-  return getJson('/admin/signing-keys')
+export function fetchSigningKeys(signal?: AbortSignal): Promise<SigningKeyView[]> {
+  return getJson('/admin/signing-keys', signal)
 }

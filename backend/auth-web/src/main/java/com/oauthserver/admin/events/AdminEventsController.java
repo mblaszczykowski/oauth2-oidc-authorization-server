@@ -17,8 +17,10 @@ public class AdminEventsController {
   }
 
   @GetMapping(value = "/admin/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-  public ResponseEntity<SseEmitter> events() {
-    SseEmitter emitter = broadcaster.register();
+  public ResponseEntity<SseEmitter> events(
+      @org.springframework.web.bind.annotation.RequestHeader("Authorization")
+          String authorization) {
+    SseEmitter emitter = broadcaster.register(authorization);
     return emitter == null
         ? ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build()
         : ResponseEntity.ok(emitter);

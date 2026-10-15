@@ -12,7 +12,7 @@ class SseHeartbeatScheduler {
     this.broadcaster = broadcaster;
   }
 
-  @Scheduled(fixedDelayString = "PT30S")
+  @Scheduled(fixedDelayString = "PT5S")
   void sendHeartbeat() {
     broadcaster.heartbeat();
   }

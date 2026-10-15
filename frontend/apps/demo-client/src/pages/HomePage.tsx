@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { SessionGeneration } from '@oauth-server/shared/sessionGeneration'
+import { preserveAccessOnlySession } from '@oauth-server/shared/oauth'
 import { useTickingClock } from '@oauth-server/shared/useTickingClock'
 import {
   AUTH_SERVER,
@@ -16,6 +18,7 @@ import {
   loadTokens,
   saveTokens,
   stashPreviousRefreshToken,
+  storage,
 } from '../lib/storage'
 import { decodeJwt } from '../lib/jwt'
 type LogEntry = {
@@ -25,8 +28,10 @@ type LogEntry = {
 }
 export function HomePage() {
   const [tokens, setTokens] = useState<TokenSet | null>(() => loadTokens())
-  const [userInfo, setUserInfo] = useState<UserInfo | null>(null)
-  const [userInfoError, setUserInfoError] = useState<string | null>(null)
+  const [profile, setProfile] = useState<{ token: string; info?: UserInfo; error?: string } | null>(null)
+  const [status, setStatus] = useState<string | null>(null)
+  const generation = useRef(new SessionGeneration())
+  const operation = useRef(false)
   const [busy, setBusy] = useState(false)
   const [log, setLog] = useState<LogEntry[]>([])
   const appendLog = (kind: LogEntry['kind'], text: string) =>
@@ -34,15 +39,18 @@ export function HomePage() {
   useEffect(() => {
     if (!tokens) return
     let cancelled = false
-    setUserInfoError(null)
-    fetchUserInfo(tokens.access_token)
+    const subject = tokens.id_token ? decodeJwt(tokens.id_token)?.payload.sub : null
+    if (typeof subject !== 'string') return
+    fetchUserInfo(tokens.access_token, subject)
       .then((info) => {
-        if (!cancelled) setUserInfo(info)
+        if (!cancelled) setProfile({ token: tokens.access_token, info })
       })
       .catch((e: unknown) => {
         if (!cancelled) {
-          setUserInfo(null)
-          setUserInfoError(e instanceof OAuthApiError ? `${e.code}: ${e.message}` : String(e))
+          setProfile({
+            token: tokens.access_token,
+            error: e instanceof OAuthApiError ? `${e.code}: ${e.message}` : String(e),
+          })
         }
       })
     return () => {
@@ -50,44 +58,79 @@ export function HomePage() {
     }
   }, [tokens])
   async function handleLogin() {
+    if (operation.current) return
+    operation.current = true
+    const requestGeneration = generation.current.invalidate()
+    setBusy(true)
+    setStatus(null)
     try {
       appendLog('info', 'Redirecting to /authorize (with a code_challenge generated in the browser)…')
-      window.location.href = await buildAuthorizeUrl()
+      const url = await buildAuthorizeUrl(() => generation.current.isCurrent(requestGeneration))
+      if (generation.current.isCurrent(requestGeneration)) window.location.href = url
     } catch (e) {
-      appendLog('error', `Failed to build the PKCE request: ${String(e)}`)
+      setStatus(`Could not start sign-in: ${String(e)}`)
+    } finally {
+      operation.current = false
+      setBusy(false)
     }
   }
   async function handleRefresh() {
-    if (!tokens?.refresh_token) return
+    if (!tokens?.refresh_token || operation.current) return
+    operation.current = true
+    const requestGeneration = generation.current.current()
     setBusy(true)
     try {
       appendLog('info', 'POST /token (grant_type=refresh_token) — rotating…')
       const previous = tokens.refresh_token
-      const next = await refreshTokens(previous)
+      preserveAccessOnlySession(storage, tokens)
+      const next = await refreshTokens(previous, tokens)
+      if (!generation.current.isCurrent(requestGeneration)) return
       stashPreviousRefreshToken(previous)
       saveTokens(next)
       setTokens(next)
       appendLog('success', 'New access_token + new refresh_token. The old refresh_token is now ROTATED.')
     } catch (e) {
-      appendLog('error', e instanceof OAuthApiError ? `${e.code}: ${e.message}` : String(e))
+      if (!generation.current.isCurrent(requestGeneration)) return
+      if (e instanceof OAuthApiError && e.code === 'invalid_grant') {
+        generation.current.invalidate()
+        clearTokens()
+        setTokens(null)
+        operation.current = false
+        setBusy(false)
+        setStatus('This session can no longer be refreshed. Sign in again.')
+      } else {
+        setTokens(preserveAccessOnlySession(storage, tokens))
+        appendLog(
+          'error',
+          `${e instanceof OAuthApiError ? `${e.code}: ${e.message}` : String(e)}. The refresh outcome could not be confirmed. Its refresh token was discarded; sign out and sign in again.`,
+        )
+      }
     } finally {
-      setBusy(false)
+      if (generation.current.isCurrent(requestGeneration)) {
+        operation.current = false
+        setBusy(false)
+      }
     }
   }
   async function handleSimulateTheft() {
+    if (operation.current) return
     const stale = loadPreviousRefreshToken()
     if (!stale) {
       appendLog('info', 'No "old" refresh token yet — click "Refresh token" first.')
       return
     }
+    operation.current = true
+    const requestGeneration = generation.current.current()
     setBusy(true)
     try {
       appendLog('danger', 'Reusing an ALREADY-ROTATED refresh token (attack simulation)…')
-      const result = await refreshTokens(stale)
+      const result = await refreshTokens(stale, tokens ?? undefined)
+      if (!generation.current.isCurrent(requestGeneration)) return
       saveTokens(result)
       setTokens(result)
       appendLog('error', 'This should never succeed! Report an implementation bug.')
     } catch (e) {
+      if (!generation.current.isCurrent(requestGeneration)) return
       if (e instanceof OAuthApiError) {
         appendLog(
           'danger',
@@ -99,35 +142,37 @@ export function HomePage() {
         appendLog('error', String(e))
       }
     } finally {
-      setBusy(false)
+      if (generation.current.isCurrent(requestGeneration)) {
+        operation.current = false
+        setBusy(false)
+      }
     }
   }
   async function handleLogout() {
-    let revoked = true
-    if (tokens) {
-      appendLog('info', 'POST /token/revoke — revoking the refresh token AND the access token…')
-      const results = await revokeSession(tokens)
-      revoked = results.every((r) => r.status === 'fulfilled')
-    }
+    const current = tokens
+    const requestGeneration = generation.current.invalidate()
     clearTokens()
     setTokens(null)
-    setUserInfo(null)
-    setUserInfoError(null)
-    appendLog(
-      revoked ? 'success' : 'error',
-      revoked
-        ? 'Logged out locally and server-side (both tokens revoked).'
-        : 'Logged out locally, but server-side revocation of at least one token failed — it remains valid until it expires naturally.',
+    setProfile(null)
+    operation.current = false
+    setBusy(false)
+    setStatus('Signed out locally. Confirming token revocation…')
+    const results = current ? await revokeSession(current) : []
+    if (!generation.current.isCurrent(requestGeneration)) return
+    setStatus(
+      results.every((result) => result.status === 'fulfilled')
+        ? 'Signed out. Both tokens were revoked.'
+        : 'Signed out locally. Token revocation could not be confirmed; outstanding tokens may remain valid until expiry.',
     )
   }
   if (!tokens) {
-    return <LoggedOutView onLogin={handleLogin} />
+    return <LoggedOutView onLogin={handleLogin} busy={busy} status={status} />
   }
   return (
     <LoggedInView
       tokens={tokens}
-      userInfo={userInfo}
-      userInfoError={userInfoError}
+      userInfo={profile?.token === tokens.access_token ? (profile.info ?? null) : null}
+      userInfoError={profile?.token === tokens.access_token ? (profile.error ?? null) : null}
       busy={busy}
       log={log}
       onRefresh={handleRefresh}
@@ -136,7 +181,7 @@ export function HomePage() {
     />
   )
 }
-function LoggedOutView({ onLogin }: { onLogin: () => void }) {
+function LoggedOutView({ onLogin, busy, status }: { onLogin: () => void; busy: boolean; status: string | null }) {
   return (
     <div className="flex min-h-screen flex-col items-center justify-center gap-8 p-6">
       <div className="flex items-center gap-3">
@@ -153,10 +198,16 @@ function LoggedOutView({ onLogin }: { onLogin: () => void }) {
         </p>
         <button
           onClick={onLogin}
+          disabled={busy}
           className="w-full rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-slate-700 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200"
         >
-          Log in with MyAuth
+          {busy ? 'Starting sign-in…' : 'Log in with MyAuth'}
         </button>
+        {status && (
+          <p role="status" className="mt-4 text-sm">
+            {status}
+          </p>
+        )}
       </div>
       <a
         href={`${AUTH_SERVER}/.well-known/openid-configuration`}
@@ -232,9 +283,14 @@ function LoggedInView({
 
       <section className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
         <h2 className="mb-3 text-sm font-medium text-slate-500 dark:text-slate-400">Token lifecycle</h2>
+        {!tokens.refresh_token && (
+          <p role="status" className="mb-3 text-sm">
+            Refresh is unavailable. Sign out and sign in again to start a new session.
+          </p>
+        )}
         <div className="flex flex-wrap gap-3">
           <button
-            disabled={busy}
+            disabled={busy || !tokens.refresh_token}
             onClick={onRefresh}
             className="rounded-lg bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
           >
@@ -256,7 +312,7 @@ function LoggedInView({
 
       <section className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
         <h2 className="mb-3 text-sm font-medium text-slate-500 dark:text-slate-400">Event log</h2>
-        <ul className="space-y-1.5 font-mono text-xs">
+        <ul aria-live="polite" aria-relevant="additions" className="space-y-1.5 font-mono text-xs">
           {log.length === 0 && <li className="text-slate-500 dark:text-slate-400">No events yet.</li>}
           {log.map((entry, i) => (
             <li
@@ -285,14 +341,19 @@ function TokenInspectorSection({ tokens }: { tokens: TokenSet }) {
   const [open, setOpen] = useState(false)
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
-      <button onClick={() => setOpen((o) => !o)} className="flex w-full items-center justify-between text-left">
+      <button
+        aria-expanded={open}
+        aria-controls="raw-token-content"
+        onClick={() => setOpen((o) => !o)}
+        className="flex w-full items-center justify-between text-left"
+      >
         <h2 className="text-sm font-medium text-slate-500 dark:text-slate-400">
           Raw tokens (paste into the JWT Inspector)
         </h2>
         <span className="text-slate-500 dark:text-slate-400">{open ? '−' : '+'}</span>
       </button>
       {open && (
-        <div className="mt-4 space-y-3">
+        <div id="raw-token-content" className="mt-4 space-y-3">
           <TokenBlock label="access_token" value={tokens.access_token} />
           {tokens.id_token && <TokenBlock label="id_token" value={tokens.id_token} />}
           {tokens.refresh_token && (
@@ -305,24 +366,27 @@ function TokenInspectorSection({ tokens }: { tokens: TokenSet }) {
 }
 function TokenBlock({ label, value }: { label: string; value: string }) {
   const [copied, setCopied] = useState(false)
+  const [copyError, setCopyError] = useState(false)
   const decoded = decodeJwt(value)
   return (
     <div>
       <div className="mb-1 flex items-center justify-between">
         <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{label}</span>
         <button
+          aria-label={`Copy ${label}`}
           onClick={() => {
+            setCopyError(false)
             navigator.clipboard
               .writeText(value)
               .then(() => {
                 setCopied(true)
                 setTimeout(() => setCopied(false), 1200)
               })
-              .catch(() => undefined)
+              .catch(() => setCopyError(true))
           }}
           className="text-xs text-indigo-600 hover:underline dark:text-indigo-400"
         >
-          {copied ? 'copied ✓' : 'copy'}
+          {copyError ? 'Copy failed' : copied ? 'copied ✓' : 'copy'}
         </button>
       </div>
       <code className="block max-h-16 overflow-y-auto break-all rounded-lg bg-slate-100 p-2 text-[10px] leading-relaxed dark:bg-slate-800">

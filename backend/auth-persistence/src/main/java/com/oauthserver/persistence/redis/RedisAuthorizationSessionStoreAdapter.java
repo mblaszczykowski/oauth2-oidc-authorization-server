@@ -7,6 +7,7 @@ import com.oauthserver.core.util.Scopes;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -37,6 +38,8 @@ public class RedisAuthorizationSessionStoreAdapter implements AuthorizationSessi
     fields.put("codeChallenge", session.codeChallenge());
     fields.put("codeChallengeMethod", session.codeChallengeMethod().name());
     putIfNotNull(fields, "nonce", session.nonce());
+    putIfNotNull(fields, "browserBindingHash", session.browserBindingHash());
+    fields.put("forceConsent", Boolean.toString(session.forceConsent()));
     putIfNotNull(fields, "userId", session.userId() != null ? session.userId().toString() : null);
     putIfNotNull(
         fields,
@@ -65,6 +68,32 @@ public class RedisAuthorizationSessionStoreAdapter implements AuthorizationSessi
   @SuppressWarnings("unchecked")
   public Optional<AuthorizationSession> findById(String id) {
     Map<Object, Object> raw = redisTemplate.opsForHash().entries(KEY_PREFIX + id);
+    return toDomain(id, raw);
+  }
+
+  @Override
+  public Optional<AuthorizationSession> consumeById(String id) {
+    List<Object> results =
+        redisTemplate.execute(
+            new SessionCallback<List<Object>>() {
+              @Override
+              @SuppressWarnings("unchecked")
+              public <K, V> List<Object> execute(RedisOperations<K, V> operations) {
+                RedisOperations<String, String> ops = (RedisOperations<String, String>) operations;
+                ops.multi();
+                ops.opsForHash().entries(KEY_PREFIX + id);
+                ops.delete(KEY_PREFIX + id);
+                return ops.exec();
+              }
+            });
+    if (results == null || results.isEmpty() || !(results.getFirst() instanceof Map<?, ?> raw)) {
+      return Optional.empty();
+    }
+    return toDomain(id, raw);
+  }
+
+  @SuppressWarnings("unchecked")
+  private static Optional<AuthorizationSession> toDomain(String id, Map<?, ?> raw) {
     if (raw.isEmpty()) {
       return Optional.empty();
     }
@@ -84,7 +113,9 @@ public class RedisAuthorizationSessionStoreAdapter implements AuthorizationSessi
             userId != null ? UUID.fromString(userId) : null,
             authenticatedAt != null ? Instant.parse(authenticatedAt) : null,
             Instant.parse(fields.get("createdAt")),
-            Instant.parse(fields.get("expiresAt"))));
+            Instant.parse(fields.get("expiresAt")),
+            fields.get("browserBindingHash"),
+            Boolean.parseBoolean(fields.getOrDefault("forceConsent", "false"))));
   }
 
   @Override

@@ -1,20 +1,26 @@
 package com.oauthserver.web.authorize;
 
+import com.oauthserver.core.crypto.Hashes;
+import com.oauthserver.core.exception.OAuthErrorCode;
 import com.oauthserver.core.exception.OAuthException;
 import com.oauthserver.flows.authorize.AuthorizationRequestService;
 import com.oauthserver.pipeline.AuthorizeRequestContext;
 import com.oauthserver.pipeline.AuthorizeRequestHandler;
+import com.oauthserver.web.security.AuthorizationBrowserBinding;
 import com.oauthserver.web.view.RedirectResponses;
 import com.oauthserver.web.view.SimplePage;
 import java.net.URI;
+import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -24,17 +30,52 @@ public class AuthorizeController {
   private final AuthorizeRequestHandler pipeline;
   private final AuthorizationRequestService authorizationRequestService;
   private final String issuer;
+  private final Duration bindingCookieTtl;
 
+  @org.springframework.beans.factory.annotation.Autowired
   public AuthorizeController(
       AuthorizeRequestHandler pipeline,
       AuthorizationRequestService authorizationRequestService,
-      @Value("${oauth.issuer}") String issuer) {
+      @org.springframework.beans.factory.annotation.Qualifier("oauthIssuer") String issuer,
+      @Value("${oauth.authorization-session-ttl}") Duration bindingCookieTtl) {
     this.pipeline = pipeline;
     this.authorizationRequestService = authorizationRequestService;
     this.issuer = issuer;
+    this.bindingCookieTtl = bindingCookieTtl;
   }
 
-  @GetMapping("/authorize")
+  public AuthorizeController(
+      AuthorizeRequestHandler pipeline, AuthorizationRequestService service, String issuer) {
+    this(pipeline, service, issuer, Duration.ofMinutes(10));
+  }
+
+  public ResponseEntity<?> authorize(
+      String clientId,
+      String redirectUri,
+      String responseType,
+      String scope,
+      String state,
+      String challenge,
+      String method,
+      String nonce,
+      String accept) {
+    return authorize(
+        clientId,
+        redirectUri,
+        responseType,
+        scope,
+        state,
+        challenge,
+        method,
+        nonce,
+        accept,
+        null,
+        null);
+  }
+
+  @RequestMapping(
+      value = "/authorize",
+      method = {RequestMethod.GET, RequestMethod.POST})
   public ResponseEntity<?> authorize(
       @RequestParam(value = "client_id", required = false) String clientId,
       @RequestParam(value = "redirect_uri", required = false) String redirectUri,
@@ -44,7 +85,9 @@ public class AuthorizeController {
       @RequestParam(value = "code_challenge", required = false) String codeChallenge,
       @RequestParam(value = "code_challenge_method", required = false) String codeChallengeMethod,
       @RequestParam(value = "nonce", required = false) String nonce,
-      @RequestHeader(value = "Accept", required = false) String accept) {
+      @RequestHeader(value = "Accept", required = false) String accept,
+      @RequestParam(value = "prompt", required = false) String prompt,
+      @RequestParam(value = "response_mode", required = false) String responseMode) {
 
     AuthorizeRequestContext context =
         new AuthorizeRequestContext(
@@ -59,6 +102,21 @@ public class AuthorizeController {
 
     try {
       pipeline.handle(context);
+      Set<String> prompts =
+          prompt == null || prompt.isBlank()
+              ? Set.of()
+              : Set.copyOf(java.util.Arrays.asList(prompt.trim().split(" +")));
+      if ((prompts.contains("none") && prompts.size() > 1)
+          || !Set.of("none", "login", "consent", "select_account").containsAll(prompts)) {
+        throw new OAuthException(OAuthErrorCode.INVALID_REQUEST, "Invalid prompt value", true);
+      }
+      if (responseMode != null && !"query".equals(responseMode)) {
+        throw new OAuthException(OAuthErrorCode.INVALID_REQUEST, "Unsupported response_mode", true);
+      }
+      if (prompts.contains("none")) {
+        return RedirectResponses.authorizationResponse(
+            issuer, context.redirectUri(), "error", "login_required", "state", state);
+      }
     } catch (OAuthException e) {
       if (!e.isRedirectable()) {
         return nonRedirectableError(e, accept);
@@ -73,6 +131,7 @@ public class AuthorizeController {
       return RedirectResponses.authorizationResponse(issuer, context.redirectUri(), params);
     }
 
+    String browserSecret = Hashes.randomToken();
     String sessionId =
         authorizationRequestService.startSession(
             context.clientId(),
@@ -81,9 +140,14 @@ public class AuthorizeController {
             context.state(),
             context.codeChallenge(),
             context.codeChallengeMethod(),
-            context.nonce());
+            context.nonce(),
+            Hashes.sha256Hex(browserSecret),
+            prompt != null && java.util.Arrays.asList(prompt.split(" +")).contains("consent"));
 
     return ResponseEntity.status(HttpStatus.FOUND)
+        .header(
+            org.springframework.http.HttpHeaders.SET_COOKIE,
+            AuthorizationBrowserBinding.cookie(sessionId, browserSecret, bindingCookieTtl))
         .location(URI.create("/login?session=" + sessionId))
         .build();
   }

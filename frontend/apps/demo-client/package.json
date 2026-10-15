@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "lint": "oxlint --max-warnings=0",
+    "lint": "oxlint --max-warnings=0 src vite.config.ts",
     "preview": "vite preview",
     "test": "vitest run"
   },
@@ -25,6 +25,6 @@
     "tailwindcss": "^4.3.3",
     "typescript": "~6.0.2",
     "vite": "^8.2.0",
-    "vitest": "^3.2.4"
+    "vitest": "^4.1.11"
   }
 }

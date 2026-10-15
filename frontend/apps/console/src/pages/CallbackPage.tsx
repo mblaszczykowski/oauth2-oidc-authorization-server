@@ -12,7 +12,9 @@ export function CallbackPage() {
       <div className="flex min-h-screen items-center justify-center p-6">
         <div className="max-w-md rounded-xl border border-red-200 bg-red-50 p-6 text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200">
           <h1 className="mb-2 font-semibold">Sign-in failed</h1>
-          <p className="text-sm">{error}</p>
+          <p role="alert" className="text-sm">
+            {error}
+          </p>
           <a href="/dashboard" className="mt-4 inline-block text-sm underline underline-offset-2">
             ← Back to the console
           </a>
@@ -22,7 +24,9 @@ export function CallbackPage() {
   }
   return (
     <div className="flex min-h-screen items-center justify-center">
-      <p className="animate-pulse text-slate-500 dark:text-slate-400">Finishing sign-in…</p>
+      <p role="status" className="motion-safe:animate-pulse text-slate-500 dark:text-slate-400">
+        Finishing sign-in…
+      </p>
     </div>
   )
 }

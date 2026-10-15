@@ -16,6 +16,10 @@ public record Client(
     Instant updatedAt) {
 
   public Client {
+    if (allowedScopes.stream()
+        .anyMatch(scope -> !com.oauthserver.core.util.Scopes.isValidToken(scope))) {
+      throw new IllegalArgumentException("Invalid scope token");
+    }
     redirectUris = Set.copyOf(redirectUris);
     allowedGrantTypes = Set.copyOf(allowedGrantTypes);
     allowedScopes = Set.copyOf(allowedScopes);

@@ -9,14 +9,26 @@ export interface OAuthCallbackOptions {
 export function useOAuthCallback({ config, storage, onSuccess }: OAuthCallbackOptions): string | null {
   const [error, setError] = useState<string | null>(null)
   const exchangeStarted = useRef(false)
+  const mounted = useRef(false)
   useEffect(() => {
-    if (exchangeStarted.current) return
+    mounted.current = true
+    if (exchangeStarted.current)
+      return () => {
+        mounted.current = false
+      }
     exchangeStarted.current = true
     const params = new URLSearchParams(window.location.search)
     window.history.replaceState(null, '', window.location.pathname)
-    completeAuthorization(config, storage, params)
-      .then(onSuccess)
-      .catch((e: unknown) => setError(describeOAuthError(e)))
+    completeAuthorization(config, storage, params, () => mounted.current)
+      .then((tokens) => {
+        if (mounted.current) onSuccess(tokens)
+      })
+      .catch((e: unknown) => {
+        if (mounted.current) setError(describeOAuthError(e))
+      })
+    return () => {
+      mounted.current = false
+    }
   }, [])
   return error
 }

@@ -52,7 +52,9 @@ public class DeviceCodeFlow extends AbstractTokenFlow<DeviceCodeFlowContext, Use
     if (deviceCode == null || deviceCode.isBlank()) {
       throw new OAuthException(OAuthErrorCode.INVALID_REQUEST, "device_code is required");
     }
-    Client client = clientAuthenticator.authenticate(request.clientId(), request.clientSecret());
+    Client client =
+        clientAuthenticator.authenticate(
+            request.clientId(), request.clientSecret(), request.authMethod());
     if (!client.supportsGrantType(GrantType.DEVICE_CODE)) {
       throw new OAuthException(
           OAuthErrorCode.UNAUTHORIZED_CLIENT, "Client does not have the device_code grant");

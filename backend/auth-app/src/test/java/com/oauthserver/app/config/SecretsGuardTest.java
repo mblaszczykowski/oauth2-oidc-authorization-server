@@ -31,7 +31,9 @@ class SecretsGuardTest {
     when(environment.matchesProfiles("demo")).thenReturn(false);
     SecretsGuard guard =
         new SecretsGuard(
-            properties("a-real-operator-supplied-pepper", "a-real-operator-supplied-kek"),
+            properties(
+                "dGVzdC1wZXBwZXItMzItYnl0ZXMtbG9uZy0wMTIzNDU=",
+                "dGVzdC1rZWstdGhpcnR5LXR3by1ieXRlcy0wMTIzNDU="),
             environment);
 
     assertThatCode(guard::afterPropertiesSet).doesNotThrowAnyException();
@@ -44,6 +46,22 @@ class SecretsGuardTest {
     SecretsGuard guard = new SecretsGuard(properties(DEFAULT_PEPPER, DEFAULT_KEK), environment);
 
     assertThatCode(guard::afterPropertiesSet).doesNotThrowAnyException();
+  }
+
+  @Test
+  void rejectsShortOrSharedKeysOutsideDemo() {
+    Environment environment = mock(Environment.class);
+    when(environment.matchesProfiles("demo")).thenReturn(false);
+    assertThatThrownBy(
+            () ->
+                new SecretsGuard(properties("short", DEFAULT_KEK), environment)
+                    .afterPropertiesSet())
+        .isInstanceOf(IllegalStateException.class);
+    String key = "dGVzdC1wZXBwZXItMzItYnl0ZXMtbG9uZy0wMTIzNDU=";
+    assertThatThrownBy(
+            () -> new SecretsGuard(properties(key, key), environment).afterPropertiesSet())
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("must be different");
   }
 
   private static OAuthProperties properties(

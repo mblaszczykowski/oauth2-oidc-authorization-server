@@ -9,7 +9,7 @@ services:
       # Deliberately non-standard host port — 5432/5433 collided with native Postgres
       # instances on this dev machine (localhost resolved to ::1, hitting a completely
       # different process than the container). 55432 minimizes the risk of that collision.
-      - "55432:5432"
+      - "127.0.0.1:55432:5432"
     volumes:
       - oauth-postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -21,8 +21,11 @@ services:
 
   valkey:
     image: valkey/valkey:8-alpine
+    command: ["valkey-server", "--appendonly", "yes", "--appendfsync", "always"]
     ports:
-      - "56379:6379"
+      - "127.0.0.1:56379:6379"
+    volumes:
+      - oauth-valkey-data:/data
     healthcheck:
       test: ["CMD", "valkey-cli", "ping"]
       interval: 5s
@@ -48,12 +51,17 @@ services:
       DB_PASSWORD: oauth_server
       REDIS_HOST: valkey
       REDIS_PORT: 6379
-      OAUTH_ISSUER: http://localhost:8080
-      CONSOLE_ORIGIN: http://localhost:5173
+      OAUTH_ISSUER: ${OAUTH_ISSUER:-http://localhost:8080}
+      CONSOLE_ORIGIN: ${CONSOLE_ORIGIN:-http://localhost:5173}
+      MANAGEMENT_ADDRESS: 0.0.0.0
+      MANAGEMENT_PORT: 8081
+      OAUTH_RATE_LIMIT_CAPACITY_MULTIPLIER: ${OAUTH_RATE_LIMIT_CAPACITY_MULTIPLIER:-1}
       DEMO_DATA_ENABLED: "true"
       # The demo profile allows the repo's default secrets; outside it, SecretsGuard blocks startup.
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:8081:8081"
 
 volumes:
   oauth-postgres-data:
+  oauth-valkey-data:

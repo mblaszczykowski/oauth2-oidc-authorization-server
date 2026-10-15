@@ -49,7 +49,7 @@ public final class RefreshTokenIssuer {
             now,
             now,
             authTime,
-            now.plus(idleTtl),
+            now.plus(idleTtl.compareTo(absoluteTtl) <= 0 ? idleTtl : absoluteTtl),
             false,
             null);
     repository.save(token);
@@ -58,6 +58,11 @@ public final class RefreshTokenIssuer {
 
   IssuedRefreshToken rotate(RefreshToken current, Set<String> scope) {
     Instant now = clock.instant();
+    if (isFamilyExpired(current, now)) {
+      throw new com.oauthserver.core.exception.OAuthException(
+          com.oauthserver.core.exception.OAuthErrorCode.INVALID_GRANT,
+          "The refresh token family has expired");
+    }
     repository.markRevoked(current.id(), RevocationReason.ROTATED);
 
     Instant absoluteCap = current.familyIssuedAt().plus(absoluteTtl);
@@ -83,5 +88,9 @@ public final class RefreshTokenIssuer {
             null);
     repository.save(next);
     return new IssuedRefreshToken(raw, next);
+  }
+
+  boolean isFamilyExpired(RefreshToken token, Instant now) {
+    return !now.isBefore(token.familyIssuedAt().plus(absoluteTtl));
   }
 }

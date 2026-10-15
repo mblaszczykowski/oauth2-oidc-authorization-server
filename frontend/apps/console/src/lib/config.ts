@@ -1,4 +1,4 @@
-import type { OAuthClientConfig } from '@oauth-server/shared/oauth'
+import { type OAuthClientConfig } from '@oauth-server/shared/oauth'
 import { createSessionTokenStorage } from '@oauth-server/shared/storage'
 export const AUTH_SERVER: string = import.meta.env.VITE_AUTH_SERVER ?? 'http://localhost:8080'
 export const CLIENT_CONFIG: OAuthClientConfig = {

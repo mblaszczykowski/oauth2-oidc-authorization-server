@@ -27,7 +27,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @ActiveProfiles("demo")
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = "oauth.demo-data-enabled=true")
+    properties = {"oauth.demo-data-enabled=true", "management.server.port=0"})
 class AdminAccessIT {
 
   private static final String CONSOLE_CLIENT = "console-client";
@@ -135,19 +135,20 @@ class AdminAccessIT {
 
     String session = location(authorize).replaceAll(".*session=", "");
 
-    HttpResponse<String> loginPage = get("/login?session=" + session, null);
-    Browser browser = new Browser(loginPage);
+    Browser browser = new Browser(authorize);
+    browser.get("/login?session=" + session);
     HttpResponse<String> loggedIn =
         browser.post(
             "/login", "session=" + session + "&username=" + username + "&password=" + password);
     assertThat(loggedIn.statusCode()).as("login body: %s", loggedIn.body()).isEqualTo(302);
 
-    HttpResponse<String> consentPage = get("/consent?session=" + session, null);
+    session = location(loggedIn).replaceAll(".*session=", "");
+    HttpResponse<String> consentPage = browser.get("/consent?session=" + session);
 
     HttpResponse<String> approved =
         consentPage.statusCode() == 302
             ? consentPage
-            : new Browser(consentPage).post("/consent", "session=" + session + "&approved=true");
+            : browser.post("/consent", "session=" + session + "&approved=true");
     assertThat(approved.statusCode()).isEqualTo(302);
 
     Matcher code = CODE_PARAM.matcher(location(approved));
@@ -176,30 +177,48 @@ class AdminAccessIT {
   }
 
   private final class Browser {
+    private String csrfToken;
+    private final java.util.Map<String, String> cookies = new java.util.LinkedHashMap<>();
 
-    private final String csrfToken;
-    private final String cookies;
+    private Browser(HttpResponse<String> response) {
+      update(response);
+    }
 
-    private Browser(HttpResponse<String> page) {
-      Matcher matcher = CSRF_FIELD.matcher(page.body());
-      assertThat(matcher.find()).as("no CSRF field in the rendered form").isTrue();
-      this.csrfToken = matcher.group(1);
-      this.cookies =
-          page.headers().allValues("set-cookie").stream()
-              .map(header -> header.split(";", 2)[0])
-              .reduce((a, b) -> a + "; " + b)
-              .orElse("");
+    private void update(HttpResponse<String> response) {
+      Matcher matcher = CSRF_FIELD.matcher(response.body());
+      if (matcher.find()) csrfToken = matcher.group(1);
+      for (String header : response.headers().allValues("set-cookie")) {
+        String[] pair = header.split(";", 2)[0].split("=", 2);
+        if (header.toLowerCase().contains("max-age=0")) cookies.remove(pair[0]);
+        else cookies.put(pair[0], pair.length > 1 ? pair[1] : "");
+      }
+    }
+
+    private String cookieHeader() {
+      return cookies.entrySet().stream()
+          .map(entry -> entry.getKey() + "=" + entry.getValue())
+          .collect(java.util.stream.Collectors.joining("; "));
+    }
+
+    private HttpResponse<String> get(String path) throws Exception {
+      HttpResponse<String> response =
+          send(request(path).header("Cookie", cookieHeader()).GET().build());
+      update(response);
+      return response;
     }
 
     private HttpResponse<String> post(String path, String body) throws Exception {
-      return send(
-          request(path)
-              .header("Content-Type", "application/x-www-form-urlencoded")
-              .header("Cookie", cookies)
-              .POST(
-                  HttpRequest.BodyPublishers.ofString(
-                      body + "&_csrf=" + URLEncoder.encode(csrfToken, StandardCharsets.UTF_8)))
-              .build());
+      HttpResponse<String> response =
+          send(
+              request(path)
+                  .header("Content-Type", "application/x-www-form-urlencoded")
+                  .header("Cookie", cookieHeader())
+                  .POST(
+                      HttpRequest.BodyPublishers.ofString(
+                          body + "&_csrf=" + URLEncoder.encode(csrfToken, StandardCharsets.UTF_8)))
+                  .build());
+      update(response);
+      return response;
     }
   }
 

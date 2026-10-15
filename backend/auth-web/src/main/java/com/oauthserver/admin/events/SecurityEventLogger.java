@@ -20,6 +20,13 @@ public class SecurityEventLogger {
     }
   }
 
+  static String safe(String value) {
+    if (value == null) return "";
+    return value
+        .replaceAll("[\\p{Cntrl}\\p{Zl}\\p{Zp}]", "_")
+        .substring(0, Math.min(value.length(), 255));
+  }
+
   private void write(AuthEvent event) {
     switch (event) {
       case AuthEvent.ReuseDetected e ->
@@ -37,7 +44,8 @@ public class SecurityEventLogger {
               e.userId(),
               e.tokenType(),
               e.reason());
-      case AuthEvent.LoginFailed e -> log.warn("event={} username={}", e.type(), e.username());
+      case AuthEvent.LoginFailed e ->
+          log.warn("event={} username={}", e.type(), safe(e.username()));
       case AuthEvent.KeyRotated e ->
           log.info("event={} newKid={} previousKid={}", e.type(), e.newKid(), e.previousKid());
       case AuthEvent.KeyRetired e -> log.info("event={} kid={}", e.type(), e.kid());
@@ -50,7 +58,7 @@ public class SecurityEventLogger {
               e.grantType(),
               e.jti());
       case AuthEvent.LoginSucceeded e ->
-          log.info("event={} username={} userId={}", e.type(), e.username(), e.userId());
+          log.info("event={} username={} userId={}", e.type(), safe(e.username()), e.userId());
       case AuthEvent.ConsentGranted e ->
           log.info("event={} clientId={} userId={}", e.type(), e.clientId(), e.userId());
     }

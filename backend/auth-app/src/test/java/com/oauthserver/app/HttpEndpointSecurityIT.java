@@ -20,7 +20,9 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 @Testcontainers
 @ActiveProfiles("demo")
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(
+    webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+    properties = "management.server.port=0")
 class HttpEndpointSecurityIT {
 
   @Container @ServiceConnection
@@ -96,6 +98,17 @@ class HttpEndpointSecurityIT {
   void discoveryIsServedAtBothWellKnownPaths() throws Exception {
     assertThat(get("/.well-known/openid-configuration").statusCode()).isEqualTo(200);
     assertThat(get("/.well-known/oauth-authorization-server").statusCode()).isEqualTo(200);
+  }
+
+  @Test
+  void authorizationFormPostReachesProtocolValidationWithoutCsrfCookie() throws Exception {
+    HttpResponse<String> response =
+        send(
+            request("/authorize")
+                .header("Content-Type", "application/x-www-form-urlencoded")
+                .POST(HttpRequest.BodyPublishers.ofString("response_type=code"))
+                .build());
+    assertThat(response.statusCode()).isEqualTo(400);
   }
 
   private HttpResponse<String> get(String path) throws IOException, InterruptedException {

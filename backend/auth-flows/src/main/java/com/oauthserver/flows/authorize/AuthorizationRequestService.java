@@ -3,6 +3,8 @@ package com.oauthserver.flows.authorize;
 import com.oauthserver.core.crypto.Hashes;
 import com.oauthserver.core.event.AuthEvent;
 import com.oauthserver.core.event.AuthEventPublisher;
+import com.oauthserver.core.exception.OAuthErrorCode;
+import com.oauthserver.core.exception.OAuthException;
 import com.oauthserver.core.model.AuthorizationSession;
 import com.oauthserver.core.model.Client;
 import com.oauthserver.core.model.CodeChallengeMethod;
@@ -71,6 +73,48 @@ public final class AuthorizationRequestService {
       String codeChallenge,
       CodeChallengeMethod codeChallengeMethod,
       String nonce) {
+    return startSession(
+        clientId,
+        redirectUri,
+        requestedScope,
+        state,
+        codeChallenge,
+        codeChallengeMethod,
+        nonce,
+        null);
+  }
+
+  public String startSession(
+      String clientId,
+      String redirectUri,
+      Set<String> requestedScope,
+      String state,
+      String codeChallenge,
+      CodeChallengeMethod codeChallengeMethod,
+      String nonce,
+      String browserBindingHash) {
+    return startSession(
+        clientId,
+        redirectUri,
+        requestedScope,
+        state,
+        codeChallenge,
+        codeChallengeMethod,
+        nonce,
+        browserBindingHash,
+        false);
+  }
+
+  public String startSession(
+      String clientId,
+      String redirectUri,
+      Set<String> requestedScope,
+      String state,
+      String codeChallenge,
+      CodeChallengeMethod codeChallengeMethod,
+      String nonce,
+      String browserBindingHash,
+      boolean forceConsent) {
     Instant now = clock.instant();
     AuthorizationSession session =
         new AuthorizationSession(
@@ -85,13 +129,17 @@ public final class AuthorizationRequestService {
             null,
             null,
             now,
-            now.plus(sessionTtl));
+            now.plus(sessionTtl),
+            browserBindingHash,
+            forceConsent);
     sessionStore.save(session, sessionTtl);
     return session.id();
   }
 
   public Optional<AuthorizationSession> findSession(String sessionId) {
-    return sessionStore.findById(sessionId);
+    return sessionStore
+        .findById(sessionId)
+        .filter(session -> clock.instant().isBefore(session.expiresAt()));
   }
 
   public Optional<Client> findClient(AuthorizationSession session) {
@@ -114,9 +162,12 @@ public final class AuthorizationRequestService {
       return new LoginOutcome.InvalidCredentials();
     }
 
+    consumeSession(session, false);
     loginAttemptStore.reset(username);
     AuthorizationSession authenticated =
-        session.withAuthenticatedUser(user.get().id(), clock.instant());
+        session
+            .withAuthenticatedUser(user.get().id(), clock.instant())
+            .withId(Hashes.randomToken());
     sessionStore.save(authenticated, remainingTtl(authenticated));
     eventPublisher.publish(
         new AuthEvent.LoginSucceeded(username, user.get().id(), clock.instant()));
@@ -129,6 +180,9 @@ public final class AuthorizationRequestService {
   }
 
   public boolean hasRememberedConsent(AuthorizationSession session) {
+    if (session.forceConsent()) {
+      return false;
+    }
     return consentRepository
         .findByUserAndClient(session.userId(), session.clientId())
         .filter(consent -> consent.covers(session.requestedScope(), clock.instant()))
@@ -150,12 +204,31 @@ public final class AuthorizationRequestService {
   }
 
   public void denyConsent(AuthorizationSession session) {
-    sessionStore.deleteById(session.id());
+    consumeSession(session, true);
   }
 
   public AuthorizationDecision approve(AuthorizationSession session) {
-    String rawCode = codeIssuer.issue(session);
-    sessionStore.deleteById(session.id());
-    return new AuthorizationDecision(rawCode, session.state());
+    AuthorizationSession consumed = consumeSession(session, true);
+    String rawCode = codeIssuer.issue(consumed);
+    return new AuthorizationDecision(rawCode, consumed.state());
+  }
+
+  private AuthorizationSession consumeSession(
+      AuthorizationSession expected, boolean requireAuthentication) {
+    AuthorizationSession consumed =
+        sessionStore
+            .consumeById(expected.id())
+            .orElseThrow(AuthorizationRequestService::invalidSession);
+    if (!consumed.equals(expected)
+        || !clock.instant().isBefore(consumed.expiresAt())
+        || (requireAuthentication && !consumed.isAuthenticated())) {
+      throw invalidSession();
+    }
+    return consumed;
+  }
+
+  private static OAuthException invalidSession() {
+    return new OAuthException(
+        OAuthErrorCode.INVALID_REQUEST, "Authorization session expired or already used", false);
   }
 }

@@ -20,6 +20,13 @@ import java.util.Set;
 
 public class RefreshTokenFlow extends AbstractTokenFlow<RefreshTokenFlowContext, User> {
 
+  @Override
+  @org.springframework.transaction.annotation.Transactional(
+      noRollbackFor = RefreshTokenReuseException.class)
+  public TokenResponse issueTokens(TokenRequest request) {
+    return super.issueTokens(request);
+  }
+
   private final ClientAuthenticator clientAuthenticator;
   private final RefreshTokenRepository refreshTokenRepository;
   private final UserRepository userRepository;
@@ -55,7 +62,9 @@ public class RefreshTokenFlow extends AbstractTokenFlow<RefreshTokenFlowContext,
     if (isBlank(request.refreshToken())) {
       throw new OAuthException(OAuthErrorCode.INVALID_REQUEST, "refresh_token is required");
     }
-    Client client = clientAuthenticator.authenticate(request.clientId(), request.clientSecret());
+    Client client =
+        clientAuthenticator.authenticate(
+            request.clientId(), request.clientSecret(), request.authMethod());
     if (!client.supportsGrantType(GrantType.REFRESH_TOKEN)) {
       throw new OAuthException(
           OAuthErrorCode.UNAUTHORIZED_CLIENT, "Client does not have the refresh_token grant");
@@ -82,7 +91,7 @@ public class RefreshTokenFlow extends AbstractTokenFlow<RefreshTokenFlowContext,
       }
       throw new OAuthException(OAuthErrorCode.INVALID_GRANT, "Unknown refresh_token");
     }
-    if (stored.isExpired(now)) {
+    if (stored.isExpired(now) || refreshTokenIssuer.isFamilyExpired(stored, now)) {
 
       throw new OAuthException(OAuthErrorCode.INVALID_GRANT, "refresh_token has expired");
     }
@@ -99,7 +108,8 @@ public class RefreshTokenFlow extends AbstractTokenFlow<RefreshTokenFlowContext,
   }
 
   private void handleReuse(Client client, RefreshToken stored, Instant now) {
-    refreshTokenRepository.revokeFamily(stored.familyId(), RevocationReason.REUSE_DETECTED);
+    refreshTokenRepository.revokeFamilyInCurrentTransaction(
+        stored.familyId(), RevocationReason.REUSE_DETECTED);
     eventPublisher.publish(
         new AuthEvent.ReuseDetected(
             client.clientId(),
@@ -107,7 +117,7 @@ public class RefreshTokenFlow extends AbstractTokenFlow<RefreshTokenFlowContext,
             stored.familyId(),
             now));
 
-    throw new OAuthException(OAuthErrorCode.INVALID_GRANT, "Unknown refresh_token");
+    throw new RefreshTokenReuseException();
   }
 
   @Override
@@ -122,7 +132,12 @@ public class RefreshTokenFlow extends AbstractTokenFlow<RefreshTokenFlowContext,
   }
 
   @Override
-  protected void authorize(User user, RefreshTokenFlowContext context) {}
+  protected void authorize(User user, RefreshTokenFlowContext context) {
+    if (!context.client().allowsAllScopes(context.scope())) {
+      throw new OAuthException(
+          OAuthErrorCode.INVALID_SCOPE, "Requested scope exceeds the client's current permissions");
+    }
+  }
 
   @Override
   protected TokenResponse buildTokens(User user, RefreshTokenFlowContext context) {

@@ -299,6 +299,45 @@ class JwtSignAndVerifyTest {
         .isInstanceOf(NullPointerException.class);
   }
 
+  @Test
+  void retiringKeyExpiresEvenWhenRetirementSchedulerHasNotRun() {
+    SignedJwt token = issueToken();
+    String kid = repository.findActiveSigningKey().orElseThrow().kid();
+    repository.updateStatus(
+        kid,
+        com.oauthserver.core.model.SigningKeyStatus.RETIRING,
+        fixedClock.instant().plusSeconds(1));
+    JwtVerifier later =
+        new JwtVerifier(repository, Clock.offset(fixedClock, Duration.ofSeconds(1)));
+    assertThatThrownBy(
+            () -> later.verify(token.compact(), "https://auth.example.com", "demo-client", null))
+        .isInstanceOf(JwtVerificationException.class)
+        .hasMessageContaining("key");
+  }
+
+  @Test
+  void acceptanceDeadlineMatchesTheVerifierClockTolerance() {
+    SignedJwt token = issueToken();
+    JwtVerifier within =
+        new JwtVerifier(repository, Clock.fixed(token.expiresAt().plusSeconds(29), ZoneOffset.UTC));
+    JWTClaimsSet claims =
+        within.verify(token.compact(), "https://auth.example.com", "demo-client", null);
+    assertThat(JwtVerifier.acceptanceDeadline(claims)).isEqualTo(token.expiresAt().plusSeconds(30));
+    JwtVerifier ended =
+        new JwtVerifier(repository, Clock.fixed(token.expiresAt().plusSeconds(30), ZoneOffset.UTC));
+    assertThatThrownBy(
+            () -> ended.verify(token.compact(), "https://auth.example.com", "demo-client", null))
+        .isInstanceOf(JwtVerificationException.class);
+  }
+
+  @Test
+  void customClaimsCannotOverrideTheIssuersReservedClaims() {
+    for (String claim : new String[] {"iss", "sub", "aud", "exp", "iat", "jti"}) {
+      assertThatThrownBy(() -> JwtBuilder.create().claim(claim, "replacement"))
+          .isInstanceOf(IllegalArgumentException.class);
+    }
+  }
+
   private JwtVerifier verifier() {
     return new JwtVerifier(repository, fixedClock);
   }

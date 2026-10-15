@@ -31,7 +31,6 @@ public class AdminAccessFilter extends OncePerRequestFilter {
   private static final Logger log = LoggerFactory.getLogger(AdminAccessFilter.class);
 
   private static final String ADMIN_PREFIX = "/admin";
-  private static final String EVENTS_PATH = "/admin/events";
   private static final String ADMIN_SCOPE = "admin";
 
   public static final String ADMIN_USER_ATTRIBUTE = "com.oauthserver.adminUser";
@@ -56,15 +55,9 @@ public class AdminAccessFilter extends OncePerRequestFilter {
   protected void doFilterInternal(
       HttpServletRequest request, HttpServletResponse response, FilterChain chain)
       throws ServletException, IOException {
-    String path = RequestPaths.of(request);
     try {
-      JWTClaimsSet claims =
-          accessTokenAuthenticator.authenticate(authorizationHeader(request, path));
-
-      requireAdminScope(claims);
-      User admin = requireAdminUser(claims);
-
-      request.setAttribute(ADMIN_USER_ATTRIBUTE, admin);
+      AdminIdentity identity = authenticate(request.getHeader(HttpHeaders.AUTHORIZATION));
+      request.setAttribute(ADMIN_USER_ATTRIBUTE, identity.user());
     } catch (OAuthException e) {
       unauthorized(response, e.getMessage());
       return;
@@ -72,16 +65,13 @@ public class AdminAccessFilter extends OncePerRequestFilter {
     chain.doFilter(request, response);
   }
 
-  private static String authorizationHeader(HttpServletRequest request, String path) {
-    String header = request.getHeader(HttpHeaders.AUTHORIZATION);
-    if (header == null && EVENTS_PATH.equals(path)) {
-      String queryToken = request.getParameter("access_token");
-      if (queryToken != null) {
-        return "Bearer " + queryToken;
-      }
-    }
-    return header;
+  public AdminIdentity authenticate(String authorizationHeader) {
+    JWTClaimsSet claims = accessTokenAuthenticator.authenticate(authorizationHeader);
+    requireAdminScope(claims);
+    return new AdminIdentity(claims, requireAdminUser(claims));
   }
+
+  public record AdminIdentity(JWTClaimsSet claims, User user) {}
 
   private static void requireAdminScope(JWTClaimsSet claims) {
     Set<String> scope;
@@ -124,7 +114,10 @@ public class AdminAccessFilter extends OncePerRequestFilter {
     response.setHeader(
         HttpHeaders.WWW_AUTHENTICATE,
         "Bearer realm=\"admin\", error=\"invalid_token\", error_description=\""
-            + description.replace("\\", " ").replace("\"", " ")
+            + description
+                .replaceAll("[\\x00-\\x1f\\x7f]", " ")
+                .replace("\\", " ")
+                .replace("\"", " ")
             + "\"");
     response.setContentType(MediaType.APPLICATION_JSON_VALUE);
     response.setCharacterEncoding(StandardCharsets.UTF_8.name());
@@ -132,7 +125,10 @@ public class AdminAccessFilter extends OncePerRequestFilter {
         .getWriter()
         .write(
             "{\"error\":\"invalid_token\",\"error_description\":\""
-                + description.replace("\\", " ").replace("\"", " ")
+                + description
+                    .replaceAll("[\\x00-\\x1f\\x7f]", " ")
+                    .replace("\\", " ")
+                    .replace("\"", " ")
                 + "\"}");
   }
 }

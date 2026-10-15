@@ -56,7 +56,10 @@ public final class DeviceVerificationService {
       case UserAuthenticationOutcome.Authenticated(var user, var at) -> {
         DeviceAuthorization bound =
             authorization.withAuthenticatedUser(user.id(), at, Hashes.randomToken());
-        store.update(bound, remainingTtl(bound));
+        if (!clock.instant().isBefore(bound.expiresAt())
+            || !store.compareAndSet(authorization, bound, remainingTtl(bound))) {
+          yield new DeviceSignInOutcome.InvalidCredentials();
+        }
         yield new DeviceSignInOutcome.Success(bound);
       }
     };
@@ -73,14 +76,22 @@ public final class DeviceVerificationService {
         handle.getBytes(StandardCharsets.UTF_8));
   }
 
-  public void approve(DeviceAuthorization authorization) {
-    store.update(
-        authorization.withStatus(DeviceAuthorizationStatus.APPROVED), remainingTtl(authorization));
+  public boolean approve(DeviceAuthorization authorization) {
+    return authorization.isAuthenticated()
+        && clock.instant().isBefore(authorization.expiresAt())
+        && store.compareAndSet(
+            authorization,
+            authorization.withStatus(DeviceAuthorizationStatus.APPROVED),
+            remainingTtl(authorization));
   }
 
-  public void deny(DeviceAuthorization authorization) {
-    store.update(
-        authorization.withStatus(DeviceAuthorizationStatus.DENIED), remainingTtl(authorization));
+  public boolean deny(DeviceAuthorization authorization) {
+    return authorization.isAuthenticated()
+        && clock.instant().isBefore(authorization.expiresAt())
+        && store.compareAndSet(
+            authorization,
+            authorization.withStatus(DeviceAuthorizationStatus.DENIED),
+            remainingTtl(authorization));
   }
 
   private Duration remainingTtl(DeviceAuthorization authorization) {

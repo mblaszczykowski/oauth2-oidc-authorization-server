@@ -83,4 +83,29 @@ class JwksServiceTest {
             new JwksService(repository, CLOCK).currentJwkSet().get("keys");
     assertThat(keys).singleElement().extracting(jwk -> jwk.get("use")).isEqualTo("sig");
   }
+
+  @Test
+  void jwksDropsARetiringKeyAtItsDeadlineWithoutAScheduler() {
+    var clock = new SigningKeyResolverTest.MutableClock();
+    SigningKey key = factory.generate(SigningAlgorithm.RS256);
+    repository.save(key);
+    repository.updateStatus(key.kid(), SigningKeyStatus.RETIRING, clock.instant().plusSeconds(2));
+    JwksService service = new JwksService(repository, clock);
+    assertThat(service.currentJwkSet().get("keys").toString()).contains(key.kid());
+    clock.now = clock.now.plusSeconds(2);
+    assertThat(service.currentJwkSet().get("keys").toString()).doesNotContain(key.kid());
+  }
+
+  @Test
+  void publishesAnotherInstancesNewKeyWithoutReceivingAnInvalidationEvent() {
+    var first = factory.generate(SigningAlgorithm.RS256);
+    repository.save(first);
+    JwksService service = new JwksService(repository, CLOCK);
+    assertThat(service.currentJwkSet().get("keys").toString()).contains(first.kid());
+    var second = factory.generate(SigningAlgorithm.RS256);
+    repository.rotateTo(second, CLOCK.instant().plusSeconds(60));
+    assertThat(service.currentJwkSet().get("keys").toString())
+        .contains(first.kid())
+        .contains(second.kid());
+  }
 }

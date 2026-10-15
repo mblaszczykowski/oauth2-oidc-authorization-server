@@ -50,14 +50,22 @@ oauth:
   # Fail-safe: demo data does NOT seed itself. Starting up without configuration does not create
   # the demo/demo1234 account or a client with a known secret — the `demo` profile opts in deliberately.
   demo-data-enabled: ${DEMO_DATA_ENABLED:false}
+  rate-limit:
+    capacity-multiplier: ${OAUTH_RATE_LIMIT_CAPACITY_MULTIPLIER:1}
   console-origin: ${CONSOLE_ORIGIN:http://localhost:5173}
 
 management:
+  server:
+    port: ${MANAGEMENT_PORT:8081}
+    address: ${MANAGEMENT_ADDRESS:127.0.0.1}
   endpoints:
     web:
       exposure:
         include: health,info,prometheus,metrics
   metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
     tags:
       application: ${spring.application.name}
 

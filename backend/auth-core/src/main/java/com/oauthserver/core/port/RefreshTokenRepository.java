@@ -18,4 +18,8 @@ public interface RefreshTokenRepository {
   int revokeIndependently(UUID tokenId, RevocationReason reason);
 
   int revokeFamily(UUID familyId, RevocationReason reason);
+
+  default int revokeFamilyInCurrentTransaction(UUID familyId, RevocationReason reason) {
+    return revokeFamily(familyId, reason);
+  }
 }

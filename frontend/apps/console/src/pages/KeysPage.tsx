@@ -8,18 +8,40 @@ const STATUS_STYLE: Record<string, string> = {
 }
 const STATUS_MEANING: Record<string, string> = {
   ACTIVE: 'Signs new tokens and is present in the JWKS',
-  RETIRING: 'Does NOT sign, but still in the JWKS — old tokens still verify',
+  RETIRING: 'Does not sign new tokens; verifies existing tokens until the configured cutoff',
   RETIRED: 'Removed from the JWKS — tokens signed with it no longer verify',
 }
 export function KeysPage() {
   const [keys, setKeys] = useState<SigningKeyView[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const now = useTickingClock(1000)
+  const [retry, setRetry] = useState(0)
   useEffect(() => {
-    fetchSigningKeys()
-      .then(setKeys)
-      .catch((e: unknown) => setError(String(e)))
-  }, [])
+    let controller: AbortController | null = null
+    const load = () => {
+      controller?.abort()
+      const request = new AbortController()
+      controller = request
+      fetchSigningKeys(request.signal)
+        .then((data) => {
+          if (!request.signal.aborted) {
+            setKeys(data)
+            setError(null)
+          }
+        })
+        .catch((error) => {
+          if (!request.signal.aborted) setError(String(error))
+        })
+    }
+    load()
+    const timer = setInterval(load, 15000)
+    window.addEventListener('focus', load)
+    return () => {
+      controller?.abort()
+      clearInterval(timer)
+      window.removeEventListener('focus', load)
+    }
+  }, [retry])
   const active = keys?.filter((k) => k.status === 'ACTIVE') ?? []
   return (
     <div className="mx-auto max-w-4xl space-y-6 p-6">
@@ -27,16 +49,24 @@ export function KeysPage() {
         <h1 className="text-lg font-semibold">Signing Keys</h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
           Lifecycle: <code>ACTIVE → RETIRING → RETIRED</code>. During the overlap window, two keys are present in the
-          JWKS at once — that's why rotation never invalidates a previously issued token.
+          JWKS at once. The previous key can verify existing tokens until its configured cutoff.
         </p>
       </div>
 
-      {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+      {error && (
+        <p role="alert">
+          {error}{' '}
+          <button className="underline" onClick={() => setRetry((value) => value + 1)}>
+            Retry
+          </button>
+        </p>
+      )}
+      {!keys && !error && <p role="status">Loading signing keys…</p>}
 
       {keys && active.length !== 1 && (
         <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
-          ⚠ Expected exactly one ACTIVE key, found {active.length}. This invariant is enforced by a partial unique index
-          (migration V2) — this value should never drift from 1.
+          ⚠ Expected exactly one ACTIVE key, found {active.length}. The server should have one key available for
+          signing. Investigate its key lifecycle if this persists.
         </p>
       )}
 
@@ -62,11 +92,13 @@ export function KeysPage() {
                 <dd>{new Date(key.activeFrom).toLocaleString('en-US')}</dd>
                 {retiresIn !== null && (
                   <>
-                    <dt>Leaves the JWKS</dt>
+                    <dt>Verification cutoff</dt>
                     <dd>
-                      {retiresIn > 0
-                        ? `in ${Math.floor(retiresIn / 3600000)}h ${Math.floor((retiresIn % 3600000) / 60000)}m`
-                        : 'at the next retirement run'}
+                      {key.status === 'RETIRED'
+                        ? 'Retired'
+                        : retiresIn > 0
+                          ? `in ${Math.floor(retiresIn / 3600000)}h ${Math.floor((retiresIn % 3600000) / 60000)}m`
+                          : 'Cutoff reached; status cleanup pending'}
                     </dd>
                   </>
                 )}

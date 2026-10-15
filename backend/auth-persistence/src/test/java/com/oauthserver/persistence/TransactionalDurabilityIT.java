@@ -82,21 +82,22 @@ class TransactionalDurabilityIT {
   }
 
   @Test
-  void reuseDetectionAuditEventSurvivesTheExceptionThatTriggersIt() {
+  void auditDoesNotReportSuccessForRolledBackOperations() {
     long before = auditRowCount();
 
     inRolledBackTransaction(
         () ->
             auditEventRepository.save(
-                new AuthEvent.ReuseDetected(
+                new AuthEvent.TokenIssued(
                     "audit-client",
                     UUID.randomUUID().toString(),
-                    UUID.randomUUID(),
+                    UUID.randomUUID().toString(),
+                    "refresh_token",
                     Instant.now())));
 
     assertThat(auditRowCount())
-        .as("the trace of a detected token theft must survive the request being rejected")
-        .isEqualTo(before + 1);
+        .as("the audit must share the outcome of the operation transaction")
+        .isEqualTo(before);
   }
 
   @Test

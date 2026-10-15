@@ -1,4 +1,4 @@
-import type { TokenSet } from './oauth'
+import { isRecord, parseTokenSet, type TokenSet } from './oauth'
 export interface StorageKeys {
   tokens: string
   verifier: string
@@ -24,44 +24,55 @@ export interface TokenStorage {
   clearHandshake(): void
 }
 export function createSessionTokenStorage(keys: StorageKeys): TokenStorage {
+  const handshakeKey = `${keys.verifier}_handshake`
+  function remove(key: string) {
+    try {
+      sessionStorage.removeItem(key)
+    } catch {
+      /* Storage may be blocked. */
+    }
+  }
   return {
     saveTokens(tokens) {
-      sessionStorage.setItem(keys.tokens, JSON.stringify(tokens))
+      sessionStorage.setItem(keys.tokens, JSON.stringify(parseTokenSet(tokens, undefined, tokens.obtainedAt)))
     },
     loadTokens() {
-      const raw = sessionStorage.getItem(keys.tokens)
-      if (!raw) return null
       try {
+        const raw = sessionStorage.getItem(keys.tokens)
+        if (!raw) return null
         const value: unknown = JSON.parse(raw)
-        if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
-          return value as TokenSet
-        }
-        sessionStorage.removeItem(keys.tokens)
-        return null
+        if (!isRecord(value) || typeof value.obtainedAt !== 'number') throw new Error('Invalid stored session')
+        return parseTokenSet(value, undefined, value.obtainedAt)
       } catch {
-        sessionStorage.removeItem(keys.tokens)
+        remove(keys.tokens)
         return null
       }
     },
     clearTokens() {
-      sessionStorage.removeItem(keys.tokens)
+      remove(keys.tokens)
     },
     saveHandshake(handshake) {
-      sessionStorage.setItem(keys.verifier, handshake.verifier)
-      sessionStorage.setItem(keys.state, handshake.state)
-      sessionStorage.setItem(keys.nonce, handshake.nonce)
+      sessionStorage.setItem(handshakeKey, JSON.stringify({ ...handshake, createdAt: Date.now() }))
     },
     loadHandshake() {
-      return {
-        verifier: sessionStorage.getItem(keys.verifier),
-        state: sessionStorage.getItem(keys.state),
-        nonce: sessionStorage.getItem(keys.nonce),
+      const empty = { verifier: null, state: null, nonce: null }
+      try {
+        const value: unknown = JSON.parse(sessionStorage.getItem(handshakeKey) ?? 'null')
+        if (
+          !isRecord(value) ||
+          typeof value.createdAt !== 'number' ||
+          value.createdAt > Date.now() ||
+          Date.now() - value.createdAt > 600000 ||
+          !['verifier', 'state', 'nonce'].every((key) => typeof value[key] === 'string' && value[key])
+        )
+          return empty
+        return { verifier: value.verifier as string, state: value.state as string, nonce: value.nonce as string }
+      } catch {
+        return empty
       }
     },
     clearHandshake() {
-      sessionStorage.removeItem(keys.verifier)
-      sessionStorage.removeItem(keys.state)
-      sessionStorage.removeItem(keys.nonce)
+      ;[handshakeKey, keys.verifier, keys.state, keys.nonce].forEach(remove)
     },
   }
 }

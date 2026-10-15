@@ -3,6 +3,7 @@ package com.oauthserver.flows;
 import com.oauthserver.core.exception.OAuthErrorCode;
 import com.oauthserver.core.exception.OAuthException;
 import com.oauthserver.core.model.Client;
+import com.oauthserver.core.model.TokenEndpointAuthMethod;
 import com.oauthserver.core.port.ClientRepository;
 import com.oauthserver.core.port.SecretVerifier;
 import java.util.Optional;
@@ -24,7 +25,12 @@ public final class ClientAuthenticator {
   private static final String GENERIC_AUTH_FAILURE = "Unknown client or invalid credentials";
 
   public Client authenticateConfidential(String clientId, String clientSecret) {
-    Client client = authenticate(clientId, clientSecret);
+    return authenticateConfidential(clientId, clientSecret, null);
+  }
+
+  public Client authenticateConfidential(
+      String clientId, String clientSecret, TokenEndpointAuthMethod method) {
+    Client client = authenticate(clientId, clientSecret, method);
     if (!client.confidential()) {
       throw new OAuthException(OAuthErrorCode.INVALID_CLIENT, GENERIC_AUTH_FAILURE);
     }
@@ -32,6 +38,10 @@ public final class ClientAuthenticator {
   }
 
   public Client authenticate(String clientId, String clientSecret) {
+    return authenticate(clientId, clientSecret, null);
+  }
+
+  public Client authenticate(String clientId, String clientSecret, TokenEndpointAuthMethod method) {
     if (clientId == null || clientId.isBlank()) {
       throw new OAuthException(OAuthErrorCode.INVALID_CLIENT, GENERIC_AUTH_FAILURE);
     }
@@ -44,6 +54,9 @@ public final class ClientAuthenticator {
       throw new OAuthException(OAuthErrorCode.INVALID_CLIENT, GENERIC_AUTH_FAILURE);
     }
     Client client = maybeClient.get();
+    if (method != null && method != client.tokenEndpointAuthMethod()) {
+      throw new OAuthException(OAuthErrorCode.INVALID_CLIENT, GENERIC_AUTH_FAILURE);
+    }
     if (client.confidential() && !secretMatches) {
       throw new OAuthException(OAuthErrorCode.INVALID_CLIENT, GENERIC_AUTH_FAILURE);
     }

@@ -9,6 +9,11 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class CoreBeansConfig {
 
+  @Bean("oauthIssuer")
+  public String oauthIssuer(OAuthProperties properties) {
+    return properties.issuer();
+  }
+
   @Bean
   public Clock clock() {
     return Clock.systemUTC();

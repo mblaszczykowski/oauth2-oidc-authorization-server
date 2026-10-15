@@ -50,7 +50,9 @@ public class AuthorizationCodeFlow extends AbstractTokenFlow<AuthorizationCodeFl
       throw new OAuthException(
           OAuthErrorCode.INVALID_REQUEST, "code and redirect_uri are required");
     }
-    Client client = clientAuthenticator.authenticate(request.clientId(), request.clientSecret());
+    Client client =
+        clientAuthenticator.authenticate(
+            request.clientId(), request.clientSecret(), request.authMethod());
     if (!client.supportsGrantType(GrantType.AUTHORIZATION_CODE)) {
       throw new OAuthException(
           OAuthErrorCode.UNAUTHORIZED_CLIENT, "Client does not have the authorization_code grant");
@@ -105,11 +107,13 @@ public class AuthorizationCodeFlow extends AbstractTokenFlow<AuthorizationCodeFl
         accessTokenIssuer.issue(
             user.id().toString(), context.client().clientId(), context.code().scope());
     IssuedRefreshToken refreshToken =
-        refreshTokenIssuer.issueNew(
-            context.client().clientId(),
-            user.id(),
-            context.code().scope(),
-            context.code().authTime());
+        context.client().supportsGrantType(GrantType.REFRESH_TOKEN)
+            ? refreshTokenIssuer.issueNew(
+                context.client().clientId(),
+                user.id(),
+                context.code().scope(),
+                context.code().authTime())
+            : null;
 
     publishTokenIssued(
         context.client().clientId(),
@@ -120,7 +124,7 @@ public class AuthorizationCodeFlow extends AbstractTokenFlow<AuthorizationCodeFl
     return new TokenResponse(
         accessToken.compact(),
         accessToken.expiresInSeconds(),
-        refreshToken.rawValue(),
+        refreshToken != null ? refreshToken.rawValue() : null,
         context.code().scope(),
         user.id(),
         context.client().clientId(),

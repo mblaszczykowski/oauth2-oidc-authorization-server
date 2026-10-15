@@ -113,7 +113,7 @@ public class DeviceController {
     }
 
     if (!approved) {
-      verificationService.deny(authorization);
+      if (!verificationService.deny(authorization)) return SimplePage.sessionExpired();
       return ResponseEntity.ok()
           .contentType(MediaType.TEXT_HTML)
           .body(
@@ -126,7 +126,7 @@ public class DeviceController {
                       .formatted(SimplePage.esc(client.name()))));
     }
 
-    verificationService.approve(authorization);
+    if (!verificationService.approve(authorization)) return SimplePage.sessionExpired();
     return ResponseEntity.ok()
         .contentType(MediaType.TEXT_HTML)
         .body(

@@ -9,12 +9,18 @@
   "scripts": {
     "dev:console": "npm run dev --workspace=console",
     "dev:demo": "npm run dev --workspace=demo-client",
-    "build": "npm run build --workspaces",
-    "lint": "npm run lint --workspaces",
+    "build": "npm run build --workspaces && npm run typecheck:e2e",
+    "lint": "npm run lint --workspaces && oxlint --max-warnings=0 e2e playwright.config.ts",
     "test": "npm run test --workspaces --if-present",
-    "format": "prettier --write \"apps/**/src/**/*.{ts,tsx}\" \"packages/**/src/**/*.{ts,tsx}\""
+    "format": "prettier --write \"apps/**/src/**/*.{ts,tsx}\" \"packages/**/src/**/*.{ts,tsx}\"",
+    "test:e2e": "playwright test",
+    "typecheck:e2e": "tsc --noEmit -p e2e/tsconfig.json"
   },
   "devDependencies": {
-    "prettier": "^3.4.2"
+    "prettier": "^3.4.2",
+    "@playwright/test": "1.62.1"
+  },
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
   }
 }

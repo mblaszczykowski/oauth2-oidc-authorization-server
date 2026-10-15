@@ -27,6 +27,6 @@ COPY --from=build --chown=authserver:authserver /build/backend/auth-app/target/a
 
 EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=3s --start-period=40s --retries=5 \
-    CMD ["sh", "-c", "wget -qO- http://localhost:8080/actuator/health | grep -q '\"status\":\"UP\"'"]
+    CMD ["sh", "-c", "wget -qO- http://localhost:${MANAGEMENT_PORT:-8081}/actuator/health | grep -q '\"status\":\"UP\"'"]
 
 ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "app.jar"]

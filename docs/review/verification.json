@@ -1,0 +1,81 @@
+{
+  "date": "2026-10-15",
+  "base_commit": "3560e73",
+  "environment": {
+    "jdk": "21.0.1",
+    "node": "22.14.0",
+    "npm": "10.9.2",
+    "postgresql": "17",
+    "valkey": "8",
+    "browser": "Chromium",
+    "playwright": "1.62.1"
+  },
+  "backend": {
+    "command": "./mvnw -B --no-transfer-progress fmt:format fmt:check verify",
+    "status": "passed",
+    "surefire": {
+      "tests": 212,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "failsafe": {
+      "tests": 51,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  },
+  "frontend": {
+    "fresh_npm_ci": "passed",
+    "lint_all_workspaces": "passed",
+    "build_and_typecheck": "passed",
+    "unit_tests": 65,
+    "unit_failures": 0,
+    "npm_audit_all_vulnerabilities": 0,
+    "npm_audit_production_vulnerabilities": 0
+  },
+  "browser_tests": {
+    "command": "npm run test:e2e",
+    "passed": 2,
+    "failed": 0,
+    "repeated_against_fresh_compose": true,
+    "additional_smoke_checks": [
+      "admin browser authorization code login: PASS",
+      "demo browser authorization code login: PASS",
+      "demo refresh rotation and verified UserInfo: PASS",
+      "admin live stream Authorization transport and dashboard: PASS",
+      "390px console navigation and dashboard layout: PASS",
+      "public client logout and confirmed token revocation: PASS",
+      "Swagger JS/CSS/specification load under CSP: PASS",
+      "management separation and histogram metrics: PASS",
+      "uncaught browser errors: 0"
+    ]
+  },
+  "docker": {
+    "build": "passed",
+    "compose_up_wait": "passed",
+    "healthy_services": [
+      "app",
+      "postgres",
+      "valkey"
+    ],
+    "port_bindings": "127.0.0.1",
+    "issuer_env_override": "passed",
+    "valkey_recreation_preserves_aof": true,
+    "revocation_entries_preserved_after_recreation": 4,
+    "client_credentials_basic_and_no_store": "passed"
+  },
+  "documentation": {
+    "screenshots": 9,
+    "mermaid_svg_renders": 10,
+    "local_markdown_links": "checked",
+    "git_diff_check": "passed"
+  },
+  "not_claimed": [
+    "OpenID Foundation certification",
+    "k6 throughput benchmark",
+    "complete WCAG audit",
+    "backend dependency vulnerability scan"
+  ]
+}

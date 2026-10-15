@@ -1,5 +1,6 @@
 package com.oauthserver.app.config;
 
+import java.util.Base64;
 import java.util.Set;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.core.env.Environment;
@@ -28,6 +29,22 @@ class SecretsGuard implements InitializingBean {
     }
     requireOverridden("REFRESH_TOKEN_PEPPER", properties.refreshTokenPepper());
     requireOverridden("SIGNING_KEY_ENCRYPTION_SECRET", properties.signingKeyEncryptionSecret());
+    requireKey("REFRESH_TOKEN_PEPPER", properties.refreshTokenPepper());
+    requireKey("SIGNING_KEY_ENCRYPTION_SECRET", properties.signingKeyEncryptionSecret());
+    if (properties.refreshTokenPepper().equals(properties.signingKeyEncryptionSecret())) {
+      throw new IllegalStateException(
+          "Refresh-token pepper and signing-key encryption key must be different");
+    }
+  }
+
+  private void requireKey(String name, String value) {
+    try {
+      if (Base64.getDecoder().decode(value).length != 32) {
+        throw new IllegalArgumentException("Expected 32 bytes");
+      }
+    } catch (IllegalArgumentException e) {
+      throw new IllegalStateException(name + " must encode 32 random bytes using Base64", e);
+    }
   }
 
   private void requireOverridden(String envVar, String value) {

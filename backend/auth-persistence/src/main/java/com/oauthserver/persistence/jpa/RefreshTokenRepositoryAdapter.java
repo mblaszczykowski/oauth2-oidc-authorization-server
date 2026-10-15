@@ -7,15 +7,21 @@ import java.util.Arrays;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 @Component
 public class RefreshTokenRepositoryAdapter implements RefreshTokenRepository {
 
   private final RefreshTokenJpaRepository jpaRepository;
+  private final JdbcTemplate jdbcTemplate;
 
-  public RefreshTokenRepositoryAdapter(RefreshTokenJpaRepository jpaRepository) {
+  public RefreshTokenRepositoryAdapter(
+      RefreshTokenJpaRepository jpaRepository, JdbcTemplate jdbcTemplate) {
     this.jpaRepository = jpaRepository;
+    this.jdbcTemplate = jdbcTemplate;
   }
 
   @Override
@@ -39,7 +45,15 @@ public class RefreshTokenRepositoryAdapter implements RefreshTokenRepository {
   }
 
   @Override
+  @Transactional(propagation = Propagation.MANDATORY)
   public Optional<RefreshToken> findByTokenHashForUpdate(String tokenHash) {
+    var families =
+        jdbcTemplate.queryForList(
+            "SELECT family_id FROM refresh_tokens WHERE token_hash = ?", UUID.class, tokenHash);
+    if (families.isEmpty()) {
+      return Optional.empty();
+    }
+    lockFamily(families.getFirst());
     return jpaRepository
         .findByTokenHashForUpdate(tokenHash)
         .map(RefreshTokenRepositoryAdapter::toDomain);
@@ -68,8 +82,22 @@ public class RefreshTokenRepositoryAdapter implements RefreshTokenRepository {
   }
 
   @Override
+  @Transactional(propagation = Propagation.REQUIRES_NEW)
   public int revokeFamily(UUID familyId, RevocationReason reason) {
+    lockFamily(familyId);
     return jpaRepository.revokeFamily(familyId, reason.name());
+  }
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public int revokeFamilyInCurrentTransaction(UUID familyId, RevocationReason reason) {
+    lockFamily(familyId);
+    return jpaRepository.revokeFamily(familyId, reason.name());
+  }
+
+  private void lockFamily(UUID familyId) {
+    jdbcTemplate.query(
+        "SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", rs -> {}, familyId.toString());
   }
 
   private static RefreshToken toDomain(RefreshTokenEntity entity) {

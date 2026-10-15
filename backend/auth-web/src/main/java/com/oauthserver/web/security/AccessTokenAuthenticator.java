@@ -7,7 +7,6 @@ import com.oauthserver.core.port.TokenRevocationStore;
 import com.oauthserver.jwt.JwtType;
 import com.oauthserver.jwt.JwtVerificationException;
 import com.oauthserver.jwt.JwtVerifier;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -22,7 +21,7 @@ public class AccessTokenAuthenticator {
   public AccessTokenAuthenticator(
       JwtVerifier jwtVerifier,
       TokenRevocationStore revocationStore,
-      @Value("${oauth.issuer}") String issuer) {
+      @org.springframework.beans.factory.annotation.Qualifier("oauthIssuer") String issuer) {
     this.jwtVerifier = jwtVerifier;
     this.revocationStore = revocationStore;
     this.issuer = issuer;

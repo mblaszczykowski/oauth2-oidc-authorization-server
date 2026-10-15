@@ -3,7 +3,7 @@
 ## Running
 
 ```bash
-cd infra && docker compose up -d && cd ..
+OAUTH_RATE_LIMIT_CAPACITY_MULTIPLIER=1000 docker compose -f infra/docker-compose.yml up -d
 k6 run perf/token-throughput.js
 ```
 
@@ -29,3 +29,14 @@ This runs on a developer laptop, with the database in a container on the same ho
 the laptop, not a server. Publishing these numbers as "system performance" would be misleading.
 What matters here is the relative comparison — the same scenario, before and after a change — not
 an absolute number.
+
+
+The multiplier is for an isolated local benchmark only. Default endpoint limits intentionally make the original unlimited-loop test receive 429 responses. Restore normal limits when finished:
+
+```bash
+docker compose -f infra/docker-compose.yml up -d
+```
+
+The script uses `client_secret_basic`, matching the seeded service client's registration. Thresholds cover both HTTP failures and semantic checks, so an invalid token response cannot produce a passing run. Configure `BASE_URL`, `CLIENT_ID` and `CLIENT_SECRET` through k6 environment variables when using a separate test instance.
+
+This scenario does not measure authorization-code, refresh-rotation, device or multi-instance throughput. No benchmark results are claimed until a run is recorded with hardware, version, duration and load parameters. Metrics for the bundled environment are at `http://localhost:8081/actuator/prometheus`; management is separate from the application port.

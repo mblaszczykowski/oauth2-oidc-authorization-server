@@ -31,8 +31,8 @@ public class JwtConfig {
 
   @Bean
   public SigningKeyResolver signingKeyResolver(
-      SigningKeyRepository repository, KeyEncryptionService keyEncryptionService) {
-    return new SigningKeyResolver(repository, keyEncryptionService);
+      SigningKeyRepository repository, KeyEncryptionService keyEncryptionService, Clock clock) {
+    return new SigningKeyResolver(repository, keyEncryptionService, clock);
   }
 
   @Bean

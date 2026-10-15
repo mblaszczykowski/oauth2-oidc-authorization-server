@@ -32,12 +32,35 @@ public class OAuthExceptionHandler {
 
   @ExceptionHandler({
     MissingServletRequestParameterException.class,
-    HttpMediaTypeNotSupportedException.class,
     HttpMessageNotReadableException.class,
     MethodArgumentTypeMismatchException.class
   })
   public ResponseEntity<Map<String, String>> handleMalformedRequest(Exception e) {
     return respond(OAuthErrorCode.INVALID_REQUEST, e.getMessage());
+  }
+
+  @ExceptionHandler(org.springframework.web.bind.MethodArgumentNotValidException.class)
+  public ResponseEntity<Map<String, String>> handleValidation(
+      org.springframework.web.bind.MethodArgumentNotValidException e) {
+    return respond(OAuthErrorCode.INVALID_REQUEST, "Invalid client metadata");
+  }
+
+  @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
+  public ResponseEntity<Map<String, String>> handleStatus(
+      org.springframework.web.server.ResponseStatusException e) {
+    return ResponseEntity.status(e.getStatusCode())
+        .body(
+            Map.of(
+                "error",
+                "invalid_request",
+                "error_description",
+                e.getReason() == null ? "Request rejected" : e.getReason()));
+  }
+
+  @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+  public ResponseEntity<Map<String, String>> handleMediaType(HttpMediaTypeNotSupportedException e) {
+    return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
+        .body(Map.of("error", "invalid_request", "error_description", "Unsupported media type"));
   }
 
   @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
@@ -90,6 +113,8 @@ public class OAuthExceptionHandler {
   }
 
   private String sanitize(String value) {
-    return value == null ? "" : value.replace("\\", " ").replace("\"", " ");
+    return value == null
+        ? ""
+        : value.replaceAll("[\\x00-\\x1f\\x7f]", " ").replace("\\", " ").replace("\"", " ");
   }
 }

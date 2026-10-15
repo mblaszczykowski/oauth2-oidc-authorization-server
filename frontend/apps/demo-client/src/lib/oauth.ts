@@ -20,14 +20,14 @@ export const CLIENT_CONFIG: OAuthClientConfig = {
 }
 export { OAuthApiError } from '@oauth-server/shared/oauth'
 export type { TokenSet, UserInfo } from '@oauth-server/shared/oauth'
-export function buildAuthorizeUrl(): Promise<string> {
-  return buildAuthorizeUrlFor(CLIENT_CONFIG, storage)
+export function buildAuthorizeUrl(isCurrent?: () => boolean): Promise<string> {
+  return buildAuthorizeUrlFor(CLIENT_CONFIG, storage, isCurrent)
 }
-export function refreshTokens(refreshToken: string): Promise<TokenSet> {
-  return refreshTokensFor(CLIENT_CONFIG, refreshToken)
+export function refreshTokens(refreshToken: string, previous?: TokenSet): Promise<TokenSet> {
+  return refreshTokensFor(CLIENT_CONFIG, refreshToken, previous)
 }
-export function fetchUserInfo(accessToken: string): Promise<UserInfo> {
-  return fetchUserInfoFor(CLIENT_CONFIG, accessToken)
+export function fetchUserInfo(accessToken: string, expectedSubject: string): Promise<UserInfo> {
+  return fetchUserInfoFor(CLIENT_CONFIG, accessToken, expectedSubject)
 }
 export function revokeSession(tokens: TokenSet): Promise<PromiseSettledResult<void>[]> {
   return revokeSessionFor(CLIENT_CONFIG, tokens)

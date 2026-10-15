@@ -14,6 +14,7 @@
 import http from 'k6/http'
 import { check } from 'k6'
 import { Trend } from 'k6/metrics'
+import encoding from 'k6/encoding'
 
 const tokenLatency = new Trend('token_latency', true)
 
@@ -41,6 +42,7 @@ export const options = {
     // time budget. The thresholds are set for that cost, not for a "bare JWT signature".
     http_req_failed: ['rate<0.01'],
     token_latency: ['p(95)<500', 'p(99)<1000'],
+    checks: ['rate>0.99'],
   },
 }
 
@@ -53,21 +55,31 @@ export default function () {
     `${BASE_URL}/token`,
     {
       grant_type: 'client_credentials',
-      client_id: CLIENT_ID,
-      client_secret: CLIENT_SECRET,
       scope: 'reports:read',
     },
-    { headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, tags: { name: 'POST /token' } },
+    {
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        Authorization: `Basic ${encoding.b64encode(`${formEncode(CLIENT_ID)}:${formEncode(CLIENT_SECRET)}`)}`,
+      },
+      tags: { name: 'POST /token' },
+    },
   )
 
   tokenLatency.add(res.timings.duration)
 
   check(res, {
     'status 200': (r) => r.status === 200,
-    'returned access_token': (r) => Boolean(r.json('access_token')),
-    'token_type Bearer': (r) => r.json('token_type') === 'Bearer',
+    'returned access_token': (r) => r.status === 200 && Boolean(r.json('access_token')),
+    'token_type Bearer': (r) => r.status === 200 && r.json('token_type') === 'Bearer',
     // Cache-Control: no-store is required by RFC 6749 §5.1 — we check it while we're at it,
     // because a header regression wouldn't show up as anything else.
     'Cache-Control no-store': (r) => (r.headers['Cache-Control'] || '').includes('no-store'),
   })
+}
+
+function formEncode(value) {
+  return encodeURIComponent(value).replace(/[!'()*]/g, (c) =>
+    `%${c.charCodeAt(0).toString(16).toUpperCase()}`,
+  )
 }

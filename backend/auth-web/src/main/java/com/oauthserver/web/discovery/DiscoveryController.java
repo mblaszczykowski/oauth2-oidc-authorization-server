@@ -28,7 +28,9 @@ public class DiscoveryController {
 
   @GetMapping("/.well-known/jwks.json")
   public ResponseEntity<Map<String, Object>> jwks() {
-    return cacheable(jwksService.currentJwkSet());
+    return ResponseEntity.ok()
+        .cacheControl(CacheControl.noCache())
+        .body(jwksService.currentJwkSet());
   }
 
   private <T> ResponseEntity<T> cacheable(T body) {

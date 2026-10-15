@@ -23,6 +23,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -34,6 +35,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -51,6 +54,108 @@ class AuthorizationAndRefreshTokenPersistenceIT {
   @Autowired private RefreshTokenRepository refreshTokenRepository;
 
   @Autowired private JdbcTemplate jdbcTemplate;
+  @Autowired private PlatformTransactionManager transactionManager;
+
+  @Test
+  void familyRevocationIncludesChildCreatedByConcurrentRotation() throws Exception {
+    Client client = seedClient("family-concurrency-client");
+    User user = seedUser("family-concurrency-user");
+    UUID family = UUID.randomUUID();
+    Instant now = Instant.now();
+    var current =
+        refreshTokenRepository.save(
+            new RefreshToken(
+                UUID.randomUUID(),
+                Hashes.sha256Hex("family-current"),
+                family,
+                null,
+                client.clientId(),
+                user.id(),
+                Set.of("openid"),
+                now,
+                now,
+                now,
+                now.plusSeconds(600),
+                false,
+                null));
+    var child =
+        new RefreshToken(
+            UUID.randomUUID(),
+            Hashes.sha256Hex("family-child"),
+            family,
+            current.id(),
+            client.clientId(),
+            user.id(),
+            Set.of("openid"),
+            now,
+            now,
+            now,
+            now.plusSeconds(600),
+            false,
+            null);
+    var locked = new CountDownLatch(1);
+    var finishRotation = new CountDownLatch(1);
+    try (var executor = Executors.newFixedThreadPool(2)) {
+      Future<?> rotation =
+          executor.submit(
+              () ->
+                  new TransactionTemplate(transactionManager)
+                      .executeWithoutResult(
+                          status -> {
+                            refreshTokenRepository
+                                .findByTokenHashForUpdate(current.tokenHash())
+                                .orElseThrow();
+                            refreshTokenRepository.markRevoked(
+                                current.id(), RevocationReason.ROTATED);
+                            refreshTokenRepository.save(child);
+                            locked.countDown();
+                            await(finishRotation);
+                          }));
+      assertThat(locked.await(5, TimeUnit.SECONDS)).isTrue();
+      var revoking = new CountDownLatch(1);
+      Future<Integer> revocation =
+          executor.submit(
+              () -> {
+                revoking.countDown();
+                return refreshTokenRepository.revokeFamily(family, RevocationReason.REUSE_DETECTED);
+              });
+      assertThat(revoking.await(5, TimeUnit.SECONDS)).isTrue();
+      org.awaitility.Awaitility.await()
+          .atMost(java.time.Duration.ofSeconds(3))
+          .until(
+              () ->
+                  jdbcTemplate.queryForObject(
+                          """
+              SELECT count(*) FROM pg_stat_activity
+              WHERE datname = current_database() AND wait_event_type = 'Lock'
+                AND (query LIKE '%pg_advisory_xact_lock%' OR query LIKE 'update refresh_tokens%')
+              """,
+                          Integer.class)
+                      > 0);
+      finishRotation.countDown();
+      rotation.get(10, TimeUnit.SECONDS);
+      assertThat(revocation.get(10, TimeUnit.SECONDS)).isEqualTo(1);
+      assertThat(refreshTokenRepository.findByTokenHash(child.tokenHash()))
+          .get()
+          .satisfies(
+              token -> {
+                assertThat(token.revoked()).isTrue();
+                assertThat(token.revokedReason()).isEqualTo(RevocationReason.REUSE_DETECTED);
+              });
+    } finally {
+      finishRotation.countDown();
+    }
+  }
+
+  private static void await(CountDownLatch latch) {
+    try {
+      if (!latch.await(5, TimeUnit.SECONDS))
+        throw new IllegalStateException("Timed out waiting for rotation");
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new IllegalStateException(e);
+    }
+  }
 
   private Client seedClient(String clientId) {
     return clientRepository.save(

@@ -4,8 +4,12 @@ import com.oauthserver.core.model.AuthorizationSession;
 import com.oauthserver.core.model.Client;
 import com.oauthserver.flows.authorize.AuthorizationRequestService;
 import com.oauthserver.flows.authorize.LoginOutcome;
+import com.oauthserver.web.security.AuthorizationBrowserBinding;
+import com.oauthserver.web.security.AuthorizationFormPolicy;
 import com.oauthserver.web.view.SimplePage;
+import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
+import java.time.Duration;
 import java.util.Optional;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -27,11 +31,13 @@ public class LoginController {
 
   @GetMapping(value = "/login", produces = MediaType.TEXT_HTML_VALUE)
   public ResponseEntity<String> loginForm(
-      @RequestParam("session") String session, CsrfToken csrfToken) {
+      @RequestParam("session") String session, CsrfToken csrfToken, HttpServletRequest request) {
     Optional<AuthorizationSession> authzSession = authorizationRequestService.findSession(session);
-    if (authzSession.isEmpty()) {
+    if (authzSession.isEmpty()
+        || !AuthorizationBrowserBinding.matches(request, authzSession.get())) {
       return SimplePage.sessionExpired();
     }
+    AuthorizationFormPolicy.allowCallback(request, authzSession.get());
     return ResponseEntity.ok()
         .contentType(MediaType.TEXT_HTML)
         .body(renderForm(session, authzSession.get(), csrfToken, null));
@@ -42,19 +48,29 @@ public class LoginController {
       @RequestParam("session") String session,
       @RequestParam String username,
       @RequestParam String password,
-      CsrfToken csrfToken) {
+      CsrfToken csrfToken,
+      HttpServletRequest request) {
 
     Optional<AuthorizationSession> authzSession = authorizationRequestService.findSession(session);
-    if (authzSession.isEmpty()) {
+    if (authzSession.isEmpty()
+        || !AuthorizationBrowserBinding.matches(request, authzSession.get())) {
       return SimplePage.sessionExpired();
     }
 
+    AuthorizationFormPolicy.allowCallback(request, authzSession.get());
     LoginOutcome outcome =
         authorizationRequestService.authenticate(authzSession.get(), username, password);
     return switch (outcome) {
-      case LoginOutcome.Success ignored ->
+      case LoginOutcome.Success(var authenticated) ->
           ResponseEntity.status(HttpStatus.FOUND)
-              .location(URI.create("/consent?session=" + session))
+              .header(
+                  "Set-Cookie",
+                  AuthorizationBrowserBinding.clear(session),
+                  AuthorizationBrowserBinding.cookie(
+                      authenticated.id(),
+                      AuthorizationBrowserBinding.secret(request, session),
+                      Duration.between(authenticated.createdAt(), authenticated.expiresAt())))
+              .location(URI.create("/consent?session=" + authenticated.id()))
               .build();
       case LoginOutcome.LockedOut ignored ->
           ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)

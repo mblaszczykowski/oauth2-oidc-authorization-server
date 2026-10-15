@@ -44,7 +44,7 @@ public class RevocationController {
       JwtVerifier jwtVerifier,
       AuthEventPublisher eventPublisher,
       @Value("${oauth.refresh-token-pepper}") String tokenPepper,
-      @Value("${oauth.issuer}") String issuer,
+      @org.springframework.beans.factory.annotation.Qualifier("oauthIssuer") String issuer,
       Clock clock) {
     this.clientAuthenticator = clientAuthenticator;
     this.refreshTokenRepository = refreshTokenRepository;
@@ -65,8 +65,8 @@ public class RevocationController {
     ClientCredentials credentials =
         ClientCredentials.resolve(authorizationHeader, clientIdParam, clientSecretParam);
     Client caller =
-        clientAuthenticator.authenticateConfidential(
-            credentials.clientId(), credentials.clientSecret());
+        clientAuthenticator.authenticate(
+            credentials.clientId(), credentials.clientSecret(), credentials.authMethod());
 
     Optional<RefreshToken> asRefreshToken =
         refreshTokenRepository.findByTokenHash(Hashes.hmacSha256Hex(tokenPepper, token));
@@ -93,7 +93,7 @@ public class RevocationController {
         return;
       }
       Duration remaining =
-          Duration.between(clock.instant(), claims.getExpirationTime().toInstant());
+          Duration.between(clock.instant(), JwtVerifier.acceptanceDeadline(claims));
       revocationStore.revoke(claims.getJWTID(), remaining);
       eventPublisher.publish(
           new AuthEvent.TokenRevoked(

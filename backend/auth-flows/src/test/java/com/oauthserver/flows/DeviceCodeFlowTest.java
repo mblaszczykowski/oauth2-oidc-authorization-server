@@ -158,7 +158,7 @@ class DeviceCodeFlowTest {
     pollAndSwallow(NOW, deviceCode);
     pollAndSwallow(NOW.plusSeconds(1), deviceCode);
 
-    assertThatThrownBy(() -> flowAt(NOW.plusSeconds(6)).issueTokens(poll("tv-client", deviceCode)))
+    assertThatThrownBy(() -> flowAt(NOW.plusSeconds(11)).issueTokens(poll("tv-client", deviceCode)))
         .isInstanceOfSatisfying(
             DeviceGrantException.class,
             ex ->

@@ -1,7 +1,6 @@
 package com.oauthserver.web.ratelimit;
 
 import com.oauthserver.web.http.RequestPaths;
-import com.oauthserver.web.security.ClientCredentials;
 import io.github.bucket4j.Bandwidth;
 import io.github.bucket4j.BucketConfiguration;
 import io.github.bucket4j.ConsumptionProbe;
@@ -39,9 +38,22 @@ public class RateLimitFilter extends OncePerRequestFilter {
           new Rule("/login", 20, Duration.ofMinutes(1)));
 
   private final BucketStore bucketStore;
+  private final int capacityMultiplier;
 
   public RateLimitFilter(BucketStore bucketStore) {
+    this(bucketStore, 1);
+  }
+
+  @org.springframework.beans.factory.annotation.Autowired
+  public RateLimitFilter(
+      BucketStore bucketStore,
+      @org.springframework.beans.factory.annotation.Value(
+              "${oauth.rate-limit.capacity-multiplier:1}")
+          int multiplier) {
+    if (multiplier < 1 || multiplier > 10000)
+      throw new IllegalArgumentException("Invalid rate limit capacity multiplier");
     this.bucketStore = bucketStore;
+    this.capacityMultiplier = multiplier;
   }
 
   @Override
@@ -49,12 +61,24 @@ public class RateLimitFilter extends OncePerRequestFilter {
       HttpServletRequest request, HttpServletResponse response, FilterChain chain)
       throws ServletException, IOException {
     String path = RequestPaths.of(request);
+    if ("OPTIONS".equals(request.getMethod())) {
+      chain.doFilter(request, response);
+      return;
+    }
     Rule rule = RULES.stream().filter(r -> r.path().equals(path)).findFirst().orElse(null);
     if (rule == null) {
       chain.doFilter(request, response);
       return;
     }
 
+    if ("/token".equals(path)
+        && "urn:ietf:params:oauth:grant-type:device_code"
+            .equals(request.getParameter("grant_type"))) {
+      rule = new Rule("/token/device", 600, Duration.ofMinutes(1));
+    }
+    rule =
+        new Rule(
+            rule.path(), Math.multiplyExact(rule.capacity(), capacityMultiplier), rule.window());
     ConsumptionProbe byIp =
         bucketStore.tryConsume(key(rule, "ip", clientIp(request)), rule.configuration());
     if (!byIp.isConsumed()) {
@@ -64,7 +88,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
     String clientId = clientIdOf(request);
     if (clientId != null) {
       ConsumptionProbe byClient =
-          bucketStore.tryConsume(key(rule, "client", clientId), rule.configuration());
+          bucketStore.tryConsume(
+              key(rule, "client-ip", clientIp(request) + ":" + clientId), rule.configuration());
       if (!byClient.isConsumed()) {
         tooManyRequests(response, byClient);
         return;
@@ -93,8 +118,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
   }
 
   private static String clientIdOf(HttpServletRequest request) {
-    ClientCredentials basic = ClientCredentials.parseBasic(request.getHeader("Authorization"));
-    return basic != null ? basic.clientId() : request.getParameter("client_id");
+    return request.getParameter("client_id");
   }
 
   private static String clientIp(HttpServletRequest request) {

@@ -15,11 +15,23 @@ export function loadTokens(): TokenSet | null {
 }
 export function clearTokens(): void {
   storage.clearTokens()
-  sessionStorage.removeItem(PREVIOUS_REFRESH_KEY)
+  try {
+    sessionStorage.removeItem(PREVIOUS_REFRESH_KEY)
+  } catch {
+    /* Optional demo history may be unavailable. */
+  }
 }
 export function stashPreviousRefreshToken(token: string): void {
-  sessionStorage.setItem(PREVIOUS_REFRESH_KEY, token)
+  try {
+    sessionStorage.setItem(PREVIOUS_REFRESH_KEY, token)
+  } catch {
+    /* Rotation must not fail because demo history cannot be stored. */
+  }
 }
 export function loadPreviousRefreshToken(): string | null {
-  return sessionStorage.getItem(PREVIOUS_REFRESH_KEY)
+  try {
+    return sessionStorage.getItem(PREVIOUS_REFRESH_KEY)
+  } catch {
+    return null
+  }
 }

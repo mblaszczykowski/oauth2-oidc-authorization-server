@@ -19,7 +19,7 @@ interface RefreshTokenJpaRepository extends JpaRepository<RefreshTokenEntity, UU
 
   Optional<RefreshTokenEntity> findByTokenHash(String tokenHash);
 
-  @Transactional(propagation = Propagation.REQUIRES_NEW)
+  @Transactional(propagation = Propagation.MANDATORY)
   @Modifying(clearAutomatically = true)
   @Query(
       "update RefreshTokenEntity t set t.revoked = true, t.revokedReason = :reason where t.familyId = :familyId and t.revoked = false")

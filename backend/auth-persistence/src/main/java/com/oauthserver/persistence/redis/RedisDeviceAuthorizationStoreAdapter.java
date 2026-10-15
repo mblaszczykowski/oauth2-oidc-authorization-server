@@ -12,10 +12,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.function.Consumer;
 import org.springframework.data.redis.core.RedisOperations;
 import org.springframework.data.redis.core.SessionCallback;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -24,8 +24,6 @@ public class RedisDeviceAuthorizationStoreAdapter implements DeviceAuthorization
   private static final String KEY_PREFIX = RedisKeys.prefix("device_auth");
   private static final String USER_CODE_PREFIX = RedisKeys.prefix("device_user_code");
   private static final String POLL_GATE_PREFIX = RedisKeys.prefix("device_poll");
-
-  private static final long SLOW_DOWN_INCREMENT_SECONDS = 5;
 
   private final StringRedisTemplate redisTemplate;
 
@@ -50,7 +48,53 @@ public class RedisDeviceAuthorizationStoreAdapter implements DeviceAuthorization
 
   @Override
   public void update(DeviceAuthorization authorization, Duration ttl) {
-    writeHash(authorization, ttl, USER_CODE_PREFIX + authorization.userCode());
+    DeviceAuthorization previous =
+        findByDeviceCodeHash(authorization.deviceCodeHash())
+            .orElseThrow(
+                () -> new IllegalStateException("Device authorization is no longer pending"));
+    if (!compareAndSet(previous, authorization, ttl)) {
+      throw new IllegalStateException("Device authorization has changed");
+    }
+  }
+
+  private static final RedisScript<Long> COMPARE_AND_SET =
+      RedisScript.of(
+          """
+      if redis.call('EXISTS', KEYS[1]) == 0 then return 0 end
+      if redis.call('HGET', KEYS[1], 'status') ~= 'PENDING' then return 0 end
+      if (redis.call('HGET', KEYS[1], 'userId') or '') ~= ARGV[1] then return 0 end
+      if (redis.call('HGET', KEYS[1], 'verificationHandle') or '') ~= ARGV[2] then return 0 end
+      redis.call('HSET', KEYS[1], 'status', ARGV[3])
+      local names = {'userId', 'authenticatedAt', 'verificationHandle'}
+      for i, name in ipairs(names) do
+        if ARGV[3+i] == '' then redis.call('HDEL', KEYS[1], name)
+        else redis.call('HSET', KEYS[1], name, ARGV[3+i]) end
+      end
+      redis.call('PEXPIRE', KEYS[1], ARGV[7])
+      redis.call('PEXPIRE', KEYS[2], ARGV[7])
+      return 1
+      """,
+          Long.class);
+
+  @Override
+  public boolean compareAndSet(
+      DeviceAuthorization expected, DeviceAuthorization updated, Duration ttl) {
+    if (!expected.deviceCodeHash().equals(updated.deviceCodeHash())
+        || expected.status() != DeviceAuthorizationStatus.PENDING
+        || ttl.isZero()
+        || ttl.isNegative()) return false;
+    Long changed =
+        redisTemplate.execute(
+            COMPARE_AND_SET,
+            List.of(KEY_PREFIX + expected.deviceCodeHash(), USER_CODE_PREFIX + expected.userCode()),
+            stringOrEmpty(expected.userId()),
+            stringOrEmpty(expected.verificationHandle()),
+            updated.status().name(),
+            stringOrEmpty(updated.userId()),
+            stringOrEmpty(updated.authenticatedAt()),
+            stringOrEmpty(updated.verificationHandle()),
+            Long.toString(Math.max(1, ttl.toMillis())));
+    return Long.valueOf(1).equals(changed);
   }
 
   private void writeHash(DeviceAuthorization authorization, Duration ttl, String userCodeKey) {
@@ -135,48 +179,48 @@ public class RedisDeviceAuthorizationStoreAdapter implements DeviceAuthorization
     return toDomain(deviceCodeHash, hash);
   }
 
+  @SuppressWarnings("rawtypes")
+  private static final RedisScript<List> REGISTER_POLL =
+      RedisScript.of(
+          """
+      if redis.call('EXISTS', KEYS[1]) == 0 then return {1, 1} end
+      if redis.call('HGET', KEYS[1], 'status') ~= 'PENDING' then return {1, 1} end
+      local interval = tonumber(redis.call('HGET', KEYS[1], 'intervalSeconds'))
+      local now = tonumber(ARGV[1])
+      local nextPoll = tonumber(redis.call('GET', KEYS[2]) or '0')
+      local tooSoon = 0
+      if now < nextPoll then
+        interval = redis.call('HINCRBY', KEYS[1], 'intervalSeconds', 5)
+        tooSoon = 1
+      end
+      redis.call('PSETEX', KEYS[2], ARGV[3], tostring(now + interval * 1000))
+      redis.call('HSET', KEYS[1], 'lastPolledAt', ARGV[2])
+      return {tooSoon, interval}
+      """,
+          List.class);
+
   @Override
   public DevicePollDecision registerPoll(DeviceAuthorization authorization, Instant now) {
-    String key = KEY_PREFIX + authorization.deviceCodeHash();
-    String gateKey = POLL_GATE_PREFIX + authorization.deviceCodeHash();
-    Duration interval = authorization.interval();
-    Duration remainingTtl = atLeastOneSecond(Duration.between(now, authorization.expiresAt()));
-
-    Boolean acquired = redisTemplate.opsForValue().setIfAbsent(gateKey, now.toString(), interval);
-    if (Boolean.TRUE.equals(acquired)) {
-      transact(
-          ops -> {
-            ops.opsForHash().put(key, "lastPolledAt", now.toString());
-            ops.expire(key, remainingTtl);
-          });
-      return new DevicePollDecision(false, interval);
-    }
-
-    List<Object> results =
-        transact(
-            ops -> {
-              ops.opsForHash().increment(key, "intervalSeconds", SLOW_DOWN_INCREMENT_SECONDS);
-              ops.expire(key, remainingTtl);
-            });
-    long increased =
-        (results != null && !results.isEmpty() && results.get(0) instanceof Number bumped)
-            ? bumped.longValue()
-            : interval.toSeconds() + SLOW_DOWN_INCREMENT_SECONDS;
-    return new DevicePollDecision(true, Duration.ofSeconds(increased));
+    Duration remaining = Duration.between(now, authorization.expiresAt());
+    if (!remaining.isPositive()) return new DevicePollDecision(true, authorization.interval());
+    List<?> result =
+        redisTemplate.execute(
+            REGISTER_POLL,
+            List.of(
+                KEY_PREFIX + authorization.deviceCodeHash(),
+                POLL_GATE_PREFIX + authorization.deviceCodeHash()),
+            Long.toString(now.toEpochMilli()),
+            now.toString(),
+            Long.toString(Math.max(1, remaining.toMillis())));
+    if (result == null || result.size() < 2)
+      throw new IllegalStateException("Device polling state unavailable");
+    return new DevicePollDecision(
+        ((Number) result.get(0)).longValue() != 0,
+        Duration.ofSeconds(((Number) result.get(1)).longValue()));
   }
 
-  private List<Object> transact(Consumer<RedisOperations<String, String>> commands) {
-    return redisTemplate.execute(
-        new SessionCallback<List<Object>>() {
-          @Override
-          @SuppressWarnings("unchecked")
-          public <K, V> List<Object> execute(RedisOperations<K, V> operations) {
-            RedisOperations<String, String> ops = (RedisOperations<String, String>) operations;
-            ops.multi();
-            commands.accept(ops);
-            return ops.exec();
-          }
-        });
+  private static String stringOrEmpty(Object value) {
+    return value == null ? "" : value.toString();
   }
 
   private static Optional<DeviceAuthorization> toDomain(String deviceCodeHash, Map<?, ?> hash) {
